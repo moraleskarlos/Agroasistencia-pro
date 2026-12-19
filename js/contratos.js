@@ -337,6 +337,9 @@ function precargarContrato(){
   // Precargar Cargo automáticamente desde el trabajador (viene de Registro Personal)
   const cCargo = document.getElementById('c-cargo');
   if(cCargo) cCargo.value = t.funcion_cargo || '';
+  // ✅ Paso A — labor principal prellenada desde el catálogo (editable)
+  const cLabor = document.getElementById('c-labor');
+  if(cLabor) cLabor.value = (typeof laborDeCargo === 'function') ? laborDeCargo(t.funcion_cargo) : '';
   // Faena ya no se prellena desde el trabajador (Hallazgo Grande #13) ni
   // se escribe libre — se elige desde el selector que arma
   // _onCambioMandanteContrato() según el Mandante recién elegido arriba.
@@ -387,6 +390,8 @@ function cargarContratoEnFormulario(c){
   document.getElementById('c-ciudad').value        = c.ciudad_firma || '';
   document.getElementById('c-fecha-firma').value   = c.fecha_firma || '';
   document.getElementById('c-cargo').value         = c.funcion_cargo || '';
+  const _cLab = document.getElementById('c-labor');
+  if(_cLab) _cLab.value = c.labor_cargo ?? ((typeof laborDeCargo === 'function') ? laborDeCargo(c.funcion_cargo) : '');
   document.getElementById('c-faena').value         = c.nombre_faena || '';
   document.getElementById('c-temporada').value     = c.temporada || '';
   document.getElementById('c-fecha-termino').value = c.fecha_termino || '';
@@ -457,6 +462,7 @@ const t = trabajadores.find(
     ciudad_firma:        document.getElementById('c-ciudad').value.trim(),
     fecha_firma:         document.getElementById('c-fecha-firma').value,
     funcion_cargo:       document.getElementById('c-cargo').value.trim(),
+    labor_cargo:         (document.getElementById('c-labor')?.value || '').trim().replace(/\.+$/, ''),
     nombre_faena:        document.getElementById('c-faena').value.trim(),
     ubicacion_faena:     [mandanteObj?.direccion, mandanteObj?.comuna].filter(Boolean).join(', '),
     region:              mandanteObj?.region || '',
@@ -875,9 +881,14 @@ function construirDocumentoContrato(t, emp, mandante, datos){
 
   const clausulas = [];
 
+  // ✅ Paso A — labor principal del catálogo (o la editada en el contrato).
+  // Sin labor (cargo "Otro", campo vacío o contrato emitido antes del
+  // catálogo, que no trae labor_cargo) queda el texto anterior: así un
+  // contrato antiguo se reimprime igual que como se firmó.
+  const _labor = String(datos.labor_cargo ?? '').trim().replace(/\.+$/, '');
   clausulas.push({tit:'Funciones del cargo', body:`
     <p>${ElTrabajador} desempeñará la función de <strong>${datos.funcion_cargo}</strong>,
-    siendo sus labores principales aquellas propias de dicho cargo.</p>
+    ${_labor ? `cuyas labores principales son ${_labor}.` : 'siendo sus labores principales aquellas propias de dicho cargo.'}</p>
     <p>Sin perjuicio de lo anterior, podrá ejecutar labores agrícolas relacionadas con cosecha,
     poda, raleo, amarre, packing, selección, mantención de huertos, control de malezas, apoyo
     operacional agrícola y demás funciones afines que le encomiende el empleador, siempre que
@@ -2064,6 +2075,7 @@ function _construirDatosContratoMasivo(g, cfgCompleto, t, mandanteObj){
     ciudad_firma: cfgCompleto.ciudad_firma,
     fecha_firma: cfgCompleto.fecha_firma,
     funcion_cargo: t.funcion_cargo || '',
+    labor_cargo:   (typeof laborDeCargo === 'function') ? laborDeCargo(t.funcion_cargo) : '',
     nombre_faena: cfgCompleto.faena || '',
     ubicacion_faena: [mandanteObj?.direccion, mandanteObj?.comuna].filter(Boolean).join(', '),
     region: mandanteObj?.region || '',

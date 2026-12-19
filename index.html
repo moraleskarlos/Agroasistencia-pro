@@ -855,6 +855,11 @@
 </div>
           <div class="f-group"><label class="form-label">Nombre de la faena *</label><div id="c-faena-wrap"><input class="f-input" id="c-faena" placeholder="Ej: Cosecha temporada 2026" oninput="actualizarPrevia()"></div></div>
             </div>
+            <!-- ✅ Paso A — labor principal del cargo (catálogo), editable para este contrato -->
+            <div class="f-group" style="margin-bottom:12px;">
+              <label class="form-label">Labores principales del cargo <span style="font-weight:400;color:var(--texto3);">(se escriben en el contrato; puedes ajustarlas para este trabajador)</span></label>
+              <textarea class="f-input" id="c-labor" rows="3" oninput="actualizarPrevia()" placeholder="Se completa según el cargo del trabajador"></textarea>
+            </div>
 
             <div class="fila-adaptable">
               <div id="campo-temporada" class="f-group campo-flex"><label class="form-label">Temporada</label><input class="f-input" id="c-temporada" placeholder="Ej: 2026-2027 (sin escribir la palabra Temporada)" oninput="actualizarPrevia()"></div>

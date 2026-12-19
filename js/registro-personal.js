@@ -32,22 +32,82 @@ function switchTabRegistro(tab){
    elegido — antes de elegir Sexo, se muestra la forma masculina
    por defecto (no bloquea poder seguir llenando el resto).
    ════════════════════════════════════════════════════════ */
-const CARGOS_PARES = [
-  ['Cosechero','Cosechera'],
-  ['Podador','Podadora'],
-  ['Raleador','Raleadora'],
-  ['Operario de Packing','Operaria de Packing'],
-  ['Seleccionador','Seleccionadora'],
-  ['Amarrador','Amarradora'],
-  ['Regador','Regadora'],
-  ['Fumigador','Fumigadora'],
-  ['Tractorista','Tractorista'],
-  ['Jefe de Cuadrilla','Jefa de Cuadrilla'],
-  ['Supervisor de Campo','Supervisora de Campo'],
-  ['Encargado de Bodega','Encargada de Bodega'],
-  ['Estibador','Estibadora'],
-  ['Chofer','Chofer'],
+/* ✅ Paso A (18-12-2026) — CATÁLOGO ÚNICO DE CARGOS con su labor.
+   Fuente única para Registro, Contratos (individual y masivo) y Anexos.
+   - m / f: forma masculina y femenina del cargo.
+   - labor: labores principales; va en la cláusula "Funciones del cargo"
+     ("…cuyas labores principales son <labor>").
+   - alias: nombres antiguos que se reconocen (fichas existentes no se
+     modifican: Fumigador → Aplicador de Agroquímicos, Regador →
+     Operador de Riego, Supervisor → Supervisor de Campo). */
+const CATALOGO_CARGOS = [
+  { m:'Operario Agrícola', f:'Operaria Agrícola',
+    labor:'labores agrícolas generales del predio, tales como cosecha, poda, raleo, amarra, desbrote, deshoje, plantación, control manual de malezas, instalación de mulch y apoyo en las labores de riego, conforme a las instrucciones de su jefatura' },
+  { m:'Cosechero', f:'Cosechera',
+    labor:'cosecha manual de fruta, selección y embalaje en terreno, y traslado de bandejas o envases al punto de acopio, conforme a los estándares de calidad e inocuidad del mandante' },
+  { m:'Podador', f:'Podadora',
+    labor:'poda de formación, producción y limpieza de plantas y árboles frutales, raleo, amarra y conducción de plantas, y retiro y picado de restos de poda' },
+  { m:'Raleador', f:'Raleadora',
+    labor:'raleo manual de flores, frutos y racimos según la carga y los estándares indicados, eliminación de brotes y frutos dañados o defectuosos, y apoyo en otras labores culturales del huerto' },
+  { m:'Amarrador', f:'Amarradora',
+    labor:'amarra y conducción de plantas, brotes, ramas y cargadores a los alambres y estructuras de soporte, instalación y recambio de amarras y tutores, y apoyo en labores de poda y desbrote' },
+  { m:'Seleccionador', f:'Seleccionadora',
+    labor:'selección y clasificación de fruta según calibre, color, madurez y defectos, en línea de proceso o en terreno, retirando la fruta que no cumple las normas de calidad del cliente' },
+  { m:'Operario de Packing', f:'Operaria de Packing',
+    labor:'recepción, vaciado, selección, embalaje, pesaje, etiquetado y paletizado de fruta en la central de packing, operando las máquinas y líneas de proceso conforme a las normas de calidad e inocuidad' },
+  { m:'Operador de Riego', f:'Operadora de Riego', alias:['Regador','Regadora'],
+    labor:'operación, control y mantención de los sistemas de riego y fertirriego, revisión de líneas, goteros, válvulas y filtros, reparación de fugas y registro de los parámetros de riego' },
+  { m:'Aplicador de Agroquímicos', f:'Aplicadora de Agroquímicos', alias:['Fumigador','Fumigadora','Aplicador','Aplicadora'],
+    labor:'aplicación de productos fitosanitarios y fertilizantes con equipos manuales o motorizados, preparación de mezclas según indicación técnica, uso de los elementos de protección personal específicos y registro de las aplicaciones realizadas' },
+  { m:'Tractorista', f:'Tractorista',
+    labor:'operación de tractor y maquinaria agrícola en labores de preparación de suelo, aplicaciones y traslado de fruta, insumos y materiales, y mantención básica diaria de los equipos a su cargo' },
+  { m:'Jefe de Cuadrilla', f:'Jefa de Cuadrilla',
+    labor:'dirección de una cuadrilla de trabajadores en terreno, distribución diaria de las tareas, control de la asistencia y del avance y calidad de las labores, e instrucción a los trabajadores, participando directamente en las faenas e informando a su supervisor' },
+  { m:'Supervisor de Campo', f:'Supervisora de Campo', alias:['Supervisor','Supervisora'],
+    labor:'supervisión y coordinación de cuadrillas de trabajadores en terreno, distribución de tareas, control de la calidad y el rendimiento de las labores, y verificación del cumplimiento de las normas de seguridad e inocuidad' },
+  { m:'Anotador', f:'Anotadora',
+    labor:'registro y control de la asistencia del personal, de la producción y rendimientos (kilos, bandejas y tratos) y de las labores realizadas, mediante planillas o dispositivos electrónicos, entregando diariamente la información a su jefatura' },
+  { m:'Encargado de Bodega', f:'Encargada de Bodega',
+    labor:'recepción, almacenamiento, orden y despacho de insumos, materiales, herramientas, envases y elementos de protección personal, control de inventario y registro de entradas y salidas, manteniendo la bodega ordenada, limpia y segura' },
+  { m:'Estibador', f:'Estibadora',
+    labor:'carga, descarga, apilado y traslado de bandejas, bins, envases, insumos y fruta en el predio, packing o centros de acopio, en forma manual o con equipos, respetando los límites legales de manejo manual de carga' },
+  { m:'Chofer', f:'Chofer',
+    labor:'conducción de vehículos de la empresa para el traslado de personal, fruta, insumos y materiales, cumpliendo la normativa de tránsito y la clase de licencia que corresponda, y revisión y mantención básica diaria del vehículo a su cargo' },
+  { m:'Soldador', f:'Soldadora',
+    labor:'soldadura, corte y armado de estructuras metálicas, y mantención y reparación de equipos, implementos agrícolas e infraestructura del predio' },
+  { m:'Auxiliar de Aseo', f:'Auxiliar de Aseo',
+    labor:'aseo y mantención de servicios higiénicos, comedores, salas de colación, bodegas y áreas comunes de la faena, y retiro y disposición de residuos' },
+  { m:'Instalador de Infraestructura', f:'Instaladora de Infraestructura',
+    labor:'instalación, mantención y retiro de infraestructura agrícola, tales como macrotúneles, mallas, plásticos, postes, alambrados, mulch y sistemas de conducción' },
 ];
+// Compatibilidad: el resto del sistema sigue usando los pares [m, f].
+const CARGOS_PARES = CATALOGO_CARGOS.map(c => [c.m, c.f]);
+
+function _normCargo(s){
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+/* Busca un cargo del catálogo por cualquiera de sus nombres (m, f o alias). */
+function cargoDelCatalogo(nombre){
+  const n = _normCargo(nombre);
+  if(!n) return null;
+  return CATALOGO_CARGOS.find(c => [c.m, c.f, ...(c.alias || [])].some(x => _normCargo(x) === n)) || null;
+}
+/* Labor principal de un cargo ('' si no está en el catálogo, ej. "Otro"). */
+function laborDeCargo(nombre){ return cargoDelCatalogo(nombre)?.labor || ''; }
+
+/* Llena el selector de cargo del lote masivo (Registro → Excel) desde el
+   catálogo — antes era una lista fija en index.html. */
+function _poblarCargosLote(){
+  const sel = document.getElementById('lote-cargo');
+  if(!sel) return;
+  const val = sel.value;
+  sel.innerHTML = '<option value="">— Seleccionar cargo —</option>'
+    + CATALOGO_CARGOS.map(c => c.m === c.f
+        ? `<option value="${c.m}">${c.m}</option>`
+        : `<option value="${c.m}">${c.m}</option><option value="${c.f}">${c.f}</option>`).join('')
+    + '<option value="otro">Otro (especificar)</option>';
+  if(val) sel.value = val;
+}
 const ESTADO_CIVIL_PARES = [
   ['Soltero','Soltera'],
   ['Casado','Casada'],
@@ -1235,3 +1295,7 @@ if(document.readyState === 'loading'){
 } else {
   _initBorradorAutosave();
 }
+
+
+// Selectores de cargo desde el catálogo al cargar (Paso A).
+try{ _poblarCargosLote(); _actualizarListasPorSexo(); }catch(e){}

@@ -49,9 +49,13 @@ const ANX_CATALOG = {
         fecha <strong>${v.fechaContratoFmt}</strong>, relativa al cargo del Trabajador,
         estableciendo que, en lo sucesivo, desempeñará el cargo de
         <strong>${v['anx-nuevo-cargo'] || '___________'}</strong>.</p>
-        <p>Las funciones inherentes al nuevo cargo serán aquellas que correspondan a su
+        ${(typeof laborDeCargo === 'function' && laborDeCargo(v['anx-nuevo-cargo']))
+          ? `<p>Sus labores principales serán ${laborDeCargo(v['anx-nuevo-cargo'])}, además de aquellas
+        que le sean encomendadas por el Empleador dentro del marco del contrato de trabajo y de
+        la legislación laboral vigente.</p>`
+          : `<p>Las funciones inherentes al nuevo cargo serán aquellas que correspondan a su
         naturaleza y que le sean encomendadas por el Empleador, dentro del marco del contrato
-        de trabajo y de la legislación laboral vigente.</p>
+        de trabajo y de la legislación laboral vigente.</p>`}
         <p>La presente modificación sustituye únicamente el cargo pactado, manteniéndose
         inalteradas las demás condiciones contractuales vigentes, salvo aquellas que hayan
         sido modificadas expresamente mediante otro instrumento celebrado válidamente entre
