@@ -91,24 +91,23 @@ function verificarAlertaIndicadores(){
         <i class="ti ti-alert-triangle" style="font-size:18px;flex-shrink:0;"></i>
         <div style="flex:1;">
           <strong>Indicadores previsionales de ${nombre} no registrados</strong>
-          <div style="font-size:12px;margin-top:2px;opacity:.85;">
+          <div class="aviso-detalle">
             Es el mes a liquidar — sin estos valores no se pueden calcular sus liquidaciones.
           </div>
         </div>
-        <button onclick="irA('prevision',null)" class="btn btn-sm"
-          style="background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.3);flex-shrink:0;">
+        <button onclick="irA('prevision',null)" class="btn btn-secondary btn-sm" style="flex-shrink:0;">
           <i class="ti ti-arrow-right"></i> Ir ahora
         </button>`;
-      elDash.style.background = 'linear-gradient(135deg,#92400E,#D97706)';
+      elDash.className = 'aviso-alerta';
     } else {
       elDash.style.display = 'flex';
       elDash.innerHTML = `
-        <i class="ti ti-circle-check" style="font-size:18px;flex-shrink:0;color:#A7F3D0;"></i>
-        <div style="font-size:13px;">
+        <i class="ti ti-circle-check" style="font-size:18px;flex-shrink:0;"></i>
+        <div>
           <strong>Indicadores de ${nombre} (mes a liquidar) al día</strong>
-          <span style="font-size:11px;opacity:.8;margin-left:8px;">UF $${existe.uf?.toLocaleString('es-CL')||'—'} · UTM $${existe.utm?.toLocaleString('es-CL')||'—'}</span>
+          <span class="aviso-detalle" style="display:inline;margin-left:8px;">UF $${existe.uf?.toLocaleString('es-CL')||'—'} · UTM $${existe.utm?.toLocaleString('es-CL')||'—'}</span>
         </div>`;
-      elDash.style.background = 'linear-gradient(135deg,#065F46,#059669)';
+      elDash.className = 'aviso-alerta ok';
     }
   }
 

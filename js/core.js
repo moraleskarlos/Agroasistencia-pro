@@ -323,16 +323,16 @@ function renderDashboard(){
   const pctMes = _asistenciaMesPromedio();
   document.getElementById('kpi-asistencia').textContent = pctMes !== null ? pctMes + '%' : '—%';
 
-  const colors=['#10b981','#2563EB','#D97706','#7C3AED','#DC2626'];
+  // Diseño 2.0: un solo color (el largo de la barra ya dice el dato)
   const barEl=document.getElementById('barras-contratistas');
   if(!empresas.length){
-    barEl.innerHTML='<div style="font-size:13px;color:var(--texto3);text-align:center;padding:20px 0;">Agrega mandantes para ver el resumen</div>';
+    barEl.innerHTML='<div class="vacio">Agrega mandantes para ver el resumen</div>';
   } else {
     barEl.innerHTML=empresas.map((e,i)=>{
       const t=trabajadores.filter(w=>w.mandante_id===( e.id||e.rut)).length;
       const a=trabajadores.filter(w=>w.mandante_id===( e.id||e.rut)&&w.estado==='activo').length;
       const pct=t?Math.round(a/t*100):0;
-      return`<div class="barra-row"><div class="barra-header"><span>${e.nombre}</span><span>${a}/${t} activos</span></div><div class="barra-track"><div class="barra-fill" style="width:${pct}%;background:${colors[i%colors.length]}"></div></div></div>`;
+      return`<div class="barra-row"><div class="barra-header"><span>${e.nombre}</span><span>${a}/${t} activos</span></div><div class="barra-track"><div class="barra-fill" style="width:${pct}%;background:var(--t-acento)"></div></div></div>`;
     }).join('');
   }
   // ✅ Asistencia semanal — conectado a Asistencia real; se resalta la
@@ -341,7 +341,7 @@ function renderDashboard(){
   const dias=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
   const { vals, idxHoy } = _asistenciaSemanalDashboard();
   const max=Math.max(...vals,1);
-  document.getElementById('chart-semanal').innerHTML=dias.map((d,i)=>`<div class="chart-col"><div class="chart-val">${vals[i]||''}</div><div class="chart-bar" style="height:${Math.round(vals[i]/max*96)+4}px;background:${i===idxHoy?'#2563EB':'#D1FAE5'}"></div><div class="chart-lbl">${d}</div></div>`).join('');
+  document.getElementById('chart-semanal').innerHTML=dias.map((d,i)=>`<div class="chart-col"><div class="chart-val">${vals[i]||''}</div><div class="chart-bar" style="height:${Math.round(vals[i]/max*96)+4}px;background:${i===idxHoy?'var(--t-acento)':'#A9C9CF'}"></div><div class="chart-lbl">${d}</div></div>`).join('');
 
   const bMan=document.getElementById('badge-mandantes-tab'); if(bMan) bMan.textContent=empresas.length;
   const bMis=document.getElementById('badge-mis-empresas'); if(bMis) bMis.textContent=empresas_propias.length;
@@ -351,10 +351,10 @@ function renderDashboard(){
   const ultimas = _ultimasMarcacionesHoy(5);
   document.getElementById('ultimas-marcaciones').innerHTML = ultimas.length
     ? ultimas.map(m => `<div class="barra-row" style="display:flex;justify-content:space-between;align-items:center;">
-        <span style="font-size:13px;font-weight:500;">${m.t?.nombre || m.rut}</span>
-        <span style="font-size:12px;color:var(--texto2);">${m.hora_entrada}</span>
+        <span style="font-size:15px;font-weight:700;">${m.t?.nombre || m.rut}</span>
+        <span style="font-size:14px;color:var(--texto2);">${m.hora_entrada}</span>
       </div>`).join('')
-    : '<div style="font-size:13px;color:var(--texto3);text-align:center;padding:20px 0;">Sin marcaciones registradas hoy</div>';
+    : '<div class="vacio">Sin marcaciones registradas hoy</div>';
 
   // Verificar alerta de indicadores
   if(typeof verificarAlertaIndicadores === 'function') verificarAlertaIndicadores();

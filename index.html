@@ -89,7 +89,7 @@
 
         <div class="kpi-grid" style="margin-bottom:16px;">
           <div class="kpi rojo" style="cursor:pointer;" onclick="filtrarAlertas('criticas')"><div class="kpi-label">🔴 Críticas</div><div class="kpi-value" id="al-kpi-criticas">0</div><div class="kpi-sub">corregir ya</div></div>
-          <div class="kpi amarillo" style="cursor:pointer;" onclick="filtrarAlertas('importantes')"><div class="kpi-label">🟠 Importantes</div><div class="kpi-value" id="al-kpi-importantes">0</div><div class="kpi-sub">van a generar un problema</div></div>
+          <div class="kpi naranja" style="cursor:pointer;" onclick="filtrarAlertas('importantes')"><div class="kpi-label">🟠 Importantes</div><div class="kpi-value" id="al-kpi-importantes">0</div><div class="kpi-sub">van a generar un problema</div></div>
           <div class="kpi amarillo" style="cursor:pointer;" onclick="filtrarAlertas('preventivas')"><div class="kpi-label">🟡 Preventivas</div><div class="kpi-value" id="al-kpi-preventivas">0</div><div class="kpi-sub">pueden esperar</div></div>
           <div class="kpi verde" style="cursor:pointer;" onclick="filtrarAlertas('todas')"><div class="kpi-label">Total pendientes</div><div class="kpi-value" id="al-kpi-total">0</div><div class="kpi-sub">sin leer</div></div>
         </div>
@@ -110,25 +110,23 @@
       <div id="p-dashboard" class="pagina activa">
 
         <!-- Alerta indicadores previsionales -->
-        <div id="dash-alerta-indicadores" style="display:none;background:linear-gradient(135deg,#92400E,#D97706);
-          color:#fff;border-radius:var(--radius);padding:13px 16px;margin-bottom:16px;
-          gap:10px;align-items:center;flex-wrap:wrap;">
+        <div id="dash-alerta-indicadores" class="aviso-alerta" style="display:none;">
         </div>
 
         <div class="kpi-grid">
-          <div class="kpi verde"><div class="kpi-label">Trabajadores presentes hoy</div><div class="kpi-value" id="kpi-presentes">—</div><div class="kpi-sub" id="kpi-presentes-sub">sin datos</div></div>
-          <div class="kpi azul"><div class="kpi-label">Total trabajadores</div><div class="kpi-value" id="kpi-total">0</div><div class="kpi-sub" id="kpi-activos-sub">0 activos</div></div>
+          <div class="kpi"><div class="kpi-label">Trabajadores presentes hoy</div><div class="kpi-value" id="kpi-presentes">—</div><div class="kpi-sub" id="kpi-presentes-sub">sin datos</div></div>
+          <div class="kpi"><div class="kpi-label">Total trabajadores</div><div class="kpi-value" id="kpi-total">0</div><div class="kpi-sub" id="kpi-activos-sub">0 activos</div></div>
           <div class="kpi"><div class="kpi-label">Empresas Mandantes</div><div class="kpi-value" id="kpi-contratistas">0</div><div class="kpi-sub">activos en faena</div></div>
-          <div class="kpi amarillo"><div class="kpi-label">Asistencia mes</div><div class="kpi-value" id="kpi-asistencia">—%</div><div class="kpi-sub">promedio general</div></div>
+          <div class="kpi"><div class="kpi-label">Asistencia mes</div><div class="kpi-value" id="kpi-asistencia">—%</div><div class="kpi-sub">promedio general</div></div>
         </div>
         <div class="g2" style="margin-bottom:16px;">
           <div class="card">
             <div class="card-title card-title-oscuro"><i class="ti ti-building-factory"></i> Asistencia por Empresa Mandante</div>
-            <div id="barras-contratistas"><div style="font-size:13px;color:var(--texto3);text-align:center;padding:20px 0;">Agrega mandantes para ver el resumen</div></div>
+            <div id="barras-contratistas"><div class="vacio">Agrega mandantes para ver el resumen</div></div>
           </div>
           <div class="card">
             <div class="card-title card-title-oscuro"><i class="ti ti-clock"></i> Últimas marcaciones</div>
-            <div id="ultimas-marcaciones"><div style="font-size:13px;color:var(--texto3);text-align:center;padding:20px 0;">Sin marcaciones hoy</div></div>
+            <div id="ultimas-marcaciones"><div class="vacio">Sin marcaciones hoy</div></div>
           </div>
         </div>
         <div class="card">

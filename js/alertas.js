@@ -396,7 +396,7 @@ function actualizarBadgeAlertas(){
 
   badge.textContent = alertas.length;
   badge.style.display = alertas.length ? 'inline-flex' : 'none';
-  badge.style.background = criticas > 0 ? '#dc2626' : (importantes > 0 ? '#d97706' : '#ca8a04');
+  badge.style.background = criticas > 0 ? 'var(--t-sev-critico)' : (importantes > 0 ? 'var(--t-sev-importante)' : 'var(--t-sev-preventivo)');
   badge.style.color = '#fff';
 
   return alertas;
@@ -429,22 +429,22 @@ function mostrarBienvenidaAlertas(){
   if(!alertas.length){
     cont.innerHTML = `
       <div style="font-size:34px;text-align:center;margin-bottom:8px;">${emoji}</div>
-      <div style="font-size:16px;font-weight:700;text-align:center;margin-bottom:6px;">${texto}${nombre?', '+nombre:''}.</div>
-      <div style="font-size:13px;color:var(--texto2);text-align:center;margin-bottom:22px;line-height:1.5;">
+      <div style="font-size:19px;font-weight:700;text-align:center;margin-bottom:6px;">${texto}${nombre?', '+nombre:''}.</div>
+      <div style="font-size:15px;color:var(--texto2);text-align:center;margin-bottom:22px;line-height:1.5;">
         Hoy, ${fechaTxt}, no se detectaron alertas pendientes.<br>Todo está al día.
       </div>
       <button class="btn btn-primary" style="width:100%;justify-content:center;" onclick="cerrarBienvenidaAlertas()">Continuar</button>`;
   } else {
     cont.innerHTML = `
       <div style="font-size:34px;text-align:center;margin-bottom:8px;">${emoji}</div>
-      <div style="font-size:16px;font-weight:700;text-align:center;margin-bottom:6px;">${texto}${nombre?', '+nombre:''}.</div>
-      <div style="font-size:13px;color:var(--texto2);text-align:center;margin-bottom:16px;">
+      <div style="font-size:19px;font-weight:700;text-align:center;margin-bottom:6px;">${texto}${nombre?', '+nombre:''}.</div>
+      <div style="font-size:15px;color:var(--texto2);text-align:center;margin-bottom:16px;">
         Hoy, ${fechaTxt}, el sistema detectó lo siguiente:
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:22px;">
-        ${criticas ? `<div style="display:flex;justify-content:space-between;padding:9px 14px;background:#FEF2F2;border-radius:8px;font-size:13px;"><span>🔴 Críticas</span><strong>${criticas}</strong></div>` : ''}
-        ${importantes ? `<div style="display:flex;justify-content:space-between;padding:9px 14px;background:#FFF7ED;border-radius:8px;font-size:13px;"><span>🟠 Importantes</span><strong>${importantes}</strong></div>` : ''}
-        ${preventivas ? `<div style="display:flex;justify-content:space-between;padding:9px 14px;background:#FEFCE8;border-radius:8px;font-size:13px;"><span>🟡 Preventivas</span><strong>${preventivas}</strong></div>` : ''}
+        ${criticas ? `<div class="resumen-sev critico"><span>🔴 Críticas</span><strong>${criticas}</strong></div>` : ''}
+        ${importantes ? `<div class="resumen-sev importante"><span>🟠 Importantes</span><strong>${importantes}</strong></div>` : ''}
+        ${preventivas ? `<div class="resumen-sev preventivo"><span>🟡 Preventivas</span><strong>${preventivas}</strong></div>` : ''}
       </div>
       <div style="display:flex;gap:8px;">
         <button class="btn btn-secondary" style="flex:1;justify-content:center;" onclick="cerrarBienvenidaAlertas()">Más tarde</button>
@@ -506,17 +506,16 @@ function renderAlertas(){
   }
 
   const iconos  = { critico:'🔴', importante:'🟠', preventivo:'🟡' };
-  const bordes  = { critico:'#dc2626', importante:'#ea580c', preventivo:'#ca8a04' };
 
   cont.innerHTML = lista.map(a => `
-    <div class="card" style="margin-bottom:10px;border-left:4px solid ${bordes[a.severidad]};">
+    <div class="card alerta-item ${a.severidad}">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
         <div style="flex:1;min-width:220px;">
-          <div style="font-size:11px;color:var(--texto3);text-transform:uppercase;font-weight:600;margin-bottom:4px;">
+          <div class="alerta-modulo">
             ${iconos[a.severidad]} ${a.modulo}
           </div>
-          <div style="font-size:14px;font-weight:700;margin-bottom:4px;">${a.titulo}</div>
-          <div style="font-size:13px;color:var(--texto2);">${a.detalle}</div>
+          <div class="alerta-titulo">${a.titulo}</div>
+          <div class="alerta-detalle">${a.detalle}</div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;">
           <button class="btn btn-primary btn-sm" onclick='_ejecutarAccionAlerta("${a.id}")'><i class="ti ti-arrow-right"></i> Revisar</button>

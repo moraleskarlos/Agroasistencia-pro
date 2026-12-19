@@ -195,3 +195,27 @@ input:disabled,select:disabled,textarea:disabled{background:var(--t-fondo-2);col
 .toast.error{background:var(--t-peligro-sua);color:var(--t-peligro);border:1px solid #F1B5AE}
 .zona-drop:hover{background:var(--t-acento-sua);border-color:var(--t-acento)}
 .modal-overlay{background:rgba(11,18,24,.55)}
+
+/* ── Severidad de alertas (Paso 2 · grupo 1) ──── */
+:root{--t-sev-critico:#B42318;--t-sev-importante:#B93815;--t-sev-preventivo:#8A5300;
+  --t-sev-critico-sua:#FDECEA;--t-sev-importante-sua:#FDEEE6;--t-sev-preventivo-sua:#FDF3E1}
+.kpi.naranja .kpi-value{color:var(--t-sev-importante)}
+/* Aviso destacado (ej. indicadores del mes sin registrar): ámbar suave, no un bloque naranja */
+.aviso-alerta{background:var(--t-aviso-sua);color:var(--t-tinta);border:1px solid #F0D29A;border-left:5px solid var(--t-aviso);
+  border-radius:8px;padding:12px 16px;margin-bottom:16px;gap:12px;align-items:center;flex-wrap:wrap;font-size:15px}
+.aviso-alerta>i{color:var(--t-aviso)}
+.aviso-alerta.ok{background:var(--t-ok-sua);border-color:#B7DCC6;border-left-color:var(--t-ok)}
+.aviso-alerta.ok>i{color:var(--t-ok)}
+.aviso-alerta .aviso-detalle{font-size:14px;color:var(--t-tinta-2);margin-top:2px}
+.vacio{font-size:14px;color:var(--t-tinta-3);text-align:center;padding:20px 0}
+.alerta-item{margin-bottom:10px;border-left:5px solid var(--t-borde)}
+.alerta-item.critico{border-left-color:var(--t-sev-critico)}
+.alerta-item.importante{border-left-color:var(--t-sev-importante)}
+.alerta-item.preventivo{border-left-color:var(--t-sev-preventivo)}
+.alerta-modulo{font-size:13px;color:var(--t-tinta-2);font-weight:700;margin-bottom:4px}
+.alerta-titulo{font-size:16px;font-weight:700;margin-bottom:4px}
+.alerta-detalle{font-size:14.5px;color:var(--t-tinta-2)}
+.resumen-sev{display:flex;justify-content:space-between;padding:10px 14px;border-radius:8px;font-size:15px}
+.resumen-sev.critico{background:var(--t-sev-critico-sua)}
+.resumen-sev.importante{background:var(--t-sev-importante-sua)}
+.resumen-sev.preventivo{background:var(--t-sev-preventivo-sua)}
