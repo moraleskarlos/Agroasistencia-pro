@@ -13,11 +13,11 @@ let previred_cfg = {};
 
 /* ── CARGA / GUARDADO CONFIG ────────────────────────────── */
 function cargarPreviredCfg(){
-  try{ previred_cfg = JSON.parse(localStorage.getItem(LOCAL_PREVIRED_CFG)) || {}; }
+  try{ previred_cfg = Datos.leer(LOCAL_PREVIRED_CFG, null) || {}; }
   catch{ previred_cfg = {}; }
 }
 function guardarPreviredCfg(){
-  localStorage.setItem(LOCAL_PREVIRED_CFG, JSON.stringify(previred_cfg));
+  Datos.guardar(LOCAL_PREVIRED_CFG, previred_cfg);
 }
 
 /* ── INIT ───────────────────────────────────────────────── */

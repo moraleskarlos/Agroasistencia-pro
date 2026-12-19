@@ -207,7 +207,7 @@ function exportarAsistenciaExcel(){
   if(!fecha){ toast('⚠️ Selecciona una fecha primero','error'); return; }
 
   const clave = 'asistencia_' + fecha;
-  const data  = JSON.parse(localStorage.getItem(clave) || '[]');
+  const data  = Datos.leer(clave, []);
 
   if(!data.length){ toast('⚠️ Sin marcaciones para exportar','error'); return; }
 
@@ -249,7 +249,7 @@ function exportarAsistenciaExcel(){
 function exportarAsistenciaPorMandante(){
   const fecha = document.getElementById('asist-fecha-desde')?.value || new Date().toISOString().split('T')[0];
   const clave = 'asistencia_' + fecha;
-  const data  = JSON.parse(localStorage.getItem(clave) || '[]');
+  const data  = Datos.leer(clave, []);
 
   if(!data.length){ toast('⚠️ Sin marcaciones para exportar','error'); return; }
   if(!empresas.length){ toast('⚠️ Sin mandantes registrados','error'); return; }

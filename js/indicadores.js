@@ -34,12 +34,12 @@ let indicadores = [];
 
 /* ── CARGA / GUARDADO ───────────────────────────────────── */
 function cargarIndicadores(){
-  try{ indicadores = JSON.parse(localStorage.getItem(LOCAL_INDICADORES)) || []; }
+  try{ indicadores = Datos.leer(LOCAL_INDICADORES, null) || []; }
   catch{ indicadores = []; }
 }
 
 function guardarIndicadores(){
-  localStorage.setItem(LOCAL_INDICADORES, JSON.stringify(indicadores));
+  Datos.guardar(LOCAL_INDICADORES, indicadores);
 }
 
 function getIndicadoresPorPeriodo(periodo){
@@ -643,13 +643,13 @@ const FERIADOS_PRECARGA = {
 };
 
 function cargarFeriados(){
-  try{ feriados = JSON.parse(localStorage.getItem(LOCAL_FERIADOS)) || []; }
+  try{ feriados = Datos.leer(LOCAL_FERIADOS, null) || []; }
   catch{ feriados = []; }
 }
 
 function guardarFeriados(){
   feriados.sort((a,b) => a.fecha.localeCompare(b.fecha));
-  localStorage.setItem(LOCAL_FERIADOS, JSON.stringify(feriados));
+  Datos.guardar(LOCAL_FERIADOS, feriados);
 }
 
 /* API para el resto del sistema (2c / 2d). Lee siempre desde
@@ -658,7 +658,7 @@ function guardarFeriados(){
    Se invalida sola si cambia lo guardado en localStorage. */
 let _feriadosCacheRaw = null, _feriadosCacheSet = new Set();
 function esFeriado(fechaISO){
-  const raw = localStorage.getItem(LOCAL_FERIADOS) || '[]';
+  const raw = Datos.leerTexto(LOCAL_FERIADOS) || '[]';
   if(raw !== _feriadosCacheRaw){
     let lista = [];
     try{ lista = JSON.parse(raw) || []; }catch{ lista = []; }

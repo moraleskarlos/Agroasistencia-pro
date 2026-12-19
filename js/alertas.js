@@ -15,11 +15,11 @@ let _ultimasAlertas = [];
 let _filtroAlertaActivo = 'todas';
 
 function _cargarAlertasLeidas(){
-  try{ _alertasLeidas = JSON.parse(localStorage.getItem(LOCAL_ALERTAS_LEIDAS)) || []; }
+  try{ _alertasLeidas = Datos.leer(LOCAL_ALERTAS_LEIDAS, null) || []; }
   catch{ _alertasLeidas = []; }
 }
 function _guardarAlertasLeidas(){
-  localStorage.setItem(LOCAL_ALERTAS_LEIDAS, JSON.stringify(_alertasLeidas));
+  Datos.guardar(LOCAL_ALERTAS_LEIDAS, _alertasLeidas);
 }
 
 function _alerta(severidad, modulo, id, titulo, detalle, accion){
@@ -32,13 +32,12 @@ function _alerta(severidad, modulo, id, titulo, detalle, accion){
 function _turnosAbiertos(ruts, hoy){
   const resultado = [];
   const hoyStr = hoyISO();
-  for(let i = 0; i < localStorage.length; i++){
-    const key = localStorage.key(i);
+  for(const key of Datos.claves('asistencia_')){
     if(!key || !key.startsWith('asistencia_')) continue;
     const fecha = key.replace('asistencia_', '');
     if(fecha >= hoyStr) continue; // solo días anteriores a hoy
     let data;
-    try{ data = JSON.parse(localStorage.getItem(key)) || []; } catch { continue; }
+    try{ data = Datos.leer(key, null) || []; } catch { continue; }
     data.forEach(m => {
       if(ruts.includes(m.rut) && m.hora_entrada && !m.hora_salida){
         const t = trabajadores.find(x => x.rut === m.rut);
@@ -51,12 +50,11 @@ function _turnosAbiertos(ruts, hoy){
 
 function _jornadasPorRevisar(ruts, periodoActual){
   const resultado = [];
-  for(let i = 0; i < localStorage.length; i++){
-    const key = localStorage.key(i);
+  for(const key of Datos.claves('asistencia_')){
     if(!key || !key.startsWith('asistencia_' + periodoActual)) continue;
     const fecha = key.replace('asistencia_', '');
     let data;
-    try{ data = JSON.parse(localStorage.getItem(key)) || []; } catch { continue; }
+    try{ data = Datos.leer(key, null) || []; } catch { continue; }
     data.forEach(m => {
       if(ruts.includes(m.rut) && m.jornada === '⚠️ Revisar'){
         const t = trabajadores.find(x => x.rut === m.rut);

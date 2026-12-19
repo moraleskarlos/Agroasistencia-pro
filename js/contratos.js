@@ -1,14 +1,14 @@
 /* ════ CONTRATOS ════ */
 
 function cargarContratos(){
-  try{ contratos = JSON.parse(localStorage.getItem(LOCAL_C))  || []; } catch{ contratos = []; }
-  try{ anexos    = JSON.parse(localStorage.getItem(LOCAL_AN)) || []; } catch{ anexos    = []; }
+  try{ contratos = Datos.leer(LOCAL_C, null)  || []; } catch{ contratos = []; }
+  try{ anexos    = Datos.leer(LOCAL_AN, null) || []; } catch{ anexos    = []; }
   _migrarNumerosContratoRetroactivo();
 }
 
 function guardarContratos(){
-  localStorage.setItem(LOCAL_C,  JSON.stringify(contratos));
-  localStorage.setItem(LOCAL_AN, JSON.stringify(anexos));
+  Datos.guardar(LOCAL_C, contratos);
+  Datos.guardar(LOCAL_AN, anexos);
 }
 
 /* Nº de Contrato correlativo, independiente por Empresa Contratista (cada
@@ -17,10 +17,10 @@ function guardarContratos(){
    contrato se borra. */
 function _siguienteNumeroContrato(epId){
   const key = 'contrato_numero_contador';
-  const contador = JSON.parse(localStorage.getItem(key) || '{}');
+  const contador = Datos.leer(key, {});
   const ep = epId || 'sin-empresa';
   contador[ep] = (contador[ep] || 0) + 1;
-  localStorage.setItem(key, JSON.stringify(contador));
+  Datos.guardar(key, contador);
   return contador[ep];
 }
 
@@ -32,13 +32,13 @@ function _migrarNumerosContratoRetroactivo(){
   const pendientes = contratos.filter(c => !c.numero_contrato);
   if(!pendientes.length) return;
   const key = 'contrato_numero_contador';
-  const contador = JSON.parse(localStorage.getItem(key) || '{}');
+  const contador = Datos.leer(key, {});
   pendientes.forEach(c => {
     const ep = c.empresa_propia_id || 'sin-empresa';
     contador[ep] = (contador[ep] || 0) + 1;
     c.numero_contrato = contador[ep];
   });
-  localStorage.setItem(key, JSON.stringify(contador));
+  Datos.guardar(key, contador);
   guardarContratos();
 }
 

@@ -94,7 +94,7 @@ function _nombreRegistrador(){
 }
 
 function _bloqueoLogin(){
-  try{ return JSON.parse(localStorage.getItem(BLOQUEO_KEY)) || { intentos:0, hasta:0 }; }catch{ return { intentos:0, hasta:0 }; }
+  try{ return Datos.leer(BLOQUEO_KEY, null) || { intentos:0, hasta:0 }; }catch{ return { intentos:0, hasta:0 }; }
 }
 function _mostrarErrorLogin(texto){
   const errEl = document.getElementById('login-error');
@@ -193,7 +193,7 @@ function iniciarSesion(){
   // 1. Admin (contratista)
   const admin = cfg.usuarios.admin;
   if(usuario === admin.usuario.toLowerCase() && _verificarClave(password, admin.hash)){
-    localStorage.removeItem(BLOQUEO_KEY);
+    Datos.borrar(BLOQUEO_KEY);
     sesionActiva = { usuario, rol: 'admin', nombre: cfg.admin_nombre || 'Administrador' };
     onLoginExitoso();
     return;
@@ -203,7 +203,7 @@ function iniciarSesion(){
   const operadores = cfg.usuarios?.operadores || [];
   const op = operadores.find(o => (o.usuario||'').toLowerCase() === usuario && _verificarClave(password, o.hash));
   if(op){
-    localStorage.removeItem(BLOQUEO_KEY);
+    Datos.borrar(BLOQUEO_KEY);
     sesionActiva = { usuario, rol: 'operador', nombre: op.nombre || usuario, mandante_id: op.mandante_id || '' };
     onLoginExitoso();
     return;
@@ -212,7 +212,7 @@ function iniciarSesion(){
   // Fallo
   const intentos = (bl.hasta && bl.hasta <= Date.now() ? 0 : bl.intentos) + 1;
   const bloqueo = intentos >= MAX_INTENTOS ? { intentos: 0, hasta: Date.now() + BLOQUEO_SEGUNDOS*1000 } : { intentos, hasta: 0 };
-  localStorage.setItem(BLOQUEO_KEY, JSON.stringify(bloqueo));
+  Datos.guardar(BLOQUEO_KEY, bloqueo);
   _mostrarErrorLogin(bloqueo.hasta
     ? `🔒 Demasiados intentos. El ingreso queda bloqueado ${BLOQUEO_SEGUNDOS} segundos.`
     : `❌ Usuario o contraseña incorrectos (intento ${intentos} de ${MAX_INTENTOS})`);
@@ -227,7 +227,7 @@ function iniciarSesion(){
 function onLoginExitoso(){
   // Persistir sesión con timestamp de expiración
   const expira = Date.now() + SESSION_HORAS * 60 * 60 * 1000;
-  localStorage.setItem(SESSION_KEY, JSON.stringify({ ...sesionActiva, expira }));
+  Datos.guardar(SESSION_KEY, { ...sesionActiva, expira });
   ocultarLogin();
   aplicarPermisosPorRol();
   actualizarUI();
@@ -245,7 +245,7 @@ function cerrarSesion(){
   clearTimeout(_timerCierre);
   _ocultarAvisoSesion();
   sesionActiva = null;
-  localStorage.removeItem(SESSION_KEY);
+  Datos.borrar(SESSION_KEY);
   document.getElementById('login-usuario').value  = '';
   document.getElementById('login-password').value = '';
   document.getElementById('login-error').style.display = 'none';
@@ -259,12 +259,12 @@ function restaurarSesion(){
   try {
     _migrarClaves();
     if(!_hayAdmin()) return false; // primer ingreso: hay que crear el administrador
-    const raw = localStorage.getItem(SESSION_KEY);
+    const raw = Datos.leerTexto(SESSION_KEY);
     if(!raw) return false;
     const datos = JSON.parse(raw);
     // sesiones antiguas de "superadmin" (eliminado) o roles desconocidos → login
     if(!datos?.expira || Date.now() > datos.expira || !['admin','operador'].includes(datos.rol)){
-      localStorage.removeItem(SESSION_KEY);
+      Datos.borrar(SESSION_KEY);
       return false;
     }
     sesionActiva = {
@@ -356,7 +356,7 @@ function _ocultarAvisoSesion(){
 function renovarSesion(){
   if(!sesionActiva) return;
   const expira = Date.now() + SESSION_HORAS * 60 * 60 * 1000;
-  localStorage.setItem(SESSION_KEY, JSON.stringify({ ...sesionActiva, expira }));
+  Datos.guardar(SESSION_KEY, { ...sesionActiva, expira });
   _ocultarAvisoSesion();
   _iniciarTemporizadorSesion(expira);
   toast('✅ Sesión renovada por 8 horas', 'exito');

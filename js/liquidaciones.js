@@ -17,11 +17,11 @@ const LOCAL_MESES_CERRADOS = 'agro_meses_cerrados';
 let meses_cerrados = [];
 
 function cargarMesesCerrados(){
-  try{ meses_cerrados = JSON.parse(localStorage.getItem(LOCAL_MESES_CERRADOS)) || []; }
+  try{ meses_cerrados = Datos.leer(LOCAL_MESES_CERRADOS, null) || []; }
   catch{ meses_cerrados = []; }
 }
 function guardarMesesCerrados(){
-  localStorage.setItem(LOCAL_MESES_CERRADOS, JSON.stringify(meses_cerrados));
+  Datos.guardar(LOCAL_MESES_CERRADOS, meses_cerrados);
 }
 
 /* ✅ Ajustes — la forma de corregir un mes YA CERRADO: nunca se reabre
@@ -33,11 +33,11 @@ const LOCAL_AJUSTES = 'agro_ajustes';
 let ajustes = [];
 
 function cargarAjustes(){
-  try{ ajustes = JSON.parse(localStorage.getItem(LOCAL_AJUSTES)) || []; }
+  try{ ajustes = Datos.leer(LOCAL_AJUSTES, null) || []; }
   catch{ ajustes = []; }
 }
 function guardarAjustes(){
-  localStorage.setItem(LOCAL_AJUSTES, JSON.stringify(ajustes));
+  Datos.guardar(LOCAL_AJUSTES, ajustes);
 }
 
 function esMesCerrado(periodo, empresaId){
@@ -218,12 +218,12 @@ function cerrarMes(){
 
 /* ── CARGA / GUARDADO ──────────────────────────────────── */
 function cargarLiquidaciones(){
-  try{ liquidaciones_guardadas = JSON.parse(localStorage.getItem(LOCAL_LIQUIDACIONES)) || []; }
+  try{ liquidaciones_guardadas = Datos.leer(LOCAL_LIQUIDACIONES, null) || []; }
   catch{ liquidaciones_guardadas = []; }
 }
 
 function guardarLiquidaciones(){
-  localStorage.setItem(LOCAL_LIQUIDACIONES, JSON.stringify(liquidaciones_guardadas));
+  Datos.guardar(LOCAL_LIQUIDACIONES, liquidaciones_guardadas);
 }
 
 /* ── INIT ───────────────────────────────────────────────── */

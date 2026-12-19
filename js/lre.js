@@ -112,7 +112,7 @@ function _lreFila(l, periodo){
   const c   = _getContratoVigente(l.rut, periodo) || {};
   const ep  = getEmpresaEmpleadora(c.empresa_propia_id || t.empresa_propia_id) || {};
   let cfg = (typeof previred_cfg !== 'undefined' && previred_cfg) ? previred_cfg : null;
-  if(!cfg || !Object.keys(cfg).length){ try{ cfg = JSON.parse(localStorage.getItem('agro_previred_cfg')) || {}; }catch(e){ cfg = {}; } }
+  if(!cfg || !Object.keys(cfg).length){ try{ cfg = Datos.leer('agro_previred_cfg', null) || {}; }catch(e){ cfg = {}; } }
   const cfgEmp = cfg[c.empresa_propia_id || t.empresa_propia_id] || {};
 
   // ── Identificación ──

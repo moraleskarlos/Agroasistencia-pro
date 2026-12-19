@@ -435,6 +435,7 @@
   <i class="ti ti-cloud-off"></i> Sin conexión — datos guardados localmente
 </div>
 
+<script src="../js/datos.js"></script>
 <script>
 /* ══════════════════════════════════════════
    APP ASISTENCIA — AgroContratista
@@ -517,10 +518,10 @@ let _timerAvisoApp = null, _timerCierreApp = null;
 
 /* ── CARGA DE DATOS COMPARTIDOS ── */
 function cargarDatos(){
-  try{ cfg          = JSON.parse(localStorage.getItem(LS_CFG))      || {}; }catch{ cfg={}; }
-  try{ empresas     = JSON.parse(localStorage.getItem(LS_EMPRESAS)) || {}; }catch{ empresas=[]; }
-  try{ trabajadores = JSON.parse(localStorage.getItem(LS_TRABAJ))   || []; }catch{ trabajadores=[]; }
-  try{ contratos    = JSON.parse(localStorage.getItem(LS_CONTRATOS))|| []; }catch{ contratos=[]; }
+  try{ cfg          = Datos.leer(LS_CFG, null)      || {}; }catch{ cfg={}; }
+  try{ empresas     = Datos.leer(LS_EMPRESAS, null) || {}; }catch{ empresas=[]; }
+  try{ trabajadores = Datos.leer(LS_TRABAJ, null)   || []; }catch{ trabajadores=[]; }
+  try{ contratos    = Datos.leer(LS_CONTRATOS, null)|| []; }catch{ contratos=[]; }
 }
 
 /* Mismo criterio que _getContratoVigente()/_colacionMinutosContrato() del
@@ -623,7 +624,7 @@ function hacerLogin(){
 
   // Persistir sesión con expiración
   const expira = Date.now() + SESSION_HORAS * 60 * 60 * 1000;
-  localStorage.setItem(SESSION_KEY_APP, JSON.stringify({ ...sesion, expira }));
+  Datos.guardar(SESSION_KEY_APP, { ...sesion, expira });
 
   _mostrarApp();
   _iniciarTimerSesionApp(expira);
@@ -641,11 +642,11 @@ function _mostrarApp(){
 
 function restaurarSesionApp(){
   try{
-    const raw = localStorage.getItem(SESSION_KEY_APP);
+    const raw = Datos.leerTexto(SESSION_KEY_APP);
     if(!raw) return false;
     const datos = JSON.parse(raw);
     if(!datos?.expira || Date.now() > datos.expira || !['admin','operador'].includes(datos.rol)){
-      localStorage.removeItem(SESSION_KEY_APP); return false;
+      Datos.borrar(SESSION_KEY_APP); return false;
     }
     sesion = { rol: datos.rol, mandante_id: datos.mandante_id, usuario: datos.usuario, nombre_mandante: datos.nombre_mandante||'' };
     _mostrarApp();
@@ -659,7 +660,7 @@ function cerrarSesionApp(){
   clearTimeout(_timerAvisoApp);
   clearTimeout(_timerCierreApp);
   _ocultarAvisoSesionApp();
-  localStorage.removeItem(SESSION_KEY_APP);
+  Datos.borrar(SESSION_KEY_APP);
   sesion = null;
   detenerCamara();
   document.getElementById('app-main').style.display       = 'none';
@@ -701,7 +702,7 @@ function _ocultarAvisoSesionApp(){
 function renovarSesionApp(){
   if(!sesion) return;
   const expira = Date.now() + SESSION_HORAS * 60 * 60 * 1000;
-  localStorage.setItem(SESSION_KEY_APP, JSON.stringify({ ...sesion, expira }));
+  Datos.guardar(SESSION_KEY_APP, { ...sesion, expira });
   _ocultarAvisoSesionApp();
   _iniciarTimerSesionApp(expira);
 }
@@ -725,7 +726,7 @@ function irAModulo(modulo){
 
 function _actualizarBadgeHome(){
   const hoy   = hoyISO();
-  const data  = JSON.parse(localStorage.getItem(LS_ASIST + hoy) || '[]');
+  const data  = Datos.leer(LS_ASIST + hoy, []);
   const ruts  = trabajadoresDelMandante().map(t => t.rut);
   const activos = data.filter(r => ruts.includes(r.rut) && !r.hora_salida).length;
   const badge = document.getElementById('home-badge-activos');
@@ -929,7 +930,7 @@ function registrarIngreso(rut, opts = {}){
   }
 
   const clave        = LS_ASIST + hoy;
-  const data         = JSON.parse(localStorage.getItem(clave) || '[]');
+  const data         = Datos.leer(clave, []);
   const horaEstandar = document.getElementById('hora-estandar').value || '08:00';
   const ahoraReal     = new Date().toTimeString().slice(0,5);
   const rutReg        = t ? t.rut : rut;
@@ -965,7 +966,7 @@ function registrarIngreso(rut, opts = {}){
   }
   if(opts.forzar && opts.motivo) marcacion.registrado_igual = opts.motivo;
   data.push(marcacion);
-  localStorage.setItem(clave, JSON.stringify(data));
+  Datos.guardar(clave, data);
   _rutPendienteForzar = null;
   sonidoExito();
   if(!t) mostrarResultado('info', 'No está en el sistema — registrado', `${nombreReg} · ${rutReg}. Queda pendiente de ficha.`);
@@ -1012,7 +1013,7 @@ function mostrarResultado(tipo, titulo, detalle, contenedorId, conBotonForzar){
 function renderResumen(){
   const hoy    = hoyISO();
   const clave  = LS_ASIST + hoy;
-  const data   = JSON.parse(localStorage.getItem(clave) || '[]');
+  const data   = Datos.leer(clave, []);
   const buscar = (document.getElementById('buscar-trabajador')?.value || '').toLowerCase().replace(/\./g,'');
 
   const lista = trabajadoresDelMandante().filter(t => {
@@ -1084,11 +1085,11 @@ function _confirmarBorrarMarcacion(rut, nombre){
   if(!confirm(`¿Borrar la marcación de hoy de ${nombre}?\n\nEsto no se puede deshacer.`)) return;
   const hoy   = hoyISO();
   const clave = LS_ASIST + hoy;
-  const data  = JSON.parse(localStorage.getItem(clave) || '[]');
+  const data  = Datos.leer(clave, []);
   const idx   = data.findIndex(x => x.rut === rut);
   if(idx < 0) return;
   data.splice(idx, 1);
-  localStorage.setItem(clave, JSON.stringify(data));
+  Datos.guardar(clave, data);
   renderResumen();
 }
 
@@ -1122,7 +1123,7 @@ function cambiarModoSalida(modo){
 /* Trabajadores del mandante con entrada hoy y sin salida todavía */
 function _trabajadoresActivosHoy(){
   const hoy  = hoyISO();
-  const data = JSON.parse(localStorage.getItem(LS_ASIST + hoy) || '[]');
+  const data = Datos.leer(LS_ASIST + hoy, []);
   const ruts = trabajadoresDelMandante().map(t => t.rut);
   return data.filter(r => ruts.includes(r.rut) && !r.hora_salida);
 }
@@ -1201,7 +1202,7 @@ function confirmarSalida(){
 
   const hoy   = hoyISO();
   const clave = LS_ASIST + hoy;
-  const data  = JSON.parse(localStorage.getItem(clave) || '[]');
+  const data  = Datos.leer(clave, []);
   let cerrados = 0;
 
   ruts.forEach(rut => {
@@ -1216,7 +1217,7 @@ function confirmarSalida(){
     cerrados++;
   });
 
-  localStorage.setItem(clave, JSON.stringify(data));
+  Datos.guardar(clave, data);
   sonidoSalidaOk();
   mostrarResultado('exito', `${cerrados} jornada${cerrados>1?'s':''} cerrada${cerrados>1?'s':''}`, `A las ${horaSalida}`, 'resultado-salida');
   cambiarModoSalida(_modoSalida);

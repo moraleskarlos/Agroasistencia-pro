@@ -16,11 +16,11 @@ const DIAS_FERIADO_MES   = DIAS_FERIADO_ANUAL / 12; // 1,25 días hábiles deven
 
 /* ── CARGA / GUARDADO ───────────────────────────────────── */
 function cargarVacacionesExtra(){
-  try{ vacaciones_extra = JSON.parse(localStorage.getItem(LOCAL_VAC_EXTRA)) || {}; }
+  try{ vacaciones_extra = Datos.leer(LOCAL_VAC_EXTRA, null) || {}; }
   catch{ vacaciones_extra = {}; }
 }
 function guardarVacacionesExtra(){
-  localStorage.setItem(LOCAL_VAC_EXTRA, JSON.stringify(vacaciones_extra));
+  Datos.guardar(LOCAL_VAC_EXTRA, vacaciones_extra);
 }
 
 /* ── INIT ───────────────────────────────────────────────── */

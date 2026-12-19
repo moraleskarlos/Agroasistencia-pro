@@ -9,7 +9,7 @@
    (que solo traían rut) para no perder las credenciales ya registradas:
    al volver a imprimir, esa entrada vieja se actualiza con su id. */
 function _credencialesQR(){
-  return JSON.parse(localStorage.getItem('credenciales_qr') || '[]');
+  return Datos.leer('credenciales_qr', []);
 }
 
 function _coincideCredencialQR(c, t){
@@ -29,7 +29,7 @@ function _registrarCredencialesQR(lista){
     if(existente){ existente.id = t.id; existente.rut = t.rut; existente.fecha = hoy; }
     else registro.push({ id: t.id, rut: t.rut, fecha: hoy });
   });
-  localStorage.setItem('credenciales_qr', JSON.stringify(registro));
+  Datos.guardar('credenciales_qr', registro);
 }
 
 function cargarListaQR(){

@@ -15,16 +15,16 @@ const LOCAL_JOR  = 'agro_jornada_especial';
 
 /* ── CARGA / GUARDADO ──────────────────────────────────── */
 function cargarGestionLaboral(){
-  try{ novedades         = JSON.parse(localStorage.getItem(LOCAL_NOV))||[]; }catch{ novedades=[]; }
-  try{ haberes_variables = JSON.parse(localStorage.getItem(LOCAL_HAB))||[]; }catch{ haberes_variables=[]; }
-  try{ descuentos        = JSON.parse(localStorage.getItem(LOCAL_DES))||[]; }catch{ descuentos=[]; }
-  try{ jornada_especial  = JSON.parse(localStorage.getItem(LOCAL_JOR))||[]; }catch{ jornada_especial=[]; }
+  try{ novedades         = Datos.leer(LOCAL_NOV, null)||[]; }catch{ novedades=[]; }
+  try{ haberes_variables = Datos.leer(LOCAL_HAB, null)||[]; }catch{ haberes_variables=[]; }
+  try{ descuentos        = Datos.leer(LOCAL_DES, null)||[]; }catch{ descuentos=[]; }
+  try{ jornada_especial  = Datos.leer(LOCAL_JOR, null)||[]; }catch{ jornada_especial=[]; }
 }
 
-function guardarNovedades(){       localStorage.setItem(LOCAL_NOV, JSON.stringify(novedades)); }
-function guardarHaberes(){         localStorage.setItem(LOCAL_HAB, JSON.stringify(haberes_variables)); }
-function guardarDescuentos(){      localStorage.setItem(LOCAL_DES, JSON.stringify(descuentos)); }
-function guardarJornadaEspecial(){ localStorage.setItem(LOCAL_JOR, JSON.stringify(jornada_especial)); }
+function guardarNovedades(){       Datos.guardar(LOCAL_NOV, novedades); }
+function guardarHaberes(){         Datos.guardar(LOCAL_HAB, haberes_variables); }
+function guardarDescuentos(){      Datos.guardar(LOCAL_DES, descuentos); }
+function guardarJornadaEspecial(){ Datos.guardar(LOCAL_JOR, jornada_especial); }
 
 /* ── INIT DEL MÓDULO ───────────────────────────────────── */
 let _tabBonosActivo = 'gl-haberes';
@@ -507,7 +507,7 @@ function _htmlDetalleNovedad(f){
    variables.js (_leerAsistenciaMes) para no tener dos definiciones
    distintas de "asistió" en el sistema. */
 function _tieneMarcacionAsistencia(rut, fecha){
-  const data = JSON.parse(localStorage.getItem('asistencia_' + fecha) || '[]');
+  const data = Datos.leer('asistencia_' + fecha, []);
   const reg  = data.find(x => x.rut === rut);
   return !!(reg && reg.hora_entrada);
 }
@@ -550,7 +550,7 @@ function _leerAusenciasAsistencia(periodo, ruts){
   for(let d = 1; d <= diasMes; d++){
     const fecha = `${anio}-${String(mes).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
     const clave = 'asistencia_' + fecha;
-    const data  = JSON.parse(localStorage.getItem(clave)||'[]');
+    const data  = Datos.leer(clave, []);
     // ✅ Corregido: si ese día no hay NINGÚN dato de asistencia guardado
     // (nadie marcó nada), significa que el día no fue registrado por el
     // módulo de Asistencia — no que todos los trabajadores faltaron. Antes,
@@ -1479,7 +1479,7 @@ function guardarJornada(){
           : `El ${_fmtFecha(fecha)} (${nomDia}) no es día de su jornada.`);
       }
       let marcas = [];
-      try{ marcas = JSON.parse(localStorage.getItem('asistencia_' + fecha) || '[]'); }catch{ marcas = []; }
+      try{ marcas = Datos.leer('asistencia_' + fecha, []); }catch{ marcas = []; }
       if(marcas.length && !marcas.some(x => x.rut === rut && x.hora_entrada)){
         avisos.push(`No tiene marca de asistencia ese día (otros trabajadores sí marcaron).${diaLaboral ? ' Si no se registra su asistencia, ese día además se descontará como falta.' : ''}`);
       }

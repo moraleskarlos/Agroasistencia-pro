@@ -35,11 +35,11 @@ const PI={
 };
 
 function cargarConfig(){
-  try{ cfg=JSON.parse(localStorage.getItem(CFG_KEY))||{}; }
+  try{ cfg=Datos.leer(CFG_KEY, null)||{}; }
   catch(e){ cfg={}; console.warn('localStorage no disponible:', e.message); }
 }
 
-function guardarCfg(){localStorage.setItem(CFG_KEY,JSON.stringify(cfg))}
+function guardarCfg(){Datos.guardar(CFG_KEY, cfg)}
 
 function iniciarSupabase(){
   const url=cfg.supabase_url||'', key=cfg.supabase_key||'';
@@ -80,13 +80,13 @@ function toggleSidebar(){
   const sb = document.getElementById('sidebar-main');
   if(!sb) return;
   const colapsado = sb.classList.toggle('colapsado');
-  localStorage.setItem(LOCAL_SB_COLAPSADO, colapsado ? '1' : '0');
+  Datos.guardarTexto(LOCAL_SB_COLAPSADO, colapsado ? '1' : '0');
 }
 
 function _restaurarSidebarColapsado(){
   const sb = document.getElementById('sidebar-main');
   if(!sb) return;
-  if(localStorage.getItem(LOCAL_SB_COLAPSADO) === '1') sb.classList.add('colapsado');
+  if(Datos.leerTexto(LOCAL_SB_COLAPSADO) === '1') sb.classList.add('colapsado');
 }
 
 /* Resalta temporalmente un elemento y hace scroll hasta él — usado por
@@ -221,7 +221,7 @@ function fechaDesdeDate(d){
    definiciones distintas de "asistió". */
 function _presentesHoyDashboard(){
   const fecha = hoyISO();
-  const data = JSON.parse(localStorage.getItem('asistencia_' + fecha) || '[]');
+  const data = Datos.leer('asistencia_' + fecha, []);
   const activos = trabajadores.filter(t => t.estado === 'activo');
   const presentes = activos.filter(t => data.some(x => x.rut === t.rut && x.hora_entrada)).length;
   return { presentes, total: activos.length };
@@ -244,7 +244,7 @@ function _asistenciaMesPromedio(){
     const fecha = `${anio}-${String(mes).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
     const diaSemana = new Date(fecha + 'T12:00:00').getDay();
     if(diaSemana === 0 || diaSemana === 6) continue; // solo días hábiles
-    const data = JSON.parse(localStorage.getItem('asistencia_' + fecha) || '[]');
+    const data = Datos.leer('asistencia_' + fecha, []);
     if(!data.length) continue; // día sin ningún dato registrado: se omite
     const presentes = activos.filter(t => data.some(x => x.rut === t.rut && x.hora_entrada)).length;
     sumaPct += (presentes / activos.length) * 100;
@@ -256,7 +256,7 @@ function _asistenciaMesPromedio(){
 /* Últimas marcaciones del día de hoy, más recientes primero. */
 function _ultimasMarcacionesHoy(limite){
   const fecha = hoyISO();
-  const data = JSON.parse(localStorage.getItem('asistencia_' + fecha) || '[]');
+  const data = Datos.leer('asistencia_' + fecha, []);
   return data
     .filter(x => x.hora_entrada)
     .map(x => ({ ...x, t: trabajadores.find(tr => tr.rut === x.rut) }))
@@ -283,7 +283,7 @@ function _asistenciaSemanalDashboard(){
     const fecha = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
     if(fecha === hoyISO()) idxHoy = i;
     if(d > hoy){ vals.push(0); continue; }
-    const data = JSON.parse(localStorage.getItem('asistencia_' + fecha) || '[]');
+    const data = Datos.leer('asistencia_' + fecha, []);
     const presentes = activos.filter(t => data.some(x => x.rut === t.rut && x.hora_entrada)).length;
     vals.push(presentes);
   }
@@ -518,8 +518,8 @@ function _bloqueNavegacionMasivo(total){
   return { css, toolbar, script };
 }
 
-function guardarLocal(){localStorage.setItem(LOCAL_T,JSON.stringify(trabajadores));localStorage.setItem(LOCAL_E,JSON.stringify(empresas));localStorage.setItem(LOCAL_EP,JSON.stringify(empresas_propias));}
-function guardarCarpeta(){ localStorage.setItem(LOCAL_CARPETA, JSON.stringify(carpeta)); }
+function guardarLocal(){Datos.guardar(LOCAL_T, trabajadores);Datos.guardar(LOCAL_E, empresas);Datos.guardar(LOCAL_EP, empresas_propias);}
+function guardarCarpeta(){ Datos.guardar(LOCAL_CARPETA, carpeta); }
 
 function registrarDocumentoCarpeta({ trabajador_id, trabajador_rut, empresa_propia_id, tipo, subtipo, folio, fecha_firma, descripcion, ref_id }){
   // ✅ Paso 5 (H4 + A4, auditoría Liquidaciones / Ausencias, 06-10-2026)
@@ -628,10 +628,10 @@ function _migrarCarpetaIDsRetroactivo(){
 }
 
 function cargarLocal(){
-  try{trabajadores=JSON.parse(localStorage.getItem(LOCAL_T))||[];}catch{trabajadores=[];}
-  try{empresas=JSON.parse(localStorage.getItem(LOCAL_E))||[];}catch{empresas=[];}
-  try{empresas_propias=JSON.parse(localStorage.getItem(LOCAL_EP))||[];}catch{empresas_propias=[];}
-  try{carpeta=JSON.parse(localStorage.getItem(LOCAL_CARPETA))||[];}catch{carpeta=[];}
+  try{trabajadores=Datos.leer(LOCAL_T, null)||[];}catch{trabajadores=[];}
+  try{empresas=Datos.leer(LOCAL_E, null)||[];}catch{empresas=[];}
+  try{empresas_propias=Datos.leer(LOCAL_EP, null)||[];}catch{empresas_propias=[];}
+  try{carpeta=Datos.leer(LOCAL_CARPETA, null)||[];}catch{carpeta=[];}
 }
 
 function migrarIDs(){

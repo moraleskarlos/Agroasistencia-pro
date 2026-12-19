@@ -176,11 +176,10 @@ function _tieneMovimientosTrabajador(rut){
   if(enHaberes || enDescuentos || enJornada) return true;
 
   // Asistencia marcada (no queda registrada en carpeta, hay que revisar localStorage directo)
-  for(let i = 0; i < localStorage.length; i++){
-    const key = localStorage.key(i);
+  for(const key of Datos.claves('asistencia_')){
     if(!key || !key.startsWith('asistencia_')) continue;
     let data;
-    try{ data = JSON.parse(localStorage.getItem(key)) || []; } catch { continue; }
+    try{ data = Datos.leer(key, null) || []; } catch { continue; }
     if(data.some(m => m.rut === rut)) return true;
   }
 

@@ -118,7 +118,7 @@ function _horasSemanaTrabajador(rut, fecha){
   let total = 0;
   for(let i = 0; i < 7; i++){
     const fechaStr = _sumarDiasISO(lunes, i);
-    const data = JSON.parse(localStorage.getItem('asistencia_' + fechaStr) || '[]');
+    const data = Datos.leer('asistencia_' + fechaStr, []);
     const reg = data.find(x => x.rut === rut);
     if(reg?.horas_trabajadas) total += reg.horas_trabajadas;
   }
@@ -293,7 +293,7 @@ function _renderAsistenciaDia(fecha){
   const filtro  = document.getElementById('asist-empresa').value;
   const buscar  = (document.getElementById('asist-buscar')?.value || '').toLowerCase().trim();
   const clave   = 'asistencia_' + fecha;
-  const data    = JSON.parse(localStorage.getItem(clave) || '[]');
+  const data    = Datos.leer(clave, []);
 
   let lista = trabajadores.filter(t => t.estado === 'activo');
   if(filtro) lista = lista.filter(t => (t.mandante_id === filtro));
@@ -433,7 +433,7 @@ function _renderAsistenciaRango(inicio, fin){
   const filas = [];
 
   fechas.forEach(fecha => {
-    const data = JSON.parse(localStorage.getItem('asistencia_' + fecha) || '[]');
+    const data = Datos.leer('asistencia_' + fecha, []);
     data.forEach(m => {
       const t = trabajadores.find(x => x.rut === m.rut);
       if(!t) return;
@@ -576,7 +576,7 @@ function guardarMarcacion(rut){
   };
 
   const clave = 'asistencia_' + fecha;
-  const data  = JSON.parse(localStorage.getItem(clave) || '[]');
+  const data  = Datos.leer(clave, []);
   const idx   = data.findIndex(x => x.rut === rut);
   // ✅ Paso D — corregir una marcación existente pide motivo y deja historial.
   let motivo = '';
@@ -588,7 +588,7 @@ function guardarMarcacion(rut){
   // hora_entrada_real (la hora real del escaneo que guarda la App como
   // respaldo). Ahora se mezcla, igual que ya hacía el Registro Manual.
   if(idx >= 0) data[idx] = _conHistorial(data[idx], marcacion, motivo, registradoPor); else data.push(marcacion);
-  localStorage.setItem(clave, JSON.stringify(data));
+  Datos.guardar(clave, data);
 
   const t = trabajadores.find(x => x.rut === rut);
   toast(`✅ ${t?.nombre?.split(' ')[0]||rut} — ${entrada}${salida ? ' → ' + salida : ''}`, 'exito');
@@ -614,7 +614,7 @@ function cancelarEdicionAsistencia(rut){
    'agro_asist_anuladas' con quién, cuándo y por qué. Se ve tachada en la
    fila y en el historial 🕘. */
 const LOCAL_ASIST_ANULADAS = 'agro_asist_anuladas';
-function _leerAnuladasAsist(){ try{ return JSON.parse(localStorage.getItem(LOCAL_ASIST_ANULADAS)) || []; }catch{ return []; } }
+function _leerAnuladasAsist(){ try{ return Datos.leer(LOCAL_ASIST_ANULADAS, null) || []; }catch{ return []; } }
 function _anuladasDe(rut, fecha){ return _leerAnuladasAsist().filter(a => a.rut === rut && a.fecha === fecha); }
 
 function eliminarMarcacionAsistencia(rut){
@@ -625,14 +625,14 @@ function eliminarMarcacionAsistencia(rut){
   if(!motivo){ toast('⚠️ Para anular una marcación escribe el motivo', 'error'); return; }
 
   const clave = 'asistencia_' + fecha;
-  const data  = JSON.parse(localStorage.getItem(clave) || '[]');
+  const data  = Datos.leer(clave, []);
   const idx   = data.findIndex(x => x.rut === rut);
   if(idx < 0) return;
   const anuladas = _leerAnuladasAsist();
   anuladas.push({ ...data[idx], fecha, anulado_el: new Date().toISOString(), anulado_por: _nombreRegistrador(), motivo_anulacion: motivo });
-  localStorage.setItem(LOCAL_ASIST_ANULADAS, JSON.stringify(anuladas));
+  Datos.guardar(LOCAL_ASIST_ANULADAS, anuladas);
   data.splice(idx, 1);
-  localStorage.setItem(clave, JSON.stringify(data));
+  Datos.guardar(clave, data);
 
   _filasEditandoAsist.delete(rut);
   toast('🚫 Marcación anulada — queda en el historial', 'exito');
@@ -660,7 +660,7 @@ function _conHistorial(ant, nuevo, motivo, por){
 function verHistorialAsistencia(rut){
   const fecha = document.getElementById('asist-fecha-desde').value;
   const t = trabajadores.find(x => x.rut === rut);
-  const reg = JSON.parse(localStorage.getItem('asistencia_' + fecha) || '[]').find(x => x.rut === rut);
+  const reg = Datos.leer('asistencia_' + fecha, []).find(x => x.rut === rut);
   const f = iso => new Date(iso).toLocaleString('es-CL', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
   const h = v => `${v.entrada || '—'} → ${v.salida || '—'}`;
   const items = [
@@ -700,7 +700,7 @@ function recalcularHorasRango(){
 
   fechas.forEach(fecha => {
     const clave = 'asistencia_' + fecha;
-    const data  = JSON.parse(localStorage.getItem(clave) || '[]');
+    const data  = Datos.leer(clave, []);
     if(!data.length) return;
 
     let cambioEnEsteDia = false;
@@ -728,7 +728,7 @@ function recalcularHorasRango(){
       }
     });
 
-    if(cambioEnEsteDia) localStorage.setItem(clave, JSON.stringify(data));
+    if(cambioEnEsteDia) Datos.guardar(clave, data);
   });
 
   toast(`✅ ${corregidas} de ${revisadas} marcaciones corregidas` + (omitidas ? ` · ${omitidas} omitida${omitidas!==1?'s':''} por mes cerrado` : ''), 'exito');
@@ -783,7 +783,7 @@ function confirmarCierreTurno(){
 
   const fecha = _cierreTurnoFecha;
   const clave = 'asistencia_' + fecha;
-  const data  = JSON.parse(localStorage.getItem(clave) || '[]');
+  const data  = Datos.leer(clave, []);
 
   const registradoPor = _nombreRegistrador(); // ✅ Seguridad S8 — firma con el usuario real
 
@@ -815,7 +815,7 @@ function confirmarCierreTurno(){
     };
   });
 
-  localStorage.setItem(clave, JSON.stringify(data));
+  Datos.guardar(clave, data);
   document.getElementById('modal-cierre-turno').style.display = 'none';
   _cierreTurnoRuts = [];
   toast(`✅ Turno cerrado a las ${hora} — ${calculos.length} trabajador${calculos.length!==1?'es':''}` + (aRevisar ? ` · ${aRevisar} a revisar` : ''), 'exito');
@@ -833,7 +833,7 @@ function exportarAsistenciaPDF(){
   const fecha  = document.getElementById('asist-fecha-desde').value;
   const buscar = (document.getElementById('asist-buscar')?.value || '').toLowerCase().trim();
   const clave  = 'asistencia_' + fecha;
-  const data   = JSON.parse(localStorage.getItem(clave) || '[]');
+  const data   = Datos.leer(clave, []);
 
   let lista = trabajadores.filter(t => t.estado === 'activo');
   if(filtro) lista = lista.filter(t => (t.mandante_id === filtro));
@@ -939,7 +939,7 @@ function _cargarFormularioManual(){
   if(!t) return;
 
   const fecha = document.getElementById('manual-fecha').value || hoyISO();
-  const data  = JSON.parse(localStorage.getItem('asistencia_' + fecha) || '[]');
+  const data  = Datos.leer('asistencia_' + fecha, []);
   const r     = data.find(x => x.rut === rut);
 
   document.getElementById('manual-trabajador-nombre').textContent = `${t.nombre} · ${t.rut}`;
@@ -983,7 +983,7 @@ function guardarMarcacionManual(){
 
   const registradoPor = _nombreRegistrador(); // ✅ Seguridad S8
   const clave = 'asistencia_' + fecha;
-  const data  = JSON.parse(localStorage.getItem(clave) || '[]');
+  const data  = Datos.leer(clave, []);
   const idx   = data.findIndex(x => x.rut === rut);
 
   const marcacion = {
@@ -999,7 +999,7 @@ function guardarMarcacionManual(){
   if(idx >= 0) data[idx] = { ...data[idx], ...marcacion };
   else data.push(marcacion);
 
-  localStorage.setItem(clave, JSON.stringify(data));
+  Datos.guardar(clave, data);
   toast(`✅ Marcación guardada — ${t.nombre}`, 'exito');
 
   // Si la fecha coincide con la que se ve en Asistencia del Día, refresca esa vista también
@@ -1013,8 +1013,8 @@ function eliminarMarcacionManual(){
   const fecha = document.getElementById('manual-fecha').value;
   if(typeof _bloqueaPorMesCerrado === 'function' && _bloqueaPorMesCerrado(rut, fecha)) return;
   const clave = 'asistencia_' + fecha;
-  const data  = JSON.parse(localStorage.getItem(clave) || '[]').filter(x => x.rut !== rut);
-  localStorage.setItem(clave, JSON.stringify(data));
+  const data  = Datos.leer(clave, []).filter(x => x.rut !== rut);
+  Datos.guardar(clave, data);
 
   document.getElementById('manual-hora-entrada').value = '';
   document.getElementById('manual-hora-salida').value  = '';
@@ -1109,7 +1109,7 @@ function procesarExcelAsistencia(event){
         }
 
         const clave = 'asistencia_' + fecha;
-        const data  = JSON.parse(localStorage.getItem(clave) || '[]');
+        const data  = Datos.leer(clave, []);
         const yaExiste = data.some(x => x.rut === rut);
 
         _datosExcelAsist.push({ fila, rut, nombre:t.nombre, fecha, entrada, salida, sobrescribe: yaExiste });
@@ -1187,7 +1187,7 @@ function subirMasivoAsistencia(){
 
   Object.keys(porFecha).forEach(fecha => {
     const clave = 'asistencia_' + fecha;
-    const data  = JSON.parse(localStorage.getItem(clave) || '[]');
+    const data  = Datos.leer(clave, []);
 
     porFecha[fecha].forEach(d => {
       const colMin = _colacionMinutosTrabajador(d.rut, fecha);
@@ -1209,7 +1209,7 @@ function subirMasivoAsistencia(){
       if(idx >= 0) data[idx] = _conHistorial(data[idx], marcacion, 'Carga masiva por Excel', registradoPor); else data.push(marcacion);
     });
 
-    localStorage.setItem(clave, JSON.stringify(data));
+    Datos.guardar(clave, data);
   });
 
   toast(`✅ ${_datosExcelAsist.length} marcación${_datosExcelAsist.length!==1?'es':''} cargada${_datosExcelAsist.length!==1?'s':''}`, 'exito');

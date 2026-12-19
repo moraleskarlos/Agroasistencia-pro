@@ -1175,19 +1175,19 @@ function _autoguardarBorrador(){
   if(!tieneContenido){ _borrarBorrador(); return; }
 
   try{
-    localStorage.setItem(_BORRADOR_KEY, JSON.stringify({ campos, ts: Date.now() }));
+    Datos.guardar(_BORRADOR_KEY, { campos, ts: Date.now() });
   }catch(e){ /* localStorage lleno o bloqueado — no es crítico, se ignora */ }
 }
 
 function _borrarBorrador(){
-  try{ localStorage.removeItem(_BORRADOR_KEY); }catch(e){}
+  try{ Datos.borrar(_BORRADOR_KEY); }catch(e){}
   const banner = document.getElementById('rp-banner-borrador');
   if(banner) banner.remove();
 }
 
 function _verificarBorradorPendiente(){
   let guardado;
-  try{ guardado = JSON.parse(localStorage.getItem(_BORRADOR_KEY) || 'null'); }catch(e){ guardado = null; }
+  try{ guardado = Datos.leer(_BORRADOR_KEY, null); }catch(e){ guardado = null; }
   if(!guardado || !guardado.campos) return;
 
   const form = document.getElementById('form-trabajador');
@@ -1213,7 +1213,7 @@ function _verificarBorradorPendiente(){
 
 function _recuperarBorrador(){
   let guardado;
-  try{ guardado = JSON.parse(localStorage.getItem(_BORRADOR_KEY) || 'null'); }catch(e){ guardado = null; }
+  try{ guardado = Datos.leer(_BORRADOR_KEY, null); }catch(e){ guardado = null; }
   if(!guardado || !guardado.campos) return;
 
   Object.entries(guardado.campos).forEach(([id, valor]) => {

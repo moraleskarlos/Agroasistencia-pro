@@ -151,11 +151,11 @@ const TOPE_UF_INDEMNIZACION    = 90;
 
 /* ── CARGA / GUARDADO ───────────────────────────────────── */
 function cargarFiniquitos(){
-  try{ finiquitos_guardados = JSON.parse(localStorage.getItem(LOCAL_FINIQUITOS)) || []; }
+  try{ finiquitos_guardados = Datos.leer(LOCAL_FINIQUITOS, null) || []; }
   catch{ finiquitos_guardados = []; }
 }
 function guardarFiniquitos(){
-  localStorage.setItem(LOCAL_FINIQUITOS, JSON.stringify(finiquitos_guardados));
+  Datos.guardar(LOCAL_FINIQUITOS, finiquitos_guardados);
 }
 
 /* ── INIT ───────────────────────────────────────────────── */

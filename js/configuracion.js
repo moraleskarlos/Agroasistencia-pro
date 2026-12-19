@@ -142,8 +142,7 @@ const RESPALDO_DIAS_AVISO = 7;
 
 function _clavesRespaldables(){
   const out = [];
-  for(let i = 0; i < localStorage.length; i++){
-    const k = localStorage.key(i);
+  for(const k of Datos.claves()){
     if(k && !RESPALDO_EXCLUIR.includes(k)) out.push(k);
   }
   return out.sort();
@@ -162,7 +161,7 @@ function _textoResumen(r){
 
 function _descargarArchivoRespaldo(sufijo){
   const claves = {};
-  _clavesRespaldables().forEach(k => { claves[k] = localStorage.getItem(k); });
+  _clavesRespaldables().forEach(k => { claves[k] = Datos.leerTexto(k); });
   const ahora = new Date();
   const p2 = x => String(x).padStart(2,'0');
   const fecha = `${ahora.getFullYear()}-${p2(ahora.getMonth()+1)}-${p2(ahora.getDate())}`;
@@ -186,7 +185,7 @@ function _descargarArchivoRespaldo(sufijo){
 
 function descargarRespaldo(){
   const data = _descargarArchivoRespaldo('');
-  localStorage.setItem(RESPALDO_ULTIMO_KEY, data.fecha);
+  Datos.guardarTexto(RESPALDO_ULTIMO_KEY, data.fecha);
   renderEstadoRespaldo();
   toast(`💾 Respaldo descargado — ${_textoResumen(data.resumen)}. Guárdalo fuera del computador (pendrive, Drive, correo).`, 'exito');
 }
@@ -219,20 +218,20 @@ function _aplicarRespaldo(texto, nombreArchivo){
   // Respaldo de seguridad de lo que hay ahora (por si se eligió el archivo equivocado)
   if(_clavesRespaldables().length) _descargarArchivoRespaldo('_antes_de_restaurar');
 
-  _clavesRespaldables().forEach(k => localStorage.removeItem(k));
+  _clavesRespaldables().forEach(k => Datos.borrar(k));
   Object.entries(data.claves).forEach(([k, v]) => {
-    if(!RESPALDO_EXCLUIR.includes(k) && typeof v === 'string') localStorage.setItem(k, v);
+    if(!RESPALDO_EXCLUIR.includes(k) && typeof v === 'string') Datos.guardarTexto(k, v);
   });
-  localStorage.setItem(RESPALDO_ULTIMO_KEY, data.fecha || new Date().toISOString());
+  Datos.guardarTexto(RESPALDO_ULTIMO_KEY, data.fecha || new Date().toISOString());
   // Los usuarios pueden ser otros: se cierra la sesión y se recarga.
-  localStorage.removeItem('agro_sesion');
+  Datos.borrar('agro_sesion');
   toast('✅ Respaldo restaurado — el sistema se recargará', 'exito');
   setTimeout(() => location.reload(), 1200);
   return true;
 }
 
 function _diasDesdeRespaldo(){
-  const f = localStorage.getItem(RESPALDO_ULTIMO_KEY);
+  const f = Datos.leerTexto(RESPALDO_ULTIMO_KEY);
   if(!f) return null;
   return Math.floor((Date.now() - new Date(f).getTime()) / 86400000);
 }
@@ -241,7 +240,7 @@ function renderEstadoRespaldo(){
   const el = document.getElementById('respaldo-estado');
   if(!el) return;
   const dias = _diasDesdeRespaldo();
-  const f = localStorage.getItem(RESPALDO_ULTIMO_KEY);
+  const f = Datos.leerTexto(RESPALDO_ULTIMO_KEY);
   const atrasado = dias === null || dias > RESPALDO_DIAS_AVISO;
   const texto = dias === null ? 'Nunca se ha descargado un respaldo en este navegador.'
     : `Último respaldo: ${new Date(f).toLocaleDateString('es-CL')} (${dias === 0 ? 'hoy' : dias === 1 ? 'hace 1 día' : `hace ${dias} días`}).`;

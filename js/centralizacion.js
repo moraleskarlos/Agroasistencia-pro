@@ -46,7 +46,7 @@ const PLAN_CUENTAS_ANTERIOR = {
 let plan_cuentas = {};
 
 function cargarPlanCuentas(){
-  try{ plan_cuentas = { ...PLAN_CUENTAS_DEFAULT, ...(JSON.parse(localStorage.getItem(LOCAL_PLAN_CUENTAS))||{}) }; }
+  try{ plan_cuentas = { ...PLAN_CUENTAS_DEFAULT, ...(Datos.leer(LOCAL_PLAN_CUENTAS, null)||{}) }; }
   catch{ plan_cuentas = { ...PLAN_CUENTAS_DEFAULT }; }
   Object.keys(PLAN_CUENTAS_ANTERIOR).forEach(k => {
     if(plan_cuentas[k] === PLAN_CUENTAS_ANTERIOR[k]) plan_cuentas[k] = PLAN_CUENTAS_DEFAULT[k];
@@ -57,7 +57,7 @@ function cargarPlanCuentas(){
 function _codigoCuenta(key){ return (plan_cuentas.codigos || {})[key] || ''; }
 
 function guardarPlanCuentas(){
-  localStorage.setItem(LOCAL_PLAN_CUENTAS, JSON.stringify(plan_cuentas));
+  Datos.guardar(LOCAL_PLAN_CUENTAS, plan_cuentas);
 }
 
 /* ── INIT ───────────────────────────────────────────────── */

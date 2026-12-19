@@ -312,7 +312,7 @@ function _normalizarAfpKey(afp){
 const TASA_MUTUAL_BASICA = 0.93;
 function _tasaMutualEmpresa(empresaId){
   let cfg = (typeof previred_cfg !== 'undefined' && previred_cfg && Object.keys(previred_cfg).length) ? previred_cfg : null;
-  if(!cfg){ try{ cfg = JSON.parse(localStorage.getItem('agro_previred_cfg')) || {}; }catch(e){ cfg = {}; } }
+  if(!cfg){ try{ cfg = Datos.leer('agro_previred_cfg', null) || {}; }catch(e){ cfg = {}; } }
   const t = parseFloat(String(cfg?.[empresaId]?.tasa_mutual || '').replace(',', '.'));
   return (t > 0) ? { tasa: t, configurada: true } : { tasa: TASA_MUTUAL_BASICA, configurada: false };
 }

@@ -559,7 +559,7 @@ function _leerAsistenciaMes(rut, periodo){
     if(!_esDiaLaboral(rut, fecha)) continue;
 
     let data = [];
-    try{ data = JSON.parse(localStorage.getItem('asistencia_' + fecha) || '[]'); }catch{ data = []; }
+    try{ data = Datos.leer('asistencia_' + fecha, []); }catch{ data = []; }
     if(!data.length) continue; // el módulo no tuvo actividad ese día — no se asume nada
 
     const marcacion = data.find(x => x.rut === rut);
