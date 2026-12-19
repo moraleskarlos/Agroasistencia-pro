@@ -877,7 +877,7 @@ function construirDocumentoContrato(t, emp, mandante, datos){
 
   const ORDINALES = ['Primero','Segundo','Tercero','Cuarto','Quinto','Sexto','Séptimo','Octavo','Noveno','Décimo',
     'Décimo Primero','Décimo Segundo','Décimo Tercero','Décimo Cuarto','Décimo Quinto','Décimo Sexto',
-    'Décimo Séptimo','Décimo Octavo'];
+    'Décimo Séptimo','Décimo Octavo','Décimo Noveno','Vigésimo','Vigésimo Primero','Vigésimo Segundo'];
 
   const clausulas = [];
 
@@ -1060,6 +1060,25 @@ function construirDocumentoContrato(t, emp, mandante, datos){
       y fracción superior a seis meses, con un máximo de trescientos treinta días de
       remuneración.</p>`});
   }
+
+  // ✅ Paso B (18-12-2026) — Protección de datos personales (Ley N° 19.628,
+  // modificada por la Ley N° 21.719, vigente desde el 01-12-2026). Sin
+  // huella dactilar (decisión del usuario).
+  clausulas.push({tit:'Protección de datos personales', body:`
+    <p>El empleador tratará los datos personales de ${elTrabajador} (de identificación,
+    contacto, domicilio, previsión, salud previsional, cuenta bancaria y los que se generen
+    con ocasión de la relación laboral) con la sola finalidad de cumplir el presente contrato
+    y las obligaciones legales del empleador, tales como el pago de remuneraciones y
+    cotizaciones, el Libro de Remuneraciones Electrónico y las comunicaciones a la Dirección
+    del Trabajo, al Servicio de Impuestos Internos y a las instituciones de previsión y
+    salud. Dichos datos solo serán comunicados a estas instituciones y, cuando corresponda
+    por el régimen de subcontratación, a la empresa principal, en la medida en que la ley
+    lo exija.</p>
+    <p>El empleador adoptará las medidas de seguridad necesarias para resguardarlos y los
+    conservará mientras dure la relación laboral y por los plazos que exija la ley.
+    ${ElTrabajador} podrá ejercer sus derechos de acceso, rectificación, supresión,
+    oposición y portabilidad conforme a la Ley N° 19.628, modificada por la Ley N° 21.719,
+    mediante comunicación escrita al empleador.</p>`});
 
   clausulas.push({tit:'Ejemplares del contrato', body:`
     <p>El presente contrato se firma en dos ejemplares de igual tenor y fecha, quedando
