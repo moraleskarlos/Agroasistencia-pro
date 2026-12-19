@@ -317,12 +317,12 @@ function renderVacaciones(){
     const alerta = s.dias_saldo > 20; // acumulación excesiva — riesgo de fiscalización DT
     return `<tr>
       <td class="rut-mono">${s.rut}</td>
-      <td style="font-size:13px;font-weight:500;">${s.nombre}</td>
-      <td style="font-size:12px;">${fmtFecha(s.fecha_ingreso)}</td>
-      <td style="font-size:12px;text-align:center;">${_fmtAntiguedad(s.antiguedad_meses)}</td>
-      <td style="font-size:12px;text-align:center;">${s.dias_devengados_total}</td>
-      <td style="font-size:12px;text-align:center;">${s.dias_tomados}</td>
-      <td style="font-size:13px;text-align:center;font-weight:700;${alerta?'color:#dc2626;':'color:#065f46;'}">
+      <td style="font-size:14.5px;font-weight:500;">${s.nombre}</td>
+      <td style="font-size:13.5px;">${fmtFecha(s.fecha_ingreso)}</td>
+      <td style="font-size:13.5px;text-align:center;">${_fmtAntiguedad(s.antiguedad_meses)}</td>
+      <td style="font-size:13.5px;text-align:center;">${s.dias_devengados_total}</td>
+      <td style="font-size:13.5px;text-align:center;">${s.dias_tomados}</td>
+      <td style="font-size:14.5px;text-align:center;font-weight:700;${alerta?'color:var(--t-peligro);':'color:var(--t-ok);'}">
         ${s.dias_saldo} ${alerta ? '<i class="ti ti-alert-triangle" title="Saldo alto — riesgo de fiscalización"></i>' : ''}
       </td>
       <td style="display:flex;gap:5px;">

@@ -1253,12 +1253,9 @@
         <!-- Tabs internos: Faltas y Permisos, y Vacaciones — ambos son
              "ausencias del trabajador" (Vacaciones se movió aquí desde
              Remuneraciones), pero son formularios y KPIs distintos. -->
-        <div style="display:flex;gap:6px;margin-bottom:16px;border-bottom:2px solid var(--borde);padding-bottom:0;">
-          <button id="tab-gl-novedades" onclick="switchTabAusencias('gl-novedades')"
-            style="padding:9px 18px;border:none;background:none;font-size:13px;font-weight:600;cursor:pointer;color:var(--texto2);border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .15s;"
-            class="activo">📋 Faltas y Permisos</button>
-          <button id="tab-rem-vacaciones" onclick="switchTabAusencias('rem-vacaciones')"
-            style="padding:9px 18px;border:none;background:none;font-size:13px;font-weight:600;cursor:pointer;color:var(--texto2);border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .15s;">
+        <div class="tabs">
+          <button id="tab-gl-novedades" class="tab activo" onclick="switchTabAusencias('gl-novedades')">📋 Faltas y Permisos</button>
+          <button id="tab-rem-vacaciones" class="tab" onclick="switchTabAusencias('rem-vacaciones')">
             🏖️ Vacaciones</button>
         </div>
 
@@ -1314,7 +1311,7 @@
               <div class="form-group" style="position:relative;"><label>Trabajador</label>
                 <div style="display:flex;gap:4px;">
                   <input type="text" id="gl-nov-rev-trabajador-input" placeholder="Buscar por nombre o RUT (todos por defecto)" autocomplete="off" style="flex:1;">
-                  <button type="button" class="btn btn-sm" onclick="limpiarFiltroTrabajadorNov()" title="Limpiar trabajador" style="background:#D1FAE5;color:#065F46;border:1px solid #A7F3D0;">✕</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="limpiarFiltroTrabajadorNov()" title="Limpiar trabajador">✕</button>
                 </div>
                 <input type="hidden" id="gl-nov-rev-trabajador">
                 <div id="gl-nov-rev-trabajador-dropdown" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:20;background:var(--blanco);border:1px solid var(--borde);border-radius:var(--radius);max-height:220px;overflow-y:auto;box-shadow:0 4px 12px rgba(0,0,0,0.10);"></div>
@@ -1359,13 +1356,13 @@
               <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;">
                 <div class="form-group" style="margin:0;">
                   <label>Empresa propia</label>
-                  <select id="vac-empresa-selector" onchange="renderVacaciones()" style="padding:7px 10px;font-size:13px;">
+                  <select id="vac-empresa-selector" onchange="renderVacaciones()" style="padding:7px 10px;font-size:14.5px;">
                     <option value="">Todas las empresas</option>
                   </select>
                 </div>
                 <div class="form-group" style="margin:0;">
                   <label>Buscar</label>
-                  <input type="text" id="vac-buscar" oninput="renderVacaciones()" placeholder="Nombre o RUT" style="padding:7px 10px;font-size:13px;">
+                  <input type="text" id="vac-buscar" oninput="renderVacaciones()" placeholder="Nombre o RUT" style="padding:7px 10px;font-size:14.5px;">
                 </div>
               </div>
               <button class="btn btn-primary" onclick="exportarVacacionesExcel()" style="padding:10px 20px;font-size:14px;">
@@ -1411,12 +1408,9 @@
 
         <!-- Tabs internos: Bonos y Horas Extras comparten página porque ambos
              "aumentan el pago", pero son formularios distintos. -->
-        <div style="display:flex;gap:6px;margin-bottom:16px;border-bottom:2px solid var(--borde);padding-bottom:0;">
-          <button id="tab-gl-haberes" onclick="switchTabBonos('gl-haberes')"
-            style="padding:9px 18px;border:none;background:none;font-size:13px;font-weight:600;cursor:pointer;color:var(--texto2);border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .15s;"
-            class="activo">💰 Bonificaciones</button>
-          <button id="tab-gl-jornada" onclick="switchTabBonos('gl-jornada')"
-            style="padding:9px 18px;border:none;background:none;font-size:13px;font-weight:600;cursor:pointer;color:var(--texto2);border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .15s;">
+        <div class="tabs">
+          <button id="tab-gl-haberes" class="tab activo" onclick="switchTabBonos('gl-haberes')">💰 Bonificaciones</button>
+          <button id="tab-gl-jornada" class="tab" onclick="switchTabBonos('gl-jornada')">
             ⏱️ Horas Extras</button>
         </div>
 
@@ -1474,19 +1468,19 @@
               <div class="form-group"><label>Fecha exacta</label>
                 <div style="display:flex;gap:4px;">
                   <input type="date" id="gl-hab-rev-fecha" class="campo-fecha" onchange="renderHaberes()">
-                  <button type="button" class="btn btn-sm" onclick="limpiarFiltroFechaHaber()" title="Limpiar fecha" style="background:#D1FAE5;color:#065F46;border:1px solid #A7F3D0;">✕</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="limpiarFiltroFechaHaber()" title="Limpiar fecha">✕</button>
                 </div>
               </div>
               <div class="form-group"><label>Empresa</label>
                 <div style="display:flex;gap:4px;">
                   <select id="gl-hab-rev-empresa" style="flex:1;"><option value="">Todas las Empresas</option></select>
-                  <button type="button" class="btn btn-sm" onclick="limpiarFiltroEmpresaHaber()" title="Limpiar empresa" style="background:#D1FAE5;color:#065F46;border:1px solid #A7F3D0;">✕</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="limpiarFiltroEmpresaHaber()" title="Limpiar empresa">✕</button>
                 </div>
               </div>
               <div class="form-group" style="position:relative;"><label>Trabajador</label>
                 <div style="display:flex;gap:4px;">
                   <input type="text" id="gl-hab-rev-trabajador-input" placeholder="Buscar por nombre o RUT (todos por defecto)" autocomplete="off" style="flex:1;">
-                  <button type="button" class="btn btn-sm" onclick="limpiarFiltroTrabajadorHaber()" title="Limpiar trabajador" style="background:#D1FAE5;color:#065F46;border:1px solid #A7F3D0;">✕</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="limpiarFiltroTrabajadorHaber()" title="Limpiar trabajador">✕</button>
                 </div>
                 <input type="hidden" id="gl-hab-rev-trabajador">
                 <div id="gl-hab-rev-trabajador-dropdown" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:20;background:var(--blanco);border:1px solid var(--borde);border-radius:var(--radius);max-height:220px;overflow-y:auto;box-shadow:0 4px 12px rgba(0,0,0,0.10);"></div>
@@ -1565,19 +1559,19 @@
               <div class="form-group"><label>Fecha exacta</label>
                 <div style="display:flex;gap:4px;">
                   <input type="date" id="gl-jor-rev-fecha" class="campo-fecha" onchange="renderJornada()">
-                  <button type="button" class="btn btn-sm" onclick="limpiarFiltroFechaJornada()" title="Limpiar fecha" style="background:#D1FAE5;color:#065F46;border:1px solid #A7F3D0;">✕</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="limpiarFiltroFechaJornada()" title="Limpiar fecha">✕</button>
                 </div>
               </div>
               <div class="form-group"><label>Empresa</label>
                 <div style="display:flex;gap:4px;">
                   <select id="gl-jor-rev-empresa" style="flex:1;"><option value="">Todas las Empresas</option></select>
-                  <button type="button" class="btn btn-sm" onclick="limpiarFiltroEmpresaJornada()" title="Limpiar empresa" style="background:#D1FAE5;color:#065F46;border:1px solid #A7F3D0;">✕</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="limpiarFiltroEmpresaJornada()" title="Limpiar empresa">✕</button>
                 </div>
               </div>
               <div class="form-group" style="position:relative;"><label>Trabajador</label>
                 <div style="display:flex;gap:4px;">
                   <input type="text" id="gl-jor-rev-trabajador-input" placeholder="Buscar por nombre o RUT (todos por defecto)" autocomplete="off" style="flex:1;">
-                  <button type="button" class="btn btn-sm" onclick="limpiarFiltroTrabajadorJornada()" title="Limpiar trabajador" style="background:#D1FAE5;color:#065F46;border:1px solid #A7F3D0;">✕</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="limpiarFiltroTrabajadorJornada()" title="Limpiar trabajador">✕</button>
                 </div>
                 <input type="hidden" id="gl-jor-rev-trabajador">
                 <div id="gl-jor-rev-trabajador-dropdown" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:20;background:var(--blanco);border:1px solid var(--borde);border-radius:var(--radius);max-height:220px;overflow-y:auto;box-shadow:0 4px 12px rgba(0,0,0,0.10);"></div>
@@ -1651,7 +1645,7 @@
                   <div class="form-group full"><label>Observación</label>
                     <input type="text" id="gl-des-obs" placeholder="Ej: Anticipo quincena, préstamo aprobado el..."></div>
                 </div>
-                <p style="font-size:12px;color:var(--texto2);margin:0 0 10px;">Si son varias cuotas, se generará una por mes automáticamente a partir del mes que elijas arriba.</p>
+                <p style="font-size:13.5px;color:var(--texto2);margin:0 0 10px;">Si son varias cuotas, se generará una por mes automáticamente a partir del mes que elijas arriba.</p>
                 <div style="display:flex;gap:8px;">
                   <button type="submit" class="btn btn-primary btn-sm"><i class="ti ti-check"></i> Guardar</button>
                   <button type="button" class="btn btn-secondary btn-sm" onclick="toggleFormDescuento()">Cancelar</button>
@@ -1669,19 +1663,19 @@
               <div class="form-group"><label>Fecha exacta</label>
                 <div style="display:flex;gap:4px;">
                   <input type="date" id="gl-des-rev-fecha" class="campo-fecha" onchange="renderDescuentos(); _renderKPIsGL();">
-                  <button type="button" class="btn btn-sm" onclick="limpiarFiltroFechaDescuento()" title="Limpiar fecha" style="background:#D1FAE5;color:#065F46;border:1px solid #A7F3D0;">✕</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="limpiarFiltroFechaDescuento()" title="Limpiar fecha">✕</button>
                 </div>
               </div>
               <div class="form-group"><label>Empresa</label>
                 <div style="display:flex;gap:4px;">
                   <select id="gl-des-rev-empresa" style="flex:1;"><option value="">Todas las Empresas</option></select>
-                  <button type="button" class="btn btn-sm" onclick="limpiarFiltroEmpresaDescuento()" title="Limpiar empresa" style="background:#D1FAE5;color:#065F46;border:1px solid #A7F3D0;">✕</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="limpiarFiltroEmpresaDescuento()" title="Limpiar empresa">✕</button>
                 </div>
               </div>
               <div class="form-group" style="position:relative;"><label>Trabajador</label>
                 <div style="display:flex;gap:4px;">
                   <input type="text" id="gl-des-rev-trabajador-input" placeholder="Buscar por nombre o RUT (todos por defecto)" autocomplete="off" style="flex:1;">
-                  <button type="button" class="btn btn-sm" onclick="limpiarFiltroTrabajadorDescuento()" title="Limpiar trabajador" style="background:#D1FAE5;color:#065F46;border:1px solid #A7F3D0;">✕</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="limpiarFiltroTrabajadorDescuento()" title="Limpiar trabajador">✕</button>
                 </div>
                 <input type="hidden" id="gl-des-rev-trabajador">
                 <div id="gl-des-rev-trabajador-dropdown" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:20;background:var(--blanco);border:1px solid var(--borde);border-radius:var(--radius);max-height:220px;overflow-y:auto;box-shadow:0 4px 12px rgba(0,0,0,0.10);"></div>
@@ -2439,15 +2433,11 @@
           <div><div class="sec-title">Control de Asistencia</div><div class="sec-sub">Tareo diario y registro de jornadas</div></div>
         </div>
 
-        <div style="display:flex;gap:0;border-bottom:1px solid var(--borde);margin-bottom:16px;">
-          <button id="tab-asist-dia" onclick="switchTabAsistencia('dia')"
-            style="padding:10px 20px;border:none;background:none;font-size:13px;font-weight:600;
-            cursor:pointer;border-bottom:2px solid var(--azul);margin-bottom:-2px;color:var(--azul);border-radius:6px 6px 0 0;">
+        <div class="tabs">
+          <button id="tab-asist-dia" class="tab activo" onclick="switchTabAsistencia('dia')">
             <i class="ti ti-calendar-check"></i> Asistencia del Día
           </button>
-          <button id="tab-asist-manual" onclick="switchTabAsistencia('manual')"
-            style="padding:10px 20px;border:none;background:none;font-size:13px;font-weight:600;
-            cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:var(--texto2);border-radius:6px 6px 0 0;">
+          <button id="tab-asist-manual" class="tab" onclick="switchTabAsistencia('manual')">
             <i class="ti ti-edit"></i> Registro Manual
           </button>
         </div>
@@ -2458,7 +2448,7 @@
         <div class="kpi-grid" id="asist-kpi-grid" style="margin-bottom:16px;"></div>
 
         <div class="card" style="margin-bottom:14px;">
-          <div style="font-size:11px;font-weight:700;color:var(--texto3);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:8px;">Filtrar</div>
+          <div style="font-size:13px;font-weight:700;color:var(--texto3);margin-bottom:8px;">Filtrar</div>
           <div class="fila-adaptable">
             <div class="f-group">
               <label class="form-label">Empresa Mandante</label>
@@ -2486,7 +2476,7 @@
 
             <!-- CONSULTAR -->
             <div style="position:relative;">
-              <button class="btn btn-secondary btn-sm" onclick="toggleMenuRangoAsistencia()"><i class="ti ti-calendar-stats"></i> Ver rango de fechas <i class="ti ti-chevron-down" style="font-size:12px;"></i></button>
+              <button class="btn btn-secondary btn-sm" onclick="toggleMenuRangoAsistencia()"><i class="ti ti-calendar-stats"></i> Ver rango de fechas <i class="ti ti-chevron-down" style="font-size:13.5px;"></i></button>
               <div id="menu-rango-asist" style="display:none;position:absolute;top:100%;left:0;margin-top:4px;background:#fff;border:1px solid var(--borde);border-radius:8px;box-shadow:var(--shadow-md);z-index:20;min-width:160px;overflow:hidden;">
                 <button class="btn" style="display:block;width:100%;text-align:left;border-radius:0;background:none;" onclick="rangoRapidoAsistencia('hoy')">Hoy</button>
                 <button class="btn" style="display:block;width:100%;text-align:left;border-radius:0;background:none;" onclick="rangoRapidoAsistencia('ayer')">Ayer</button>
@@ -2508,7 +2498,7 @@
 
             <!-- EXPORTAR -->
             <div style="position:relative;">
-              <button class="btn btn-secondary btn-sm" onclick="toggleMenuReportesAsistencia()"><i class="ti ti-download"></i> Reportes <i class="ti ti-chevron-down" style="font-size:12px;"></i></button>
+              <button class="btn btn-secondary btn-sm" onclick="toggleMenuReportesAsistencia()"><i class="ti ti-download"></i> Reportes <i class="ti ti-chevron-down" style="font-size:13.5px;"></i></button>
               <div id="menu-reportes-asist" style="display:none;position:absolute;top:100%;left:0;margin-top:4px;background:#fff;border:1px solid var(--borde);border-radius:8px;box-shadow:var(--shadow-md);z-index:20;min-width:170px;overflow:hidden;">
                 <button class="btn" style="display:block;width:100%;text-align:left;border-radius:0;background:none;" onclick="_reporteAsistencia('excel')"><i class="ti ti-file-spreadsheet"></i> Excel</button>
                 <button id="op-rep-pdf" class="btn" style="display:block;width:100%;text-align:left;border-radius:0;background:none;" onclick="_reporteAsistencia('pdf')"><i class="ti ti-file-type-pdf"></i> PDF</button>
@@ -2531,7 +2521,7 @@
 
         <!-- SUBMÓDULO REGISTRO MANUAL (contingencia) -->
         <div id="sub-tab-asist-manual" style="display:none;">
-          <div style="display:flex;gap:10px;align-items:flex-start;padding:12px 14px;background:var(--warn-bg,#FEF3C7);color:#92400E;border-radius:8px;margin-bottom:16px;font-size:13px;">
+          <div style="display:flex;gap:10px;align-items:flex-start;padding:12px 14px;background:var(--warn-bg,var(--t-aviso-sua));color:var(--t-aviso);border-radius:8px;margin-bottom:16px;font-size:14.5px;">
             <i class="ti ti-alert-triangle" style="font-size:18px;flex-shrink:0;margin-top:1px;"></i>
             <div>Utilice esta opción únicamente cuando no sea posible registrar la asistencia mediante la aplicación móvil.</div>
           </div>
@@ -2558,7 +2548,7 @@
             </div>
             <div id="manual-lista-trabajador" style="border:1px solid var(--borde);border-radius:8px;max-height:220px;overflow-y:auto;margin-bottom:14px;"></div>
             <div id="manual-form-horas" style="display:none;">
-              <div style="font-size:13px;font-weight:700;margin:10px 0 8px;" id="manual-trabajador-nombre"></div>
+              <div style="font-size:14.5px;font-weight:700;margin:10px 0 8px;" id="manual-trabajador-nombre"></div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
                 <div class="form-group"><label>Hora entrada</label><input type="time" id="manual-hora-entrada" class="f-input"></div>
                 <div class="form-group"><label>Hora salida</label><input type="time" id="manual-hora-salida" class="f-input"></div>
@@ -2590,7 +2580,7 @@
 
             <div class="card" id="seccion-preview-asist" style="display:none;">
               <div class="card-title card-title-oscuro"><i class="ti ti-table"></i> Vista previa</div>
-              <div style="font-size:13px;font-weight:600;margin-bottom:10px;" id="preview-count-asist"></div>
+              <div style="font-size:14.5px;font-weight:600;margin-bottom:10px;" id="preview-count-asist"></div>
               <div id="preview-avisos-asist" style="margin-bottom:10px;"></div>
               <div class="tabla-wrap" style="max-height:420px;overflow-y:auto;margin-bottom:14px;">
                 <table class="tabla" id="tabla-excel-asist">

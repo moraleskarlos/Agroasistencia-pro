@@ -275,15 +275,4 @@
       .g2,.g3,.g4{grid-template-columns:1fr}
       .form-grid{grid-template-columns:1fr}
     }
-    /* TABS GESTIÓN LABORAL */
-    #p-bonos [id^="tab-gl-"].activo {
-      color: #fff !important;
-      border-bottom-color: var(--verde-dark) !important;
-      background: var(--verde-dark) !important;
-      border-radius: var(--radius) var(--radius) 0 0;
-    }
-    #p-bonos [id^="tab-gl-"]:hover {
-      color: var(--texto) !important;
-      background: var(--gris-bg) !important;
-    border-radius: var(--radius) var(--radius) 0 0;
-    }
+    /* TABS GESTIÓN LABORAL — reemplazado por .tabs/.tab (base/tema.css, Diseño 2.0) */

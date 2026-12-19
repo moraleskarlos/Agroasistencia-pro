@@ -52,12 +52,8 @@ function initAsistencia(){
 
 function switchTabAsistencia(tab){
   const esDia = tab === 'dia';
-  document.getElementById('tab-asist-dia').style.borderBottomColor = esDia ? 'var(--azul)' : 'transparent';
-  document.getElementById('tab-asist-dia').style.color = esDia ? '#fff' : 'var(--texto2)';
-  document.getElementById('tab-asist-dia').style.background = esDia ? 'var(--azul)' : 'none';
-  document.getElementById('tab-asist-manual').style.borderBottomColor = esDia ? 'transparent' : 'var(--azul)';
-  document.getElementById('tab-asist-manual').style.color = esDia ? 'var(--texto2)' : '#fff';
-  document.getElementById('tab-asist-manual').style.background = esDia ? 'none' : 'var(--azul)';
+  document.getElementById('tab-asist-dia').classList.toggle('activo', esDia);
+  document.getElementById('tab-asist-manual').classList.toggle('activo', !esDia);
   document.getElementById('sub-tab-asist-dia').style.display = esDia ? '' : 'none';
   document.getElementById('sub-tab-asist-manual').style.display = esDia ? 'none' : '';
 }
@@ -366,32 +362,32 @@ function _renderAsistenciaDia(fecha){
 
     if(editando){
       celdaIngreso = `<input type="time" id="hora-entrada-${rid}" value="${registro?.hora_entrada||''}"
-          style="width:90px;padding:4px 7px;font-size:12px;" onchange="previewHoras('${rid}')">`;
+          style="width:90px;padding:4px 7px;font-size:13.5px;" onchange="previewHoras('${rid}')">`;
       celdaSalida  = `<input type="time" id="hora-salida-${rid}" value="${registro?.hora_salida||''}"
-          style="width:90px;padding:4px 7px;font-size:12px;" onchange="previewHoras('${rid}')">`;
+          style="width:90px;padding:4px 7px;font-size:13.5px;" onchange="previewHoras('${rid}')">`;
       celdaAccion  = `<button class="btn btn-primary btn-sm" onclick="guardarMarcacion('${t.rut}')"><i class="ti ti-check"></i> Guardar</button>
                       <button class="btn btn-secondary btn-sm" onclick="cancelarEdicionAsistencia('${t.rut}')" title="Cancelar"><i class="ti ti-x"></i></button>`;
     } else if(registro){
-      celdaIngreso = `<span style="font-size:13px;">${registro.hora_entrada || '—'}</span>`;
-      celdaSalida  = `<span style="font-size:13px;">${registro.hora_salida || '—'}</span>`;
+      celdaIngreso = `<span style="font-size:14.5px;">${registro.hora_entrada || '—'}</span>`;
+      celdaSalida  = `<span style="font-size:14.5px;">${registro.hora_salida || '—'}</span>`;
       celdaAccion  = `<button class="btn btn-secondary btn-sm" onclick="habilitarEdicionAsistencia('${t.rut}')"><i class="ti ti-edit"></i> Corregir</button>
                       <button class="btn btn-secondary btn-sm" onclick="eliminarMarcacionAsistencia('${t.rut}')" title="Anular (con motivo)"><i class="ti ti-ban"></i></button>`;
     } else {
-      celdaIngreso = `<span style="font-size:13px;color:var(--texto3);">Sin marcar</span>`;
-      celdaSalida  = `<span style="font-size:13px;color:var(--texto3);">Sin marcar</span>`;
-      celdaAccion  = `<span style="font-size:12px;color:var(--texto3);">—</span>`;
+      celdaIngreso = `<span style="font-size:14.5px;color:var(--texto3);">Sin marcar</span>`;
+      celdaSalida  = `<span style="font-size:14.5px;color:var(--texto3);">Sin marcar</span>`;
+      celdaAccion  = `<span style="font-size:13.5px;color:var(--texto3);">—</span>`;
     }
     // ✅ Paso D — marcaciones anuladas (tachadas) y acceso al historial
     const anuladasT = _anuladasDe(t.rut, fecha);
     if(anuladasT.length && !editando){
-      celdaIngreso += anuladasT.map(a => `<div style="font-size:11px;color:#B91C1C;" title="Anulada: ${String(a.motivo_anulacion||'').replace(/"/g,'&quot;')}"><s>${a.hora_entrada||'—'}–${a.hora_salida||'—'}</s> anulada</div>`).join('');
+      celdaIngreso += anuladasT.map(a => `<div style="font-size:14.5px;color:var(--t-peligro);" title="Anulada: ${String(a.motivo_anulacion||'').replace(/"/g,'&quot;')}"><s>${a.hora_entrada||'—'}–${a.hora_salida||'—'}</s> anulada</div>`).join('');
     }
     if(!editando && ((registro?.historial || []).length || anuladasT.length)){
       celdaAccion += ` <button class="btn btn-secondary btn-sm" onclick="verHistorialAsistencia('${t.rut}')" title="Historial de cambios">🕘</button>`;
     }
 
     const aviso = registro ? _avisoHorasDia(t.rut, fecha, horasGuardadas) : null;
-    const colorAviso = aviso?.nivel === 'critico' ? '#DC2626' : aviso?.nivel === 'aviso' ? '#D97706' : '#2563EB';
+    const colorAviso = aviso?.nivel === 'critico' ? 'var(--t-peligro)' : aviso?.nivel === 'aviso' ? 'var(--t-aviso)' : 'var(--t-acento)';
     const iconoAviso = aviso ? `<i class="ti ${aviso.nivel==='critico'?'ti-alert-triangle':'ti-info-circle'}" title="${aviso.texto.replace(/"/g,'&quot;')}" style="color:${colorAviso};margin-left:4px;cursor:help;font-size:14px;vertical-align:middle;"></i>` : '';
 
     return `<tr id="fila-${rid}">
@@ -407,12 +403,12 @@ function _renderAsistenciaDia(fecha){
         </div>
       </td>
       <td class="rut-mono">${t.rut}</td>
-      <td style="font-size:12px;color:var(--texto2);">
+      <td style="font-size:13.5px;color:var(--texto2);">
         ${registro?.registrado_por || '—'}
       </td>
       <td>${celdaIngreso}</td>
       <td>${celdaSalida}</td>
-      <td id="total-horas-${rid}" style="font-size:13px;font-weight:500;text-align:center;">
+      <td id="total-horas-${rid}" style="font-size:14.5px;font-weight:500;text-align:center;">
         ${horasTxt}${iconoAviso}
       </td>
       <td id="jornada-badge-${rid}">
@@ -482,13 +478,13 @@ function _renderAsistenciaRango(inicio, fin){
     tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:28px;color:var(--texto3);">Sin marcaciones en este rango</td></tr>`;
   } else {
     tbody.innerHTML = filas.map(f => `<tr>
-      <td style="font-size:12px;">${fmtFecha(f.fecha)}</td>
-      <td style="font-size:13px;font-weight:500;">${f.nombre}</td>
+      <td style="font-size:13.5px;">${fmtFecha(f.fecha)}</td>
+      <td style="font-size:14.5px;font-weight:500;">${f.nombre}</td>
       <td class="rut-mono">${f.rut}</td>
-      <td style="font-size:12px;">${f.mandante}</td>
-      <td style="font-size:12px;">${f.hora_entrada}</td>
-      <td style="font-size:12px;">${f.hora_salida}</td>
-      <td style="font-size:12px;text-align:center;">${f.horas || '—'}</td>
+      <td style="font-size:13.5px;">${f.mandante}</td>
+      <td style="font-size:13.5px;">${f.hora_entrada}</td>
+      <td style="font-size:13.5px;">${f.hora_salida}</td>
+      <td style="font-size:13.5px;text-align:center;">${f.horas || '—'}</td>
       <td>${badgeJornada(f.jornada)}</td>
     </tr>`).join('');
   }
@@ -538,7 +534,7 @@ function previewHoras(rid){
   const jornadaEl = document.getElementById(`jornada-badge-${rid}`);
 
   const aviso = horas !== null ? _avisoHorasDia(rut, fecha, horas) : null;
-  const colorAviso = aviso?.nivel === 'critico' ? '#DC2626' : aviso?.nivel === 'aviso' ? '#D97706' : '#2563EB';
+  const colorAviso = aviso?.nivel === 'critico' ? 'var(--t-peligro)' : aviso?.nivel === 'aviso' ? 'var(--t-aviso)' : 'var(--t-acento)';
   const iconoAviso = aviso ? `<i class="ti ${aviso.nivel==='critico'?'ti-alert-triangle':'ti-info-circle'}" title="${aviso.texto.replace(/"/g,'&quot;')}" style="color:${colorAviso};margin-left:4px;cursor:help;font-size:14px;vertical-align:middle;"></i>` : '';
 
   if(totalEl)   totalEl.innerHTML     = (horas !== null ? horas.toFixed(1) + ' h' : '—') + iconoAviso;
@@ -665,7 +661,7 @@ function verHistorialAsistencia(rut){
   const h = v => `${v.entrada || '—'} → ${v.salida || '—'}`;
   const items = [
     ...(reg?.historial || []).map(x => ({ cuando:x.cuando, html:`<strong>Corrección</strong> ${h(x.antes)} ⇒ ${h(x.despues)}<br><span style="color:var(--texto3);">${x.por || ''} · Motivo: ${x.motivo}</span>` })),
-    ..._anuladasDe(rut, fecha).map(a => ({ cuando:a.anulado_el, html:`<strong style="color:#B91C1C;">Anulada</strong> <s>${a.hora_entrada || '—'} → ${a.hora_salida || '—'}</s><br><span style="color:var(--texto3);">${a.anulado_por || ''} · Motivo: ${a.motivo_anulacion}</span>` })),
+    ..._anuladasDe(rut, fecha).map(a => ({ cuando:a.anulado_el, html:`<strong style="color:var(--t-peligro);">Anulada</strong> <s>${a.hora_entrada || '—'} → ${a.hora_salida || '—'}</s><br><span style="color:var(--texto3);">${a.anulado_por || ''} · Motivo: ${a.motivo_anulacion}</span>` })),
   ].sort((a,b) => a.cuando.localeCompare(b.cuando));
   let ov = document.getElementById('modal-historial-asist');
   if(!ov){ ov = document.createElement('div'); ov.id = 'modal-historial-asist'; ov.className = 'modal-overlay'; document.body.appendChild(ov); }
@@ -674,7 +670,7 @@ function verHistorialAsistencia(rut){
       <div style="font-size:15px;font-weight:700;">🕘 Historial — ${t?.nombre || rut} · ${fmtFecha(fecha)}</div>
       <button class="btn btn-secondary btn-sm" onclick="document.getElementById('modal-historial-asist').style.display='none'"><i class="ti ti-x"></i></button>
     </div>
-    ${items.length ? items.map(x => `<div style="font-size:13px;padding:8px 0;border-top:1px solid var(--borde);line-height:1.5;"><div style="font-size:11px;color:var(--texto3);">${f(x.cuando)}</div>${x.html}</div>`).join('') : '<div style="font-size:13px;color:var(--texto3);">Sin cambios registrados.</div>'}
+    ${items.length ? items.map(x => `<div style="font-size:14.5px;padding:8px 0;border-top:1px solid var(--borde);line-height:1.5;"><div style="font-size:14.5px;color:var(--texto3);">${f(x.cuando)}</div>${x.html}</div>`).join('') : '<div style="font-size:14.5px;color:var(--texto3);">Sin cambios registrados.</div>'}
   </div>`;
   ov.style.display = 'flex';
 }
@@ -904,7 +900,7 @@ function _renderListaManualTrabajador(){
   lista.sort((a,b) => a.nombre?.localeCompare(b.nombre));
 
   if(!lista.length){
-    cont.innerHTML = `<div style="padding:18px;text-align:center;color:var(--texto3);font-size:13px;">Sin trabajadores para mostrar</div>`;
+    cont.innerHTML = `<div style="padding:18px;text-align:center;color:var(--texto3);font-size:14.5px;">Sin trabajadores para mostrar</div>`;
     return;
   }
 
@@ -912,12 +908,12 @@ function _renderListaManualTrabajador(){
     const seleccionado = _manualRutSeleccionado === t.rut;
     return `<div onclick="seleccionarTrabajadorManual('${t.rut}')"
         style="display:flex;align-items:center;gap:10px;padding:9px 12px;cursor:pointer;
-        border-bottom:1px solid var(--borde);background:${seleccionado?'#EFF6FF':'#fff'};"
-        onmouseover="this.style.background='${seleccionado?'#EFF6FF':'#f8fafc'}'"
-        onmouseout="this.style.background='${seleccionado?'#EFF6FF':'#fff'}'">
+        border-bottom:1px solid var(--borde);background:${seleccionado?'var(--t-acento-sua)':'#fff'};"
+        onmouseover="this.style.background='${seleccionado?'var(--t-acento-sua)':'#F5F8F9'}'"
+        onmouseout="this.style.background='${seleccionado?'var(--t-acento-sua)':'#fff'}'">
       <div style="flex:1;min-width:0;">
-        <div style="font-size:13px;font-weight:500;">${t.nombre}</div>
-        <div style="font-size:11px;color:var(--texto3);">${t.funcion_cargo||'—'}</div>
+        <div style="font-size:14.5px;font-weight:500;">${t.nombre}</div>
+        <div style="font-size:14.5px;color:var(--texto3);">${t.funcion_cargo||'—'}</div>
       </div>
       <span class="rut-mono">${t.rut}</span>
     </div>`;
@@ -1136,7 +1132,7 @@ function _renderPreviewExcelAsistencia(){
     (_erroresExcelAsist.length ? ` · ${_erroresExcelAsist.length} fila${_erroresExcelAsist.length!==1?'s':''} con error` : '');
 
   avisos.innerHTML = _erroresExcelAsist.length
-    ? `<div style="background:#FEE2E2;border:1px solid #fca5a5;border-radius:8px;padding:10px 12px;font-size:12px;color:#991B1B;">
+    ? `<div style="background:var(--t-peligro-sua);border:1px solid #F1B5AE;border-radius:8px;padding:10px 12px;font-size:13.5px;color:var(--t-peligro);">
         ${_erroresExcelAsist.map(e => `Fila ${e.fila}${e.nombre?` (${e.nombre})`:''}: ${e.mensaje}`).join('<br>')}
        </div>`
     : '';
@@ -1241,15 +1237,15 @@ function _renderSinFichaAsistencia(data, filtro){
   if(!lista.length){ box.innerHTML = ''; return; }
   const esc = v => String(v||'').replace(/'/g, "\\'").replace(/"/g,'&quot;');
   box.innerHTML = `
-    <div class="card" style="margin-bottom:14px;border:1px solid #BFDBFE;background:#EFF6FF;">
-      <div class="card-title" style="color:#1E40AF;"><i class="ti ti-user-question"></i> Registrados en terreno sin ficha (${lista.length})</div>
-      <div style="font-size:12px;color:#1E40AF;margin-bottom:10px;">
+    <div class="card" style="margin-bottom:14px;border:1px solid var(--t-linea);background:var(--t-acento-sua);">
+      <div class="card-title" style="color:var(--t-acento-osc);"><i class="ti ti-user-question"></i> Registrados en terreno sin ficha (${lista.length})</div>
+      <div style="font-size:13.5px;color:var(--t-acento-osc);margin-bottom:10px;">
         Escanearon su fotocheck o carnet en la App y no están en el sistema. Crea su ficha para que su asistencia cuente.
       </div>
       ${lista.map(r => `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #DBEAFE;font-size:13px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--t-acento-sua);font-size:14.5px;">
           <span><strong>${r.nombre_qr || 'Sin nombre'}</strong> <span class="rut-mono">${r.rut}</span>
-            <span style="color:var(--texto3);font-size:12px;"> · entrada ${r.hora_entrada || '—'}${r.registrado_por ? ' · ' + r.registrado_por : ''}</span></span>
+            <span style="color:var(--texto3);font-size:13.5px;"> · entrada ${r.hora_entrada || '—'}${r.registrado_por ? ' · ' + r.registrado_por : ''}</span></span>
           <button class="btn btn-secondary btn-sm" onclick="crearFichaDesdeAsistencia('${esc(r.rut)}','${esc(r.nombre_qr)}')"><i class="ti ti-user-plus"></i> Crear ficha</button>
         </div>`).join('')}
     </div>`;

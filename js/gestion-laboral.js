@@ -76,10 +76,7 @@ function switchTabAusencias(tab){
     const panel  = document.getElementById(panelId);
     const activo = id === tab;
     if(btn){
-      btn.style.color            = activo ? '#fff' : 'var(--texto2)';
-      btn.style.borderBottomColor= activo ? 'var(--verde-dark)' : 'transparent';
-      btn.style.background       = activo ? 'var(--verde-dark)' : 'none';
-      btn.style.fontWeight       = activo ? '700' : '600';
+      btn.classList.toggle('activo', activo);
     }
     if(panel) panel.style.display = activo ? 'block' : 'none';
   });
@@ -327,14 +324,14 @@ function renderNovedades(){
     const novBadges = f.novsRut.length
       ? [...new Set(f.novsRut.map(n=>n.tipo))].slice(0,3)
           .map(tipo => _badgeNovedad(tipo)).join(' ')
-      : '<span style="color:var(--texto3);font-size:12px;">—</span>';
+      : '<span style="color:var(--texto3);font-size:13.5px;">—</span>';
 
     return `<tr id="fila-res-${f.rut.replace(/\W/g,'')}">
-      <td style="font-size:13px;font-weight:600;">${f.t.nombre}</td>
+      <td style="font-size:14.5px;font-weight:600;">${f.t.nombre}</td>
       <td class="rut-mono">${f.rut}</td>
       <td>${alertaBadge}</td>
       <td>${novBadges}</td>
-      <td style="text-align:center;font-size:13px;font-weight:500;">${f.totalDias > 0 ? f.totalDias+' día'+(f.totalDias>1?'s':'') : '—'}</td>
+      <td style="text-align:center;font-size:14.5px;font-weight:500;">${f.totalDias > 0 ? f.totalDias+' día'+(f.totalDias>1?'s':'') : '—'}</td>
       <td>
         <button class="btn btn-secondary btn-sm" onclick="toggleDetalleNovedad('${f.rut}')">
           <i class="ti ti-chevron-down"></i> Revisar
@@ -423,7 +420,7 @@ function _htmlDetalleNovedad(f){
   ].sort((x,y) => x.orden.localeCompare(y.orden));
 
   if(!combinado.length){
-    return '<div style="max-width:900px;"><div style="color:var(--texto3);font-size:13px;padding:8px 0;">Sin movimientos este período</div></div>';
+    return '<div style="max-width:900px;"><div style="color:var(--texto3);font-size:14.5px;padding:8px 0;">Sin movimientos este período</div></div>';
   }
 
   const filasHtml = combinado.map(item => {
@@ -445,9 +442,9 @@ function _htmlDetalleNovedad(f){
 
       return `<div style="border-bottom:1px solid var(--borde);">
         <div style="display:flex;align-items:center;gap:10px;padding:7px 0;">
-          <span style="font-size:12px;color:var(--texto2);min-width:90px;">${_fmtFecha(a.fecha)}</span>
+          <span style="font-size:13.5px;color:var(--texto2);min-width:90px;">${_fmtFecha(a.fecha)}</span>
           <span class="badge badge-amarillo">⚠️ Sin clasificar</span>
-          <span style="font-size:12px;color:var(--texto3);flex:1;">Detectada desde Asistencia</span>
+          <span style="font-size:13.5px;color:var(--texto3);flex:1;">Detectada desde Asistencia</span>
           <button class="btn btn-secondary btn-sm" onclick="toggleClasificarInline('${a.rut}','${a.fecha}')">
             <i class="ti ti-tag"></i> ${editando ? 'Cancelar' : 'Registrar'}
           </button>
@@ -482,7 +479,7 @@ function _htmlDetalleNovedad(f){
               <i class="ti ti-check"></i> Guardar
             </button>
           </div>
-          ${finSugerido !== a.fecha ? `<div style="font-size:11px;color:var(--texto3);"><i class="ti ti-info-circle"></i> Se detectaron días consecutivos sin clasificar — se precargó el rango completo, ajústalo si hace falta.</div>` : ''}
+          ${finSugerido !== a.fecha ? `<div style="font-size:13px;color:var(--texto3);"><i class="ti ti-info-circle"></i> Se detectaron días consecutivos sin clasificar — se precargó el rango completo, ajústalo si hace falta.</div>` : ''}
         </div>` : ''}
       </div>`;
     }
@@ -491,10 +488,10 @@ function _htmlDetalleNovedad(f){
       ? `${_fmtFecha(n.fecha_inicio)} → ${_fmtFecha(n.fecha_fin)}`
       : _fmtFecha(n.fecha_inicio);
     return `<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--borde);">
-      <span style="font-size:12px;color:var(--texto2);min-width:150px;">${rango}</span>
+      <span style="font-size:13.5px;color:var(--texto2);min-width:150px;">${rango}</span>
       <span class="badge badge-gris">${n.dias||1} día${(n.dias||1)>1?'s':''}</span>
       ${_badgeNovedad(n.tipo)}
-      <span style="font-size:12px;color:var(--texto2);flex:1;">${n.observacion||'—'}</span>
+      <span style="font-size:13.5px;color:var(--texto2);flex:1;">${n.observacion||'—'}</span>
       <button class="btn btn-danger btn-sm" onclick="eliminarNovedad('${n.id}')"><i class="ti ti-trash"></i></button>
     </div>`;
   }).join('');
@@ -818,11 +815,11 @@ function renderHaberes(){
   tbody.innerHTML = lista.map(h => {
     const t = trabajadores.find(x => x.rut === h.trabajador_rut);
     return `<tr>
-      <td style="font-size:13px;font-weight:500;">${t?.nombre||h.trabajador_rut}</td>
+      <td style="font-size:14.5px;font-weight:500;">${t?.nombre||h.trabajador_rut}</td>
       <td>${_badgeHaber(h.tipo)}</td>
-      <td style="font-size:13px;font-weight:600;color:var(--verde-dark);">$${parseFloat(h.monto||0).toLocaleString('es-CL')}</td>
-      <td style="font-size:12px;">${_fmtFecha(h.fecha)||'—'}</td>
-      <td style="font-size:12px;color:var(--texto2);">${h.observacion||'—'}</td>
+      <td style="font-size:14.5px;font-weight:600;color:var(--verde-dark);">$${parseFloat(h.monto||0).toLocaleString('es-CL')}</td>
+      <td style="font-size:13.5px;">${_fmtFecha(h.fecha)||'—'}</td>
+      <td style="font-size:13.5px;color:var(--texto2);">${h.observacion||'—'}</td>
       <td><button class="btn btn-danger btn-sm" onclick="eliminarHaber('${h.id}')"><i class="ti ti-trash"></i></button></td>
     </tr>`;
   }).join('');
@@ -999,14 +996,14 @@ function renderDescuentos(){
       : parseFloat(d.monto||0) * (d.numero_cuota||1);
     const saldoRestante = Math.max(0, Math.round(parseFloat(d.monto_total||0) - pagadoHastaAqui));
     return `<tr>
-      <td style="font-size:13px;font-weight:500;">${t?.nombre||d.trabajador_rut}</td>
+      <td style="font-size:14.5px;font-weight:500;">${t?.nombre||d.trabajador_rut}</td>
       <td>${_badgeDescuento(d.tipo)}</td>
-      <td style="font-size:12px;">${d.fecha ? _fmtFecha(d.fecha) : '—'}</td>
-      <td style="font-size:13px;font-weight:600;color:var(--texto);">$${parseFloat(d.monto_total||0).toLocaleString('es-CL')}</td>
-      <td style="font-size:13px;font-weight:600;color:var(--danger);">$${parseFloat(d.monto||0).toLocaleString('es-CL')}</td>
-      <td style="font-size:12px;text-align:center;">${d.numero_cuota||1}/${d.cuotas_total||1}</td>
-      <td style="font-size:13px;font-weight:500;">$${saldoRestante.toLocaleString('es-CL')}</td>
-      <td style="font-size:12px;color:var(--texto2);">${d.observacion||'—'}</td>
+      <td style="font-size:13.5px;">${d.fecha ? _fmtFecha(d.fecha) : '—'}</td>
+      <td style="font-size:14.5px;font-weight:600;color:var(--texto);">$${parseFloat(d.monto_total||0).toLocaleString('es-CL')}</td>
+      <td style="font-size:14.5px;font-weight:600;color:var(--danger);">$${parseFloat(d.monto||0).toLocaleString('es-CL')}</td>
+      <td style="font-size:13.5px;text-align:center;">${d.numero_cuota||1}/${d.cuotas_total||1}</td>
+      <td style="font-size:14.5px;font-weight:500;">$${saldoRestante.toLocaleString('es-CL')}</td>
+      <td style="font-size:13.5px;color:var(--texto2);">${d.observacion||'—'}</td>
       <td>
         <button class="btn btn-danger btn-sm" onclick="eliminarDescuento('${d.id}')" title="Eliminar solo esta cuota"><i class="ti ti-trash"></i></button>
         ${(d.cuotas_total||1) > 1 ? `
@@ -1329,13 +1326,13 @@ function renderJornada(){
     const recargo = j.tipo==='hora_extra' ? (j.recargo==='100'?'100%':'50%') : '—';
     const monto   = _montoHoraExtra(j);
     return `<tr>
-      <td style="font-size:13px;font-weight:500;">${t?.nombre||j.trabajador_rut}</td>
+      <td style="font-size:14.5px;font-weight:500;">${t?.nombre||j.trabajador_rut}</td>
       <td>${_badgeJornada(j.tipo)}</td>
-      <td style="font-size:12px;">${_fmtFecha(j.fecha)||'—'}</td>
-      <td style="font-size:13px;font-weight:600;text-align:center;">${parseFloat(j.horas||0).toFixed(1)} h</td>
-      <td style="font-size:12px;text-align:center;">${recargo}</td>
-      <td style="font-size:13px;font-weight:600;color:var(--verde-dark);">${monto!==null ? '$'+monto.toLocaleString('es-CL') : '—'}</td>
-      <td style="font-size:12px;color:var(--texto2);">${j.observacion||'—'}</td>
+      <td style="font-size:13.5px;">${_fmtFecha(j.fecha)||'—'}</td>
+      <td style="font-size:14.5px;font-weight:600;text-align:center;">${parseFloat(j.horas||0).toFixed(1)} h</td>
+      <td style="font-size:13.5px;text-align:center;">${recargo}</td>
+      <td style="font-size:14.5px;font-weight:600;color:var(--verde-dark);">${monto!==null ? '$'+monto.toLocaleString('es-CL') : '—'}</td>
+      <td style="font-size:13.5px;color:var(--texto2);">${j.observacion||'—'}</td>
       <td><button class="btn btn-danger btn-sm" onclick="eliminarJornada('${j.id}')"><i class="ti ti-trash"></i></button></td>
     </tr>`;
   }).join('');
@@ -1585,11 +1582,11 @@ function initBuscadorTrabajador(cfg){
     items = lista;
     activeIdx = -1;
     if(!lista.length){
-      dropdown.innerHTML = `<div style="padding:10px 12px;font-size:12px;color:var(--texto3);">Sin resultados</div>`;
+      dropdown.innerHTML = `<div style="padding:10px 12px;font-size:13.5px;color:var(--texto3);">Sin resultados</div>`;
     } else {
       dropdown.innerHTML = lista.map((t,i) =>
-        `<div class="bt-opcion" data-idx="${i}" style="padding:8px 12px;font-size:13px;cursor:pointer;border-bottom:1px solid var(--borde);">
-          ${t.nombre} <span style="color:var(--texto3);font-size:11px;">· ${t.rut}</span>
+        `<div class="bt-opcion" data-idx="${i}" style="padding:8px 12px;font-size:14.5px;cursor:pointer;border-bottom:1px solid var(--borde);">
+          ${t.nombre} <span style="color:var(--texto3);font-size:13px;">· ${t.rut}</span>
         </div>`).join('');
     }
     dropdown.style.display = 'block';

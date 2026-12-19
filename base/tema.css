@@ -224,6 +224,8 @@ input:disabled,select:disabled,textarea:disabled{background:var(--t-fondo-2);col
 /* ── Paso 2 · grupo 2 ─────────────────────────── */
 .tab-badge{display:inline-block;background:var(--t-fondo-2);color:var(--t-tinta-2);border-radius:99px;padding:1px 8px;font-size:12.5px;font-weight:700;margin-left:6px}
 .tab.activo .tab-badge{background:var(--t-acento-sua);color:var(--t-acento-osc)}
+/* avatares de lista: un solo tono neutro (antes 6 colores sin significado) */
+.av-1,.av-2,.av-3,.av-4,.av-5,.av-6{background:var(--t-acento-sua);color:var(--t-acento-osc)}
 .tab-badge.urgente{background:var(--t-peligro);color:#fff}
 .pill{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px}
 .pill-ok{background:var(--t-ok-sua);color:var(--t-ok)}
