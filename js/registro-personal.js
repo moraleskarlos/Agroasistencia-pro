@@ -587,7 +587,15 @@ async function guardarTrabajador(e){
           });
         }
 
+        const rutAnterior = trabajadores[idx].rut;
         trabajadores[idx] = {...trabajadores[idx], ...datos};
+        // ✅ Paso E3 — si se corrigió el RUT, se actualiza en todos sus
+        // registros (contratos, asistencia, bonos, liquidaciones, finiquitos…)
+        if(datos.rut && rutAnterior && datos.rut !== rutAnterior && typeof _propagarCambioRut === 'function'){
+          guardarLocal();
+          const n = _propagarCambioRut(trabajadores[idx].id, rutAnterior, datos.rut);
+          if(n) setTimeout(() => toast(`ℹ️ RUT corregido también en ${n} registro${n!==1?'s':''} del trabajador`, 'exito'), 1600);
+        }
       }
       // ✅ Fecha de registro (Punto 2 del reporte de Contratos): timestamp
       // automático de cuándo se creó el trabajador, no editable. Solo se

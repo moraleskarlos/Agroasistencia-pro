@@ -155,6 +155,7 @@ function cargarFiniquitos(){
   catch{ finiquitos_guardados = []; }
 }
 function guardarFiniquitos(){
+  if(typeof _completarTrabajadorId === 'function') _completarTrabajadorId(finiquitos_guardados, 'rut'); // ✅ E3
   Datos.guardar(LOCAL_FINIQUITOS, finiquitos_guardados);
 }
 

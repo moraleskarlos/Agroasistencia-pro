@@ -21,10 +21,10 @@ function cargarGestionLaboral(){
   try{ jornada_especial  = Datos.leer(LOCAL_JOR, null)||[]; }catch{ jornada_especial=[]; }
 }
 
-function guardarNovedades(){       Datos.guardar(LOCAL_NOV, novedades); }
-function guardarHaberes(){         Datos.guardar(LOCAL_HAB, haberes_variables); }
-function guardarDescuentos(){      Datos.guardar(LOCAL_DES, descuentos); }
-function guardarJornadaEspecial(){ Datos.guardar(LOCAL_JOR, jornada_especial); }
+function guardarNovedades(){       _completarTrabajadorId(novedades); Datos.guardar(LOCAL_NOV, novedades); }
+function guardarHaberes(){         _completarTrabajadorId(haberes_variables); Datos.guardar(LOCAL_HAB, haberes_variables); }
+function guardarDescuentos(){      _completarTrabajadorId(descuentos); Datos.guardar(LOCAL_DES, descuentos); }
+function guardarJornadaEspecial(){ _completarTrabajadorId(jornada_especial); Datos.guardar(LOCAL_JOR, jornada_especial); }
 
 /* ── INIT DEL MÓDULO ───────────────────────────────────── */
 let _tabBonosActivo = 'gl-haberes';

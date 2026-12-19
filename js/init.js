@@ -9,6 +9,8 @@ try {
   cargarAjustes();
   migrarIDs();
   _migrarCarpetaIDsRetroactivo(); // ✅ Paso 5 — antes de la de empresa (usa el ID)
+  _migrarTrabajadorIdRegistros(); // ✅ Paso E3 — trabajador_id en novedades, bonos, liquidaciones, asistencia…
+  cargarGestionLaboral(); cargarLiquidaciones(); cargarAjustes();
   _migrarEmpresaCarpetaRetroactivo();
   iniciarSupabase();
   poblarSelects();

@@ -704,3 +704,81 @@ function actualizarUI(){
   document.getElementById('sb-nombre').textContent=n;
   document.getElementById('sb-av').textContent=n.split(' ').slice(0,2).map(x=>x[0]).join('').toUpperCase();
 }
+
+
+/* ════════════════════════════════════════════════════════
+   ✅ Paso E3 (18-12-2026) — RUT → ID en los registros del trabajador
+   Novedades, bonos, descuentos, horas extra, ajustes, liquidaciones,
+   finiquitos y asistencia guardaban solo el RUT. Ahora cada registro
+   lleva también trabajador_id (el que usará Supabase), y:
+   1. _completarTrabajadorId(): completa el id en los registros que no lo
+      tienen (al abrir el sistema y al guardar). Automático y repetible.
+   2. _propagarCambioRut(): si se corrige el RUT de una ficha, se actualiza
+      en todos sus registros (antes quedaban "huérfanos" con el RUT viejo).
+   Las búsquedas por RUT siguen funcionando igual (el RUT es único por
+   empresa); el id asegura la relación al migrar.
+   ════════════════════════════════════════════════════════ */
+function _idPorRut(rut){
+  if(!rut) return '';
+  const n = String(rut).replace(/[^0-9kK]/g,'').toUpperCase();
+  const t = (trabajadores || []).find(x => String(x.rut||'').replace(/[^0-9kK]/g,'').toUpperCase() === n);
+  return t?.id || '';
+}
+/* Completa trabajador_id en una lista; devuelve true si cambió algo. */
+function _completarTrabajadorId(lista, campoRut = 'trabajador_rut'){
+  let cambio = false;
+  (lista || []).forEach(r => {
+    if(r && !r.trabajador_id){ const id = _idPorRut(r[campoRut]); if(id){ r.trabajador_id = id; cambio = true; } }
+  });
+  return cambio;
+}
+const _REGISTROS_POR_TRABAJADOR = [
+  // [clave, campo del RUT]
+  ['agro_novedades','trabajador_rut'], ['agro_haberes_variables','trabajador_rut'], ['agro_descuentos','trabajador_rut'],
+  ['agro_jornada_especial','trabajador_rut'], ['agro_ajustes','trabajador_rut'], ['agro_liquidaciones','rut'],
+  ['agro_finiquitos','rut'], ['agro_asist_anuladas','rut'], ['credenciales_qr','rut'],
+];
+function _migrarTrabajadorIdRegistros(){
+  _REGISTROS_POR_TRABAJADOR.forEach(([clave, campo]) => {
+    const lista = Datos.leer(clave, null);
+    if(Array.isArray(lista) && _completarTrabajadorId(lista, campo)) Datos.guardar(clave, lista);
+  });
+  Datos.claves('asistencia_').forEach(clave => {
+    const data = Datos.leer(clave, null);
+    if(Array.isArray(data) && _completarTrabajadorId(data, 'rut')) Datos.guardar(clave, data);
+  });
+}
+
+/* Corrige el RUT en todos los registros del trabajador (por id, o por el
+   RUT anterior en los que aún no tienen id). Recarga las listas en memoria. */
+function _propagarCambioRut(trabajadorId, rutAnterior, rutNuevo){
+  if(!rutAnterior || !rutNuevo || rutAnterior === rutNuevo) return 0;
+  const n = v => String(v||'').replace(/[^0-9kK]/g,'').toUpperCase();
+  let total = 0;
+  const corregir = (lista, campo) => {
+    let c = 0;
+    (lista || []).forEach(r => {
+      if(r && (r.trabajador_id === trabajadorId || (!r.trabajador_id && n(r[campo]) === n(rutAnterior)))){
+        if(r[campo] !== rutNuevo){ r[campo] = rutNuevo; c++; }
+        if(!r.trabajador_id) r.trabajador_id = trabajadorId;
+      }
+    });
+    return c;
+  };
+  [..._REGISTROS_POR_TRABAJADOR, ['agro_contratos','trabajador_rut'], ['agro_anexos','trabajador_rut'], ['agro_carpeta','trabajador_rut']]
+    .forEach(([clave, campo]) => {
+      const lista = Datos.leer(clave, null);
+      if(Array.isArray(lista)){ const c = corregir(lista, campo); if(c){ Datos.guardar(clave, lista); total += c; } }
+    });
+  Datos.claves('asistencia_').forEach(clave => {
+    const data = Datos.leer(clave, null);
+    if(Array.isArray(data)){ const c = corregir(data, 'rut'); if(c){ Datos.guardar(clave, data); total += c; } }
+  });
+  const vx = Datos.leer('agro_vacaciones_extra', null);
+  if(vx && vx[rutAnterior] && !vx[rutNuevo]){ vx[rutNuevo] = vx[rutAnterior]; delete vx[rutAnterior]; Datos.guardar('agro_vacaciones_extra', vx); total++; }
+  // recargar lo que está en memoria
+  ['cargarContratos','cargarGestionLaboral','cargarLiquidaciones','cargarAjustes','cargarFiniquitos','cargarVacacionesExtra']
+    .forEach(f => { try{ if(typeof window[f] === 'function') window[f](); }catch(e){} });
+  try{ carpeta = Datos.leer(LOCAL_CARPETA, null) || []; }catch(e){}
+  return total;
+}

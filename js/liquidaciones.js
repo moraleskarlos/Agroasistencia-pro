@@ -37,6 +37,7 @@ function cargarAjustes(){
   catch{ ajustes = []; }
 }
 function guardarAjustes(){
+  if(typeof _completarTrabajadorId === 'function') _completarTrabajadorId(ajustes, 'trabajador_rut'); // ✅ E3
   Datos.guardar(LOCAL_AJUSTES, ajustes);
 }
 
@@ -223,6 +224,7 @@ function cargarLiquidaciones(){
 }
 
 function guardarLiquidaciones(){
+  if(typeof _completarTrabajadorId === 'function') _completarTrabajadorId(liquidaciones_guardadas, 'rut'); // ✅ E3
   Datos.guardar(LOCAL_LIQUIDACIONES, liquidaciones_guardadas);
 }
 
