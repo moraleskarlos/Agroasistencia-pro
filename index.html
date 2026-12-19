@@ -2636,67 +2636,14 @@
 
       <!-- CONFIG -->
       <div id="p-config" class="pagina">
-        <div class="sec-header"><div><div class="sec-title">Configuración</div><div class="sec-sub">Sistema y gestión de accesos</div></div></div>
-        <div class="g2">
-          <!-- RESPALDO DE DATOS (Paso 2 Seguridad, 23-11-2026) -->
-          <div class="card">
-            <div class="card-title card-title-oscuro"><i class="ti ti-database-export"></i> Respaldo de datos</div>
-            <div style="font-size:12px;color:var(--texto2);margin-bottom:12px;line-height:1.6;">
-              Todos los datos del sistema están guardados <strong>en este navegador</strong>. Si se borra el historial,
-              cambias de computador o el equipo falla, se pierden. Descarga un respaldo cada semana y guárdalo fuera del computador
-              (pendrive, Google Drive o correo).
-            </div>
-            <div id="respaldo-estado" style="display:flex;gap:8px;align-items:center;padding:10px 12px;border:1px solid var(--borde);border-radius:var(--radius);font-size:12px;margin-bottom:14px;"></div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn btn-primary" onclick="descargarRespaldo()"><i class="ti ti-download"></i> Descargar respaldo</button>
-              <button class="btn btn-secondary" onclick="elegirArchivoRespaldo()"><i class="ti ti-upload"></i> Restaurar respaldo…</button>
-              <input type="file" id="respaldo-archivo" accept=".json,application/json" style="display:none;" onchange="restaurarRespaldo(this)">
-            </div>
-            <div style="font-size:11px;color:var(--texto3);margin-top:10px;line-height:1.5;">
-              Restaurar reemplaza todos los datos actuales por los del archivo. Antes de hacerlo, el sistema descarga
-              automáticamente un respaldo de lo que hay ahora.
-            </div>
-          </div>
+        <div class="sec-header"><div><div class="sec-title">Seguridad</div><div class="sec-sub">Usuarios, accesos y respaldo de datos</div></div></div>
 
-          <div class="card">
-            <div class="card-title card-title-oscuro"><i class="ti ti-database"></i> Base de datos Supabase</div>
-            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--borde);margin-bottom:12px;">
-              <div><div style="font-weight:500">Estado de conexión</div><div style="font-size:12px;color:var(--texto2);" id="db-status-txt">Sin configurar</div></div>
-              <span class="badge badge-gris" id="db-status-badge">● Desconectado</span>
-            </div>
-            <div class="form-group" style="margin-bottom:10px;"><label>URL del proyecto Supabase</label><input type="text" id="config-url" placeholder="https://xxxx.supabase.co"></div>
-            <div class="form-group" style="margin-bottom:12px;"><label>Clave pública (anon key)</label><input type="text" id="config-key" placeholder="eyJhbGciOiJ..."></div>
-            <button class="btn btn-primary btn-sm" onclick="guardarConfig()"><i class="ti ti-check"></i> Guardar y conectar</button>
-            <hr style="border:none;border-top:1px solid var(--borde);margin:16px 0;">
-            <div style="font-weight:500;font-size:13px;margin-bottom:10px;">Datos del administrador</div>
-            <div class="form-grid">
-              <div class="form-group"><label>Tu nombre</label><input type="text" id="config-admin-nombre" placeholder="Tu nombre completo"></div>
-              <div class="form-group"><label>Faena / Proyecto</label><input type="text" id="config-faena" placeholder="Nombre del proyecto"></div>
-            </div>
-         <button class="btn btn-secondary btn-sm" style="margin-top:10px;" onclick="guardarDatosAdmin()"><i class="ti ti-check"></i> Guardar</button>
-
-            <hr style="border:none;border-top:1px solid var(--borde);margin:16px 0;">
-            <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:var(--radius);
-              padding:14px;display:flex;align-items:center;gap:12px;">
-              <i class="ti ti-info-circle" style="font-size:22px;color:#1E40AF;flex-shrink:0;"></i>
-              <div style="flex:1;">
-                <div style="font-size:13px;font-weight:600;color:#1E3A8A;">Empresa Contratista</div>
-                <div style="font-size:12px;color:#1E40AF;margin-top:2px;">
-                  Los datos de tu empresa contratista ahora se editan desde el módulo
-                  <strong>Empresas → Mis Empresas</strong>.
-                </div>
-              </div>
-              <button class="btn btn-secondary btn-sm" onclick="irA('contratistas')">
-                Ir ahora
-              </button>
-            </div>
-          </div>
-          
+        <!-- Paso 3 Seguridad (18-12-2026): página ordenada en Usuarios, Respaldo y Datos del administrador. -->
           <!-- USUARIOS -->
-          <div class="card" style="margin-top:14px;">
+          <div class="card" style="margin-bottom:14px;">
             <div class="card-title card-title-oscuro"><i class="ti ti-users"></i> Usuarios del sistema</div>
             <div style="font-size:12px;color:var(--texto2);margin-bottom:14px;">
-              Gestiona los accesos al sistema según rol.
+              Quién puede entrar al sistema. Las contraseñas se guardan cifradas y nunca se muestran: deja el campo vacío para mantener la actual.
             </div>
 
             <!-- Usuario Admin (contratista) -->
@@ -2745,26 +2692,48 @@
             </button>
           </div>
 
+        <div class="g2">
+          <!-- RESPALDO DE DATOS (Paso 2 Seguridad, 23-11-2026) -->
           <div class="card">
-            <div class="card-title card-title-oscuro"><i class="ti ti-info-circle"></i> Sobre el sistema</div>
-            <div style="font-size:13px;color:var(--texto2);line-height:1.8;">
-              <strong style="color:var(--texto);">AgroContratista</strong><br>
-              ✅ Dashboard con KPIs<br>
-              ✅ Registro de personal completo<br>
-              ✅ Gestión de trabajadores<br>
-              ✅ Módulo de empresas (propias y mandantes)<br>
-              ✅ Generador QR con impresión<br>
-              ✅ Control de asistencia<br>
-              ✅ Contratos (Temporada, Plazo Fijo, Indefinido) y Anexos<br>
-              ✅ Exportación Excel<br>
-              <br>
-              <strong style="color:var(--texto);">Próxima entrega:</strong><br>
-              🔜 Carpeta Laboral y Control Migratorio<br>
-              🔜 Módulo de Remuneraciones<br>
-              🔜 Conexión completa a Supabase<br>
-              🔜 Login por usuario/contratista
+            <div class="card-title card-title-oscuro"><i class="ti ti-database-export"></i> Respaldo de datos</div>
+            <div style="font-size:12px;color:var(--texto2);margin-bottom:12px;line-height:1.6;">
+              Todos los datos del sistema están guardados <strong>en este navegador</strong>. Si se borra el historial,
+              cambias de computador o el equipo falla, se pierden. Descarga un respaldo cada semana y guárdalo fuera del computador
+              (pendrive, Google Drive o correo).
+            </div>
+            <div id="respaldo-estado" style="display:flex;gap:8px;align-items:center;padding:10px 12px;border:1px solid var(--borde);border-radius:var(--radius);font-size:12px;margin-bottom:14px;"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-primary" onclick="descargarRespaldo()"><i class="ti ti-download"></i> Descargar respaldo</button>
+              <button class="btn btn-secondary" onclick="elegirArchivoRespaldo()"><i class="ti ti-upload"></i> Restaurar respaldo…</button>
+              <input type="file" id="respaldo-archivo" accept=".json,application/json" style="display:none;" onchange="restaurarRespaldo(this)">
+            </div>
+            <div style="font-size:11px;color:var(--texto3);margin-top:10px;line-height:1.5;">
+              Restaurar reemplaza todos los datos actuales por los del archivo. Antes de hacerlo, el sistema descarga
+              automáticamente un respaldo de lo que hay ahora.
             </div>
           </div>
+
+          <!-- DATOS DEL ADMINISTRADOR -->
+          <div class="card">
+            <div class="card-title card-title-oscuro"><i class="ti ti-id-badge"></i> Datos del administrador</div>
+            <div style="font-size:12px;color:var(--texto2);margin-bottom:12px;line-height:1.6;">
+              Tu nombre aparece en la bienvenida y en los registros que haces (asistencia, novedades).
+            </div>
+            <div class="form-group" style="margin-bottom:12px;"><label>Tu nombre</label><input type="text" id="config-admin-nombre" placeholder="Tu nombre completo"></div>
+            <button class="btn btn-secondary btn-sm" onclick="guardarDatosAdmin()"><i class="ti ti-check"></i> Guardar</button>
+            <div style="display:flex;gap:10px;align-items:center;margin-top:16px;padding-top:12px;border-top:1px solid var(--borde);font-size:12px;color:var(--texto2);line-height:1.5;">
+              <i class="ti ti-info-circle" style="font-size:15px;flex-shrink:0;color:#2563EB;"></i>
+              <div style="flex:1;">Los datos de tu empresa (razón social, RUT, representante) se editan en <strong>Empresas → Mis Empresas</strong>.</div>
+              <button class="btn btn-secondary btn-sm" onclick="irA('contratistas')">Ir</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Supabase: oculto hasta la migración (los datos aún viven en el navegador).
+             Se conservan los campos porque core.js los lee al iniciar. -->
+        <div id="config-supabase" style="display:none;">
+          <span id="db-status-txt">Sin configurar</span><span id="db-status-badge"></span>
+          <input type="text" id="config-url"><input type="text" id="config-key">
         </div>
       </div>
     </div>

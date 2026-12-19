@@ -8,7 +8,6 @@ function guardarConfig(){
 
 function guardarDatosAdmin(){
   cfg.admin_nombre=document.getElementById('config-admin-nombre').value.trim();
-  cfg.faena=document.getElementById('config-faena').value.trim();
 
   guardarCfg();
   actualizarUI();
@@ -20,7 +19,6 @@ function cargarFormConfig(){
   document.getElementById('config-url').value=cfg.supabase_url||'';
   document.getElementById('config-key').value=cfg.supabase_key||'';
   document.getElementById('config-admin-nombre').value=cfg.admin_nombre||'';
-  document.getElementById('config-faena').value=cfg.faena||'';
   cargarFormUsuarios();
   renderEstadoRespaldo();
 }

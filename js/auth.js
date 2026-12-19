@@ -402,7 +402,4 @@ function aplicarPermisosPorRol(){
   // Admin: todo visible
   document.querySelectorAll('.sb-item').forEach(btn => btn.style.display = '');
   _aplicarFiltroOperadorAsistencia();
-  // Supabase aún no se usa (los datos viven en el navegador): se oculta.
-  const supaRow = document.getElementById('config-url')?.closest('.card');
-  if(supaRow) supaRow.style.display = 'none';
 }
