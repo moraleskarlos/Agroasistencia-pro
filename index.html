@@ -2638,6 +2638,26 @@
       <div id="p-config" class="pagina">
         <div class="sec-header"><div><div class="sec-title">Configuración</div><div class="sec-sub">Sistema y gestión de accesos</div></div></div>
         <div class="g2">
+          <!-- RESPALDO DE DATOS (Paso 2 Seguridad, 23-11-2026) -->
+          <div class="card">
+            <div class="card-title card-title-oscuro"><i class="ti ti-database-export"></i> Respaldo de datos</div>
+            <div style="font-size:12px;color:var(--texto2);margin-bottom:12px;line-height:1.6;">
+              Todos los datos del sistema están guardados <strong>en este navegador</strong>. Si se borra el historial,
+              cambias de computador o el equipo falla, se pierden. Descarga un respaldo cada semana y guárdalo fuera del computador
+              (pendrive, Google Drive o correo).
+            </div>
+            <div id="respaldo-estado" style="display:flex;gap:8px;align-items:center;padding:10px 12px;border:1px solid var(--borde);border-radius:var(--radius);font-size:12px;margin-bottom:14px;"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-primary" onclick="descargarRespaldo()"><i class="ti ti-download"></i> Descargar respaldo</button>
+              <button class="btn btn-secondary" onclick="elegirArchivoRespaldo()"><i class="ti ti-upload"></i> Restaurar respaldo…</button>
+              <input type="file" id="respaldo-archivo" accept=".json,application/json" style="display:none;" onchange="restaurarRespaldo(this)">
+            </div>
+            <div style="font-size:11px;color:var(--texto3);margin-top:10px;line-height:1.5;">
+              Restaurar reemplaza todos los datos actuales por los del archivo. Antes de hacerlo, el sistema descarga
+              automáticamente un respaldo de lo que hay ahora.
+            </div>
+          </div>
+
           <div class="card">
             <div class="card-title card-title-oscuro"><i class="ti ti-database"></i> Base de datos Supabase</div>
             <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--borde);margin-bottom:12px;">

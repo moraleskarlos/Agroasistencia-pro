@@ -235,6 +235,7 @@ function onLoginExitoso(){
   _iniciarTemporizadorSesion(expira);
   toast(`✅ Bienvenido, ${sesionActiva.nombre}`, 'exito');
   if(typeof mostrarBienvenidaAlertas === 'function') setTimeout(mostrarBienvenidaAlertas, 400);
+  if(typeof avisoRespaldoAlIngresar === 'function') avisoRespaldoAlIngresar(); // ✅ Seguridad S6
 }
 
 /* ── CERRAR SESIÓN ── */

@@ -22,6 +22,7 @@ function cargarFormConfig(){
   document.getElementById('config-admin-nombre').value=cfg.admin_nombre||'';
   document.getElementById('config-faena').value=cfg.faena||'';
   cargarFormUsuarios();
+  renderEstadoRespaldo();
 }
 
 /* ✅ Paso 1 Seguridad (23-11-2026) — S2: las contraseñas nunca se
@@ -123,4 +124,142 @@ function guardarUsuarios(){
   guardarCfg();
   cargarFormUsuarios();
   toast('✅ Usuarios guardados','exito');
+}
+
+
+/* ════════════════════════════════════════════════════════
+   ✅ Paso 2 Seguridad (23-11-2026) — S6: RESPALDO DE DATOS
+   Todo el sistema vive en el navegador (localStorage): si se borran los
+   datos del navegador, se cambia de computador o se daña el equipo, se
+   pierde todo. El respaldo descarga UN archivo .json con todos los datos
+   y permite restaurarlo (aquí o en otro computador). También servirá
+   para cargar los datos a Supabase en la migración.
+   Se respaldan TODAS las claves del sistema, excepto las de la sesión
+   abierta y preferencias de pantalla.
+   ════════════════════════════════════════════════════════ */
+const RESPALDO_ULTIMO_KEY = 'agro_ultimo_respaldo';
+const RESPALDO_EXCLUIR = ['agro_sesion','agro_sesion_app','agro_login_bloqueo','agro_sidebar_colapsado',
+                          'rp_borrador_trabajador', RESPALDO_ULTIMO_KEY];
+const RESPALDO_DIAS_AVISO = 7;
+
+function _clavesRespaldables(){
+  const out = [];
+  for(let i = 0; i < localStorage.length; i++){
+    const k = localStorage.key(i);
+    if(k && !RESPALDO_EXCLUIR.includes(k)) out.push(k);
+  }
+  return out.sort();
+}
+
+function _resumenRespaldo(claves){
+  const n = k => { try{ const v = JSON.parse(claves[k] || '[]'); return Array.isArray(v) ? v.length : 0; }catch{ return 0; } };
+  const diasAsist = Object.keys(claves).filter(k => k.startsWith('asistencia_')).length;
+  return { trabajadores: n('agro_trabajadores'), contratos: n('agro_contratos'), liquidaciones: n('agro_liquidaciones'),
+           finiquitos: n('agro_finiquitos'), dias_asistencia: diasAsist };
+}
+
+function _textoResumen(r){
+  return `${r.trabajadores} trabajadores · ${r.contratos} contratos · ${r.liquidaciones} liquidaciones · ${r.finiquitos} finiquitos · ${r.dias_asistencia} días de asistencia`;
+}
+
+function _descargarArchivoRespaldo(sufijo){
+  const claves = {};
+  _clavesRespaldables().forEach(k => { claves[k] = localStorage.getItem(k); });
+  const ahora = new Date();
+  const p2 = x => String(x).padStart(2,'0');
+  const fecha = `${ahora.getFullYear()}-${p2(ahora.getMonth()+1)}-${p2(ahora.getDate())}`;
+  const hora  = `${p2(ahora.getHours())}${p2(ahora.getMinutes())}`;
+  const data = {
+    app: 'AgroContratista', tipo: 'respaldo', version: 1,
+    fecha: ahora.toISOString(),
+    generado_por: (typeof sesionActiva !== 'undefined' && sesionActiva?.usuario) || '',
+    resumen: _resumenRespaldo(claves),
+    claves,
+  };
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url;
+  a.download = `respaldo_agrocontratista_${fecha}_${hora}${sufijo||''}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+  return data;
+}
+
+function descargarRespaldo(){
+  const data = _descargarArchivoRespaldo('');
+  localStorage.setItem(RESPALDO_ULTIMO_KEY, data.fecha);
+  renderEstadoRespaldo();
+  toast(`💾 Respaldo descargado — ${_textoResumen(data.resumen)}. Guárdalo fuera del computador (pendrive, Drive, correo).`, 'exito');
+}
+
+function elegirArchivoRespaldo(){
+  document.getElementById('respaldo-archivo')?.click();
+}
+
+function restaurarRespaldo(input){
+  const file = input?.files?.[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e => { _aplicarRespaldo(String(e.target.result || ''), file.name); input.value = ''; };
+  reader.readAsText(file);
+}
+
+function _aplicarRespaldo(texto, nombreArchivo){
+  let data;
+  try{ data = JSON.parse(texto); }catch{ toast('⚠️ El archivo no es un respaldo válido (no se pudo leer)', 'error'); return false; }
+  if(!data || data.app !== 'AgroContratista' || data.tipo !== 'respaldo' || !data.claves || typeof data.claves !== 'object'){
+    toast('⚠️ El archivo no es un respaldo de AgroContratista', 'error'); return false;
+  }
+  const r = data.resumen || _resumenRespaldo(data.claves);
+  const fecha = data.fecha ? new Date(data.fecha).toLocaleString('es-CL') : 'fecha desconocida';
+  const msg = `Restaurar respaldo "${nombreArchivo||''}" del ${fecha}:\n${_textoResumen(r)}\n\n`
+    + `⚠️ Esto REEMPLAZA TODOS los datos actuales de este navegador.\n`
+    + `Antes de restaurar se descargará automáticamente un respaldo de los datos actuales, por seguridad.\n\n¿Continuar?`;
+  if(!confirm(msg)) return false;
+
+  // Respaldo de seguridad de lo que hay ahora (por si se eligió el archivo equivocado)
+  if(_clavesRespaldables().length) _descargarArchivoRespaldo('_antes_de_restaurar');
+
+  _clavesRespaldables().forEach(k => localStorage.removeItem(k));
+  Object.entries(data.claves).forEach(([k, v]) => {
+    if(!RESPALDO_EXCLUIR.includes(k) && typeof v === 'string') localStorage.setItem(k, v);
+  });
+  localStorage.setItem(RESPALDO_ULTIMO_KEY, data.fecha || new Date().toISOString());
+  // Los usuarios pueden ser otros: se cierra la sesión y se recarga.
+  localStorage.removeItem('agro_sesion');
+  toast('✅ Respaldo restaurado — el sistema se recargará', 'exito');
+  setTimeout(() => location.reload(), 1200);
+  return true;
+}
+
+function _diasDesdeRespaldo(){
+  const f = localStorage.getItem(RESPALDO_ULTIMO_KEY);
+  if(!f) return null;
+  return Math.floor((Date.now() - new Date(f).getTime()) / 86400000);
+}
+
+function renderEstadoRespaldo(){
+  const el = document.getElementById('respaldo-estado');
+  if(!el) return;
+  const dias = _diasDesdeRespaldo();
+  const f = localStorage.getItem(RESPALDO_ULTIMO_KEY);
+  const atrasado = dias === null || dias > RESPALDO_DIAS_AVISO;
+  const texto = dias === null ? 'Nunca se ha descargado un respaldo en este navegador.'
+    : `Último respaldo: ${new Date(f).toLocaleDateString('es-CL')} (${dias === 0 ? 'hoy' : dias === 1 ? 'hace 1 día' : `hace ${dias} días`}).`;
+  el.innerHTML = `<i class="ti ${atrasado ? 'ti-alert-triangle' : 'ti-circle-check'}" style="font-size:16px;flex-shrink:0;"></i><span>${texto}${atrasado ? ' Te recomendamos respaldar al menos una vez por semana.' : ''}</span>`;
+  el.style.background = atrasado ? '#FEF3C7' : '#ECFDF5';
+  el.style.borderColor = atrasado ? '#FDE68A' : '#A7F3D0';
+  el.style.color = atrasado ? '#92400E' : '#065F46';
+}
+
+/* Aviso al ingresar (solo admin y si hay datos): más de 7 días sin respaldo. */
+function avisoRespaldoAlIngresar(){
+  if(typeof sesionActiva === 'undefined' || sesionActiva?.rol !== 'admin') return;
+  if(!(trabajadores || []).length) return;
+  const dias = _diasDesdeRespaldo();
+  if(dias !== null && dias <= RESPALDO_DIAS_AVISO) return;
+  setTimeout(() => toast(dias === null
+    ? '💾 Aún no has descargado un respaldo de tus datos — hazlo en Seguridad'
+    : `💾 Han pasado ${dias} días desde el último respaldo — descárgalo en Seguridad`, 'error'), 2500);
 }
