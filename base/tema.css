@@ -1,0 +1,197 @@
+/* ══════════════════════════════════════════════════
+   AGROCONTRATISTA — DESIGN SYSTEM 2.0
+   base/tema.css — Tema "Alto contraste" (propuesta 4, elegida 18-12-2026)
+
+   Se carga AL FINAL de css/estilos.css, así que manda sobre
+   legacy.css y sobre components/*.css. Para volver al aspecto
+   anterior basta con quitar su @import.
+
+   Principios:
+   · Fondo blanco, texto casi negro, un solo acento (azul petróleo).
+   · El color se reserva para estados: rojo = alerta/peligro,
+     verde = OK, ámbar = aviso. Nada de barras de color decorativas.
+   · Títulos en minúscula normal (sin MAYÚSCULAS sostenidas).
+   · Letra Atkinson Hyperlegible (diseñada para legibilidad),
+     guardada en /fonts para que funcione sin internet.
+   ══════════════════════════════════════════════════ */
+
+@font-face{font-family:'Atkinson Hyperlegible';font-style:normal;font-weight:400;font-display:swap;
+  src:url('../fonts/atkinson-hyperlegible-latin-400-normal.woff2') format('woff2');
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Atkinson Hyperlegible';font-style:normal;font-weight:700;font-display:swap;
+  src:url('../fonts/atkinson-hyperlegible-latin-700-normal.woff2') format('woff2');
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Atkinson Hyperlegible';font-style:italic;font-weight:400;font-display:swap;
+  src:url('../fonts/atkinson-hyperlegible-latin-400-italic.woff2') format('woff2');
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC,U+FEFF,U+FFFD}
+@font-face{font-family:'Atkinson Hyperlegible';font-style:normal;font-weight:400;font-display:swap;
+  src:url('../fonts/atkinson-hyperlegible-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Atkinson Hyperlegible';font-style:normal;font-weight:700;font-display:swap;
+  src:url('../fonts/atkinson-hyperlegible-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+
+:root{
+  /* ── Paleta 2.0 ─────────────────────────────── */
+  --t-tinta:      #0B1218;   /* texto principal            (19.0:1 sobre blanco) */
+  --t-tinta-2:    #3A4650;   /* texto secundario           (9.9:1)  */
+  --t-tinta-3:    #55626E;   /* texto de apoyo/placeholder (6.4:1)  */
+  --t-acento:     #0F5E6E;   /* azul petróleo — acción     (7.6:1)  */
+  --t-acento-osc: #0A4651;
+  --t-acento-sua: #E4F0F2;   /* fondo suave del acento */
+  --t-fondo:      #FFFFFF;
+  --t-fondo-2:    #F0F2F4;   /* menú lateral, cabeceras de tabla */
+  --t-linea:      #D9DEE3;   /* divisores */
+  --t-borde:      #C9D0D6;   /* contorno de tarjetas */
+  --t-campo:      #6B7682;   /* contorno de campos editables (4.6:1, WCAG 1.4.11) */
+  --t-peligro:    #B42318;
+  --t-peligro-sua:#FDECEA;
+  --t-ok:         #146C43;
+  --t-ok-sua:     #E6F4EC;
+  --t-aviso:      #8A5300;
+  --t-aviso-sua:  #FDF3E1;
+  --t-info-sua:   #F0F2F4;
+
+  --t-font: 'Atkinson Hyperlegible', 'Segoe UI', system-ui, sans-serif;
+
+  /* ── Tokens antiguos re-apuntados (legacy.css + inline) ── */
+  --azul: var(--t-acento);          --azul-mid: var(--t-acento-osc);
+  --verde: var(--t-acento);         --verde-dark: var(--t-acento-osc);
+  --verde-sel: var(--t-acento-sua); --verde-sel-t: var(--t-acento-osc);
+  --gris-bg: var(--t-fondo-2);      --blanco: var(--t-fondo);
+  --borde: var(--t-linea);
+  --texto: var(--t-tinta);  --texto2: var(--t-tinta-2);  --texto3: var(--t-tinta-3);
+  --danger: var(--t-peligro); --danger-bg: var(--t-peligro-sua);
+  --warn: #B26B00; --warn-bg: var(--t-aviso-sua);
+  --radius: 8px; --radius-lg: 12px;
+  --shadow: none; --shadow-md: 0 6px 20px rgba(11,18,24,.14);
+
+  /* ── Tokens del Design System 1.0 re-apuntados ── */
+  --color-primario: var(--t-acento);
+  --color-exito: var(--t-acento);  --color-exito-hover: var(--t-acento-osc);
+  --texto-principal: var(--t-tinta); --texto-secundario: var(--t-tinta-2);
+  --color-peligro: var(--t-peligro); --color-peligro-bg: var(--t-peligro-sua);
+  --borde-decorativo: var(--t-borde); --borde-estructural: var(--t-campo);
+  --shadow-card: none;
+
+  --fs-titulo-principal: 1.625rem;  /* 26px */
+  --fs-titulo-secundario: 1.0625rem;/* 17px */
+  --fs-texto-tabla: 0.9375rem;      /* 15px */
+  --fs-label: 0.875rem;             /* 14px */
+}
+
+/* ── Base ─────────────────────────────────────── */
+body{font-family:var(--t-font);font-size:15px;line-height:1.45;background:var(--t-fondo);color:var(--t-tinta);
+  -webkit-font-smoothing:antialiased}
+button,input,select,textarea{font-family:inherit}
+:focus-visible{outline:3px solid var(--t-acento);outline-offset:2px}
+
+/* ── Menú lateral claro ───────────────────────── */
+.sidebar{background:var(--t-fondo-2);border-right:1px solid #D5DAE0}
+.sb-logo{border-bottom:1px solid var(--t-linea)}
+.sb-logo-icon i{color:var(--t-acento)}
+.sb-logo-title{color:var(--t-tinta);font-size:15px;font-weight:700}
+.sb-logo-sub{color:var(--t-tinta-3);font-size:12px}
+.sb-toggle{color:var(--t-tinta-3)}
+.sb-toggle:hover{background:#E1E5E9;color:var(--t-tinta)}
+.sb-section{color:#55626E;font-size:12.5px;font-weight:700;text-transform:none;letter-spacing:0;margin:18px 0 4px}
+.sb-item{color:#1F2A33;font-size:14px;padding:8px 10px}
+.sb-item i{color:var(--t-tinta-3)}
+.sb-item:hover{background:#E1E5E9}
+.sb-item.activo{background:var(--t-acento);color:#fff;font-weight:700}
+.sb-item.activo i{color:#fff}
+.sb-badge{background:var(--t-peligro);color:#fff;font-size:12px;font-weight:700}
+.sb-item.activo .sb-badge{background:#fff;color:var(--t-peligro)}
+.sb-footer{border-top:1px solid var(--t-linea)}
+.sb-user-av{background:var(--t-acento);color:#fff}
+.sb-user-role{color:var(--t-acento);font-size:12px}
+.sb-user-name{color:var(--t-tinta-2);font-size:13px}
+.sb-footer button{background:transparent !important;color:var(--t-tinta-3) !important}
+.sb-footer button:hover{background:var(--t-peligro-sua) !important;color:var(--t-peligro) !important}
+
+/* ── Barra superior: ruta de navegación ───────── */
+.topbar{height:52px;box-shadow:none;border-bottom:1px solid var(--t-linea)}
+.topbar-title{font-size:14px;font-weight:400;color:var(--t-tinta-2)}
+.topbar-title b{color:var(--t-tinta);font-weight:700}
+.topbar-sub{display:none}
+#top-conexion{color:var(--t-tinta-3) !important;font-weight:400 !important;font-size:13px !important}
+
+/* ── Encabezado de página ─────────────────────── */
+.content{padding:26px 30px}
+.sec-title{font-size:26px;font-weight:700;color:var(--t-tinta);letter-spacing:-.2px}
+.sec-sub{font-size:15px;color:var(--t-tinta-2);margin-top:4px}
+
+/* ── Pestañas (clase compartida) ──────────────── */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--t-linea);margin-bottom:18px;flex-wrap:wrap}
+.tab{padding:10px 16px;border:0;background:none;font-size:15px;font-weight:400;color:var(--t-tinta-2);cursor:pointer;
+  border-bottom:3px solid transparent;margin-bottom:-1px;display:inline-flex;align-items:center;gap:6px}
+.tab:hover{color:var(--t-tinta)}
+.tab.activo{color:var(--t-acento);font-weight:700;border-bottom-color:var(--t-acento)}
+
+/* ── Tarjetas ─────────────────────────────────── */
+.card{border:1.5px solid var(--t-borde);border-radius:12px;box-shadow:none;padding:22px}
+.card.card-formulario{border:1.5px solid var(--t-borde)}
+.card-title{font-size:18px;font-weight:700;color:var(--t-tinta);text-transform:none;letter-spacing:0}
+.card-title i{color:var(--t-tinta-3)}
+/* La antigua barra ciruela pasa a ser un título limpio */
+.card-title-oscuro{background:none;color:var(--t-tinta);margin:0 0 16px;padding:0;border-radius:0}
+.card-title-oscuro:not(:first-child){margin-top:0}
+.card-title-oscuro .btn-primary:disabled,.card-title-oscuro .btn-primary[disabled]{background:#9CA3AF}
+
+/* ── Secciones de formulario: título + regla ──── */
+.form-section{background:none;color:var(--t-tinta);font-size:16px;font-weight:700;text-transform:none;letter-spacing:0;
+  padding:0 0 8px;border-radius:0;border-bottom:2px solid var(--t-tinta);margin:22px 0 14px}
+.form-section i{color:var(--t-tinta-3)}
+
+/* ── Campos ───────────────────────────────────── */
+label{font-size:14px;font-weight:700;color:#26323C;text-transform:none;letter-spacing:0}
+input,select,textarea{font-size:15px;padding:10px 12px;border:1.5px solid var(--t-campo);border-radius:8px;background:#fff;color:var(--t-tinta)}
+input[type=checkbox],input[type=radio]{accent-color:var(--t-acento)}
+input::placeholder,textarea::placeholder{color:#6B7682}
+input:focus,select:focus,textarea:focus{border-color:var(--t-acento);background:#fff;box-shadow:0 0 0 3px rgba(15,94,110,.22)}
+input:disabled,select:disabled,textarea:disabled{background:var(--t-fondo-2);color:var(--t-tinta-3);opacity:1}
+.campo-especificar{background:var(--t-fondo-2);border:1px solid var(--t-linea)}
+.campo-especificar label{color:#26323C}
+
+/* ── Botones ──────────────────────────────────── */
+.btn{font-size:15px;font-weight:700;border-radius:8px;padding:9px 16px}
+.btn-sm{font-size:14px;padding:6px 12px}
+.btn-primary,.btn-dark{background:var(--t-acento);color:#fff}
+.btn-primary:hover,.btn-dark:hover{background:var(--t-acento-osc)}
+.btn-secondary{background:#fff;color:var(--t-tinta);border:1.5px solid var(--t-campo)}
+.btn-secondary:hover{background:var(--t-fondo-2)}
+.btn-danger{background:#fff;color:var(--t-peligro);border:1.5px solid var(--t-peligro)}
+.btn-danger:hover{background:var(--t-peligro);color:#fff}
+
+/* ── Tablas ───────────────────────────────────── */
+.tabla th{font-size:13.5px;font-weight:700;color:var(--t-tinta);text-transform:none;letter-spacing:0;
+  background:var(--t-fondo-2);border-bottom:2px solid var(--t-tinta)}
+.tabla td{font-size:14.5px;border-bottom:1px solid var(--t-linea)}
+.tabla tr:hover td{background:#F5F8F9}
+.rut-mono,.row-av-info .sub{color:var(--t-tinta-2);font-size:13px}
+
+/* ── KPIs ─────────────────────────────────────── */
+.kpi{border:1.5px solid var(--t-borde);box-shadow:none}
+.kpi-label{font-size:13.5px;font-weight:700;color:var(--t-tinta-2);text-transform:none;letter-spacing:0}
+.kpi.verde .kpi-value{color:var(--t-ok)}
+.kpi.azul .kpi-value{color:var(--t-acento)}
+.kpi.rojo .kpi-value{color:var(--t-peligro)}
+.kpi.amarillo .kpi-value{color:var(--t-aviso)}
+
+/* ── Estados (badges, avisos, toasts) ─────────── */
+.badge{font-size:12.5px;font-weight:700}
+.badge-verde{background:var(--t-ok-sua);color:var(--t-ok)}
+.badge-rojo{background:var(--t-peligro-sua);color:var(--t-peligro)}
+.badge-gris{background:var(--t-fondo-2);color:var(--t-tinta-2)}
+.badge-azul{background:var(--t-acento-sua);color:var(--t-acento-osc)}
+.badge-amarillo{background:var(--t-aviso-sua);color:var(--t-aviso)}
+.aviso{display:flex;gap:10px;align-items:center;justify-content:space-between;border-radius:8px;padding:10px 14px;
+  margin-bottom:14px;font-size:14px;line-height:1.5;background:var(--t-info-sua);color:var(--t-tinta-2);border:1px solid var(--t-linea)}
+.aviso-ok{background:var(--t-ok-sua);color:var(--t-ok);border-color:#B7DCC6}
+.excel-hint{background:var(--t-info-sua);border:1px solid var(--t-linea);font-size:14px}
+.excel-hint strong,.excel-hint li{color:var(--t-tinta)}
+.toast{font-size:14.5px}
+.toast.exito{background:var(--t-ok-sua);color:var(--t-ok);border:1px solid #B7DCC6}
+.toast.error{background:var(--t-peligro-sua);color:var(--t-peligro);border:1px solid #F1B5AE}
+.zona-drop:hover{background:var(--t-acento-sua);border-color:var(--t-acento)}
+.modal-overlay{background:rgba(11,18,24,.55)}

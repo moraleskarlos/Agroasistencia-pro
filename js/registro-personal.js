@@ -14,9 +14,7 @@ function switchTabRegistro(tab){
     const btn = document.getElementById(tabs[key]);
     if(!btn) return;
     const activo = key === tab;
-    btn.style.borderBottomColor = activo ? 'var(--azul)' : 'transparent';
-    btn.style.color = activo ? '#fff' : 'var(--texto2)';
-    btn.style.background = activo ? 'var(--azul)' : 'none';
+    btn.classList.toggle('activo', activo);
   });
   Object.keys(subs).forEach(key => {
     const el = document.getElementById(subs[key]);

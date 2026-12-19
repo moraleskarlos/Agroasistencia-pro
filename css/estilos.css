@@ -30,6 +30,10 @@
 @import url("../components/topbar.css");
 @import url("../components/cards-kpis.css");
 
+/* 4. Tema 2.0 "Alto contraste" (propuesta 4, 18-12-2026) — va al final
+      para mandar sobre todo lo anterior. Quitar esta línea = aspecto anterior. */
+@import url("../base/tema.css");
+
 /* ── Pendientes de migrar (siguen viviendo en legacy.css) ──
    Modales, Toasts, Badges de estado, Avatares, Barras de
    progreso, Excel-hint, Zona de carga (drag&drop), Sec-header,

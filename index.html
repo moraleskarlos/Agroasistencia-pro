@@ -70,7 +70,7 @@
   <div class="main">
     <header class="topbar">
       <div>
-        <div class="topbar-title" id="top-title">Dashboard</div>
+        <div class="topbar-title" id="top-title">Principal › <b>Dashboard</b></div>
         <div class="topbar-sub" id="top-sub">Bienvenido al panel de control</div>
       </div>
       <div class="topbar-actions" id="top-actions">
@@ -142,15 +142,11 @@
         <div class="sec-header"><div><div class="sec-title">Registro de Personal</div><div class="sec-sub">Ingresa trabajadores de forma individual o carga masiva desde Excel</div></div></div>
 
         <!-- TABS -->
-        <div style="display:flex;gap:0;border-bottom:2px solid var(--borde);margin-bottom:16px;flex-wrap:wrap;">
-          <button id="tab-reg-individual" onclick="switchTabRegistro('individual')"
-            style="padding:10px 20px;border:none;background:none;font-size:13px;font-weight:600;
-            cursor:pointer;border-bottom:2px solid var(--azul);margin-bottom:-2px;color:var(--azul);border-radius:6px 6px 0 0;">
+        <div class="tabs">
+          <button id="tab-reg-individual" class="tab activo" onclick="switchTabRegistro('individual')">
             <i class="ti ti-user-plus"></i> Registro Individual
           </button>
-          <button id="tab-reg-masivo" onclick="switchTabRegistro('masivo')"
-            style="padding:10px 20px;border:none;background:none;font-size:13px;font-weight:600;
-            cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:var(--texto2);border-radius:6px 6px 0 0;">
+          <button id="tab-reg-masivo" class="tab" onclick="switchTabRegistro('masivo')">
             <i class="ti ti-table-import"></i> Registro Masivo
           </button>
         </div>
@@ -159,8 +155,8 @@
         <div class="g2" style="align-items:start;">
         <div class="card card-formulario" style="max-width:900px;">
             <div class="card-title card-title-oscuro"><i class="ti ti-user-plus"></i> Registro individual</div>
-            <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:var(--radius);padding:10px 12px;margin-bottom:14px;display:flex;gap:8px;align-items:center;justify-content:space-between;">
-              <div style="font-size:12px;color:var(--texto2);"><i class="ti ti-info-circle"></i> ¿Vas a editar a alguien? Búscalo en el módulo <strong>Trabajadores</strong> y usa "Editar ficha".</div>
+            <div class="aviso">
+              <div><i class="ti ti-info-circle"></i> ¿Vas a editar a alguien? Búscalo en el módulo <strong>Trabajadores</strong> y usa "Editar ficha".</div>
               <button class="btn btn-secondary btn-sm" onclick="limpiarFormulario()"><i class="ti ti-refresh"></i> Nuevo</button>
             </div>         
 
@@ -424,7 +420,7 @@
           <div class="card" style="max-width:900px;">
             <div class="card-title card-title-oscuro"><i class="ti ti-table-import"></i> Carga masiva desde Excel — una cuadrilla, un cargo</div>
 
-            <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:var(--radius);padding:10px 14px;margin-bottom:14px;font-size:13px;color:#1E40AF;line-height:1.6;">
+            <div class="aviso" style="display:block;">
               <i class="ti ti-info-circle"></i> <strong>Pensado para cuadrillas completas:</strong> todos los trabajadores del archivo quedan con la misma Empresa y el mismo Cargo. Si necesitás mezclar cargos o empresas distintas, subí archivos separados.
             </div>
             <div class="excel-hint"><strong>📋 Columnas del Excel:</strong><ul><li>RUT · Nombre · Nacionalidad · Fecha Nacimiento · Sexo</li><li>Estado Civil · Domicilio · Correo · AFP · Salud · Fecha Ingreso</li></ul></div>
@@ -435,8 +431,8 @@
               <div class="drop-sub">o haz clic para explorar · .xlsx / .xls</div>
             </div>
             <input type="file" id="archivo-excel" accept=".xlsx,.xls" style="display:none;" onchange="procesarExcel(event)">
-            <div id="lote-aviso-deshacer" style="display:none;align-items:center;justify-content:space-between;gap:10px;background:#D1FAE5;border:1px solid #6EE7B7;border-radius:8px;padding:10px 14px;margin-top:12px;">
-              <span id="lote-aviso-texto" style="font-size:12px;color:#065F46;"></span>
+            <div id="lote-aviso-deshacer" class="aviso aviso-ok" style="display:none;margin-top:12px;margin-bottom:0;">
+              <span id="lote-aviso-texto"></span>
               <div style="display:flex;gap:8px;flex-shrink:0;">
                 <button class="btn btn-secondary btn-sm" onclick="confirmarCuadrillaOk()">
                   <i class="ti ti-check"></i> Sí, está bien

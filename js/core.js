@@ -111,6 +111,19 @@ function _resaltarYScroll(id, intentos){
   }, 1800);
 }
 
+function _actualizarRutaTopbar() {
+  const tt = document.getElementById('top-title');
+  const btn = document.querySelector('.sb-item.activo');
+  if (!tt || !btn) return;
+  let seccion = '', el = btn.previousElementSibling;
+  while (el && !el.classList.contains('sb-section')) el = el.previousElementSibling;
+  if (el) seccion = el.textContent.trim();
+  const nombre = (btn.querySelector('span') || btn).textContent.trim();
+  tt.textContent = '';
+  if (seccion) tt.append(seccion + ' › ');
+  const b = document.createElement('b'); b.textContent = nombre; tt.append(b);
+}
+
 function irA(idPagina, botonEl) {
   // ✅ Seguridad S3 — el operador solo entra a sus páginas, aunque la escriba a mano.
   if(typeof _paginaPermitida === 'function' && !_paginaPermitida(idPagina)){
@@ -139,6 +152,9 @@ function irA(idPagina, botonEl) {
       }
     });
   }
+
+  // ✅ Diseño 2.0 — la barra superior muestra dónde estás (antes quedaba fija en "Dashboard").
+  _actualizarRutaTopbar();
 
   // 2. Mostrar página
   if (paginaActiva) {

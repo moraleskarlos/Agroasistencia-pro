@@ -454,8 +454,8 @@ function _renderDatosPersonalesPerfil(t, contenedorId){
 
   const fila = (label, valor) => `
     <div style="padding:8px 0;border-bottom:1px solid var(--borde);display:flex;justify-content:space-between;gap:12px;">
-      <span style="font-size:12px;color:var(--texto3);">${label}</span>
-      <span style="font-size:13px;font-weight:500;text-align:right;">${valor || '—'}</span>
+      <span style="font-size:14px;color:var(--texto2);">${label}</span>
+      <span style="font-size:14px;font-weight:700;text-align:right;">${valor || '—'}</span>
     </div>`;
 
   let migratorioHTML = '';
