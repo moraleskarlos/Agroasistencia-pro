@@ -823,19 +823,48 @@ function escanearQR(){
   tick();
 }
 
+/* ✅ Paso C (18-12-2026) — LECTOR QR UNIVERSAL. Lee:
+   1. El QR del sistema (URL con ?rut= o el RUT solo).
+   2. El fotocheck Hortifrut: "19660309-3#GONZALEZ NEIRA JEAN CARLOS".
+   3. El carnet chileno: "...RUN=19660309-3...".
+   Devuelve { rut, nombre } o null si no trae un RUT válido. */
+function _rutValidoApp(rut){
+  const l = String(rut||'').replace(/[^0-9kK]/g,'').toUpperCase();
+  if(l.length < 2) return false;
+  const cuerpo = l.slice(0,-1), dv = l.slice(-1);
+  let suma = 0, m = 2;
+  for(let i = cuerpo.length-1; i >= 0; i--){ suma += parseInt(cuerpo[i]) * m; m = m < 7 ? m+1 : 2; }
+  const e = 11 - (suma % 11);
+  return dv === (e === 11 ? '0' : e === 10 ? 'K' : String(e));
+}
+/* RUT con puntos y guion, igual que en las fichas del sistema (11.111.111-1) */
+function _rutConPuntos(rut){
+  const l = String(rut||'').replace(/[^0-9kK]/g,'').toUpperCase();
+  const cuerpo = l.slice(0,-1).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return cuerpo + '-' + l.slice(-1);
+}
+function leerCodigoQR(txt){
+  let t = String(txt||'').trim();
+  try{ const u = new URL(t); t = decodeURIComponent(u.searchParams.get('rut') || u.searchParams.get('RUN') || t); }catch{ /* no es URL */ }
+  let m = t.match(/^([0-9.]{6,11}-?[0-9kK])\s*#\s*(.*)$/);
+  if(m && _rutValidoApp(m[1])) return { rut: _rutConPuntos(m[1]), nombre: m[2].replace(/\s+/g,' ').trim() };
+  m = t.match(/RUN=([0-9.]{6,11}-?[0-9kK])/i);
+  if(m && _rutValidoApp(m[1])) return { rut: _rutConPuntos(m[1]), nombre: '' };
+  if(_rutValidoApp(t)) return { rut: _rutConPuntos(t), nombre: '' };
+  return null;
+}
+
 function procesarQrLeido(data){
-  let rut = data;
-  try{
-    const url = new URL(data);
-    rut = url.searchParams.get('rut') || data;
-  } catch{ /* no es URL */ }
-  registrarIngreso(decodeURIComponent(rut));
+  const c = leerCodigoQR(data);
+  if(!c){ sonidoAlerta(); mostrarResultado('error', 'Código no reconocido', 'No trae un RUT válido'); return; }
+  registrarIngreso(c.rut, { nombre: c.nombre, origen: 'qr' });
 }
 
 function marcarPorRut(){
   const rut = document.getElementById('rut-manual').value.trim();
   if(!rut){ sonidoAlerta(); mostrarResultado('warn', 'Ingresa un RUT', ''); return; }
-  registrarIngreso(rut);
+  if(!_rutValidoApp(rut)){ sonidoAlerta(); mostrarResultado('error', 'RUT inválido', rut); return; }
+  registrarIngreso(_rutConPuntos(rut), { origen: 'manual' });
   document.getElementById('rut-manual').value = '';
 }
 
@@ -866,34 +895,56 @@ function _calcularHorasYJornadaApp(horaEntrada, horaSalida, rut){
    avisa; no la convierte en salida (eso ahora
    vive exclusivamente en el módulo Salida).
 ══════════════════════════════════════════ */
-function registrarIngreso(rut){
-  const rutLimpio = rut.replace(/\./g,'');
-  const t = trabajadores.find(x => x.rut === rut || x.rut.replace(/\./g,'') === rutLimpio);
-  if(!t){ sonidoAlerta(); mostrarResultado('error', 'RUT no encontrado', rut); return; }
-
+/* Contrato más reciente del trabajador (mismo criterio que _colacionMinutosTrabajadorApp). */
+function _contratoRecienteApp(t){
+  const l = contratos.filter(c => c.trabajador_rut === t.rut || (c.trabajador_id && c.trabajador_id === t.id));
+  return l.sort((a,b) => (b.fecha_firma||b.fecha_inicio||'').localeCompare(a.fecha_firma||a.fecha_inicio||''))[0] || null;
+}
+/* Motivo de alerta roja (o '' si no hay): contrato terminado, cédula de
+   extranjero vencida u otra empresa mandante. */
+function _alertaRojaApp(t, hoy){
   const m = findMandante(t);
-  if((m?.id || m?.rut) !== sesion.mandante_id){
-    sonidoAlerta();
-    mostrarResultado('error', 'No pertenece a esta empresa', t.nombre);
-    return;
+  if((m?.id || m?.rut) !== sesion.mandante_id) return 'No pertenece a esta empresa mandante';
+  const c = _contratoRecienteApp(t);
+  if(t.estado && t.estado !== 'activo') return 'Trabajador no activo';
+  if(c?.fecha_termino && c.fecha_termino < hoy) return `Contrato terminado el ${c.fecha_termino.split('-').reverse().join('-')}`;
+  if(t.fecha_venc_migratorio && t.fecha_venc_migratorio < hoy) return `Cédula de extranjero vencida el ${t.fecha_venc_migratorio.split('-').reverse().join('-')}`;
+  return '';
+}
+
+/* opts: { nombre (del QR), origen: 'qr'|'manual', forzar: true para "registrar igual" } */
+function registrarIngreso(rut, opts = {}){
+  const rutLimpio = rut.replace(/\./g,'');
+  const t = trabajadores.find(x => x.rut === rut || (x.rut||'').replace(/\./g,'') === rutLimpio);
+  const hoy = hoyISO();
+
+  if(t && !opts.forzar){
+    const roja = _alertaRojaApp(t, hoy);
+    if(roja){
+      sonidoAlerta();
+      _rutPendienteForzar = { rut, opts: { ...opts, forzar: true, motivo: roja } };
+      mostrarResultado('error', roja, t.nombre, null, true);
+      return;
+    }
   }
 
-  const hoy          = hoyISO();
   const clave        = LS_ASIST + hoy;
   const data         = JSON.parse(localStorage.getItem(clave) || '[]');
   const horaEstandar = document.getElementById('hora-estandar').value || '08:00';
   const ahoraReal     = new Date().toTimeString().slice(0,5);
-  const idx           = data.findIndex(r => r.rut === t.rut);
+  const rutReg        = t ? t.rut : rut;
+  const nombreReg     = t ? t.nombre : (opts.nombre || 'Sin nombre');
+  const idx           = data.findIndex(r => (r.rut||'').replace(/\./g,'') === rutReg.replace(/\./g,''));
 
   if(idx >= 0){
     // Ya tiene entrada hoy — bloquea, no toca el registro existente.
     sonidoAlerta();
-    mostrarResultado('warn', 'Ya registrado', `${t.nombre} — entrada a las ${data[idx].hora_entrada}`);
+    mostrarResultado('warn', 'Ya registrado', `${nombreReg} — entrada a las ${data[idx].hora_entrada}`);
     return;
   }
 
   const marcacion = {
-    rut:              t.rut,
+    rut:              rutReg,
     fecha:            hoy,
     hora_entrada:     horaEstandar,
     hora_entrada_real:ahoraReal,
@@ -902,30 +953,57 @@ function registrarIngreso(rut){
     jornada_valor:    null,
     jornada:          null,
     registrado_por:   sesion.usuario,
+    origen:           opts.origen || 'qr',
   };
+  // No está en el sistema (ej. fotocheck Hortifrut de un trabajador sin
+  // ficha): se registra igual con el RUT y el nombre del QR, y queda
+  // "pendiente de ficha" para crearla desde Asistencia en el sistema.
+  if(!t){
+    marcacion.pendiente_ficha = true;
+    marcacion.nombre_qr       = opts.nombre || '';
+    marcacion.mandante_id     = sesion.mandante_id;
+  }
+  if(opts.forzar && opts.motivo) marcacion.registrado_igual = opts.motivo;
   data.push(marcacion);
   localStorage.setItem(clave, JSON.stringify(data));
+  _rutPendienteForzar = null;
   sonidoExito();
-  mostrarResultado('exito', 'Entrada registrada', `${t.nombre} — ${horaEstandar}`);
+  if(!t) mostrarResultado('info', 'No está en el sistema — registrado', `${nombreReg} · ${rutReg}. Queda pendiente de ficha.`);
+  else   mostrarResultado('exito', opts.forzar ? 'Registrado igual' : 'Entrada registrada', `${t.nombre} — ${horaEstandar}`);
 }
 
-function mostrarResultado(tipo, titulo, detalle, contenedorId){
+/* "Registrar igual" desde el aviso rojo (contrato terminado, cédula vencida u otra empresa). */
+let _rutPendienteForzar = null;
+function registrarIgualPendiente(){
+  if(!_rutPendienteForzar) return;
+  const { rut, opts } = _rutPendienteForzar;
+  registrarIngreso(rut, opts);
+}
+
+/* Colores: verde = registrado · amarillo = ya registrado hoy · rojo = no
+   corresponde (con "Registrar igual" si se pasa conBotonForzar) · azul =
+   no está en el sistema (registrado como pendiente de ficha). */
+let _timerResultado = null;
+function mostrarResultado(tipo, titulo, detalle, contenedorId, conBotonForzar){
   const el = document.getElementById(contenedorId || 'resultado-marcacion');
   if(!el) return;
   const estilos = {
     exito:{ bg:'#059669', icon:'circle-check' },
     error:{ bg:'#DC2626', icon:'circle-x' },
     warn: { bg:'#D97706', icon:'alert-triangle' },
+    info: { bg:'#2563EB', icon:'user-question' },
   };
   const c = estilos[tipo] || estilos.exito;
   el.innerHTML = `<div class="result-banner-fuerte fade-in" style="background:${c.bg};color:#fff;">
     <i class="ti ti-${c.icon} icono"></i>
-    <div>
+    <div style="flex:1;">
       <div class="titulo">${titulo}</div>
       ${detalle ? `<div class="detalle">${detalle}</div>` : ''}
+      ${conBotonForzar ? `<button onclick="registrarIgualPendiente()" style="margin-top:8px;background:#fff;color:#B91C1C;border:none;border-radius:8px;padding:7px 12px;font-weight:700;font-size:13px;cursor:pointer;">Registrar igual</button>` : ''}
     </div>
   </div>`;
-  setTimeout(() => { if(el) el.innerHTML = ''; }, 4000);
+  clearTimeout(_timerResultado);
+  _timerResultado = setTimeout(() => { if(el) el.innerHTML = ''; }, conBotonForzar ? 9000 : 4000);
 }
 
 /* ══════════════════════════════════════════

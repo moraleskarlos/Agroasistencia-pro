@@ -343,6 +343,8 @@ function _renderAsistenciaDia(fecha){
   const tbody = document.getElementById('tbody-asistencia');
   const cols  = ['av-1','av-2','av-3','av-4','av-5','av-6'];
 
+  _renderSinFichaAsistencia(data, filtro); // ✅ Paso C
+
   if(!lista.length){
     tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:24px;color:var(--texto3);">Sin trabajadores activos</td></tr>`;
     return;
@@ -1144,4 +1146,58 @@ function subirMasivoAsistencia(){
   toast(`✅ ${_datosExcelAsist.length} marcación${_datosExcelAsist.length!==1?'es':''} cargada${_datosExcelAsist.length!==1?'s':''}`, 'exito');
   cancelarCargaMasivaAsistencia();
   cargarAsistencia();
+}
+
+
+/* ════════════════════════════════════════════════════════
+   ✅ Paso C (18-12-2026) — REGISTRADOS EN TERRENO SIN FICHA
+   La App de terreno ahora registra igual a quien escanea su fotocheck
+   (Hortifrut) o carnet y no está en el sistema, con el RUT y el nombre
+   del QR. Aquí se listan para crear su ficha con un clic. No cuentan en
+   horas ni liquidaciones hasta que tengan ficha y contrato.
+   ════════════════════════════════════════════════════════ */
+function _renderSinFichaAsistencia(data, filtro){
+  const card = document.getElementById('tbody-asistencia')?.closest('.card');
+  if(!card) return;
+  let box = document.getElementById('asist-sin-ficha');
+  if(!box){
+    box = document.createElement('div');
+    box.id = 'asist-sin-ficha';
+    card.parentNode.insertBefore(box, card);
+  }
+  const norm = r => String(r||'').replace(/[^0-9kK]/g,'').toUpperCase();
+  const conFicha = new Set(trabajadores.map(t => norm(t.rut)));
+  const lista = (data || []).filter(r => !conFicha.has(norm(r.rut)) && !r.anulado
+    && (!filtro || !r.mandante_id || r.mandante_id === filtro));
+  if(!lista.length){ box.innerHTML = ''; return; }
+  const esc = v => String(v||'').replace(/'/g, "\\'").replace(/"/g,'&quot;');
+  box.innerHTML = `
+    <div class="card" style="margin-bottom:14px;border:1px solid #BFDBFE;background:#EFF6FF;">
+      <div class="card-title" style="color:#1E40AF;"><i class="ti ti-user-question"></i> Registrados en terreno sin ficha (${lista.length})</div>
+      <div style="font-size:12px;color:#1E40AF;margin-bottom:10px;">
+        Escanearon su fotocheck o carnet en la App y no están en el sistema. Crea su ficha para que su asistencia cuente.
+      </div>
+      ${lista.map(r => `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #DBEAFE;font-size:13px;">
+          <span><strong>${r.nombre_qr || 'Sin nombre'}</strong> <span class="rut-mono">${r.rut}</span>
+            <span style="color:var(--texto3);font-size:12px;"> · entrada ${r.hora_entrada || '—'}${r.registrado_por ? ' · ' + r.registrado_por : ''}</span></span>
+          <button class="btn btn-secondary btn-sm" onclick="crearFichaDesdeAsistencia('${esc(r.rut)}','${esc(r.nombre_qr)}')"><i class="ti ti-user-plus"></i> Crear ficha</button>
+        </div>`).join('')}
+    </div>`;
+}
+
+/* Abre Registro Personal con el RUT y el nombre del QR ya escritos.
+   El fotocheck trae "APELLIDOS NOMBRES": se reordena a "Nombres Apellidos"
+   (las 2 primeras palabras son los apellidos). */
+function crearFichaDesdeAsistencia(rut, nombreQR){
+  const p = String(nombreQR||'').trim().split(/\s+/).filter(Boolean)
+    .map(x => x.charAt(0).toUpperCase() + x.slice(1).toLowerCase());
+  const nombre = p.length >= 3 ? [...p.slice(2), ...p.slice(0,2)].join(' ') : p.join(' ');
+  irA('registro');
+  setTimeout(() => {
+    if(typeof switchTabRegistro === 'function') switchTabRegistro('individual');
+    const r = document.getElementById('m-rut');    if(r) r.value = rut;
+    const n = document.getElementById('m-nombre'); if(n) n.value = nombre;
+    if(typeof toast === 'function') toast('ℹ️ Revisa el nombre y completa los demás datos de la ficha', 'exito');
+  }, 60);
 }
