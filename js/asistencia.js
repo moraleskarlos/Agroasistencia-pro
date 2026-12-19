@@ -375,11 +375,19 @@ function _renderAsistenciaDia(fecha){
       celdaIngreso = `<span style="font-size:13px;">${registro.hora_entrada || '—'}</span>`;
       celdaSalida  = `<span style="font-size:13px;">${registro.hora_salida || '—'}</span>`;
       celdaAccion  = `<button class="btn btn-secondary btn-sm" onclick="habilitarEdicionAsistencia('${t.rut}')"><i class="ti ti-edit"></i> Corregir</button>
-                      <button class="btn btn-secondary btn-sm" onclick="eliminarMarcacionAsistencia('${t.rut}')" title="Eliminar"><i class="ti ti-trash"></i></button>`;
+                      <button class="btn btn-secondary btn-sm" onclick="eliminarMarcacionAsistencia('${t.rut}')" title="Anular (con motivo)"><i class="ti ti-ban"></i></button>`;
     } else {
       celdaIngreso = `<span style="font-size:13px;color:var(--texto3);">Sin marcar</span>`;
       celdaSalida  = `<span style="font-size:13px;color:var(--texto3);">Sin marcar</span>`;
       celdaAccion  = `<span style="font-size:12px;color:var(--texto3);">—</span>`;
+    }
+    // ✅ Paso D — marcaciones anuladas (tachadas) y acceso al historial
+    const anuladasT = _anuladasDe(t.rut, fecha);
+    if(anuladasT.length && !editando){
+      celdaIngreso += anuladasT.map(a => `<div style="font-size:11px;color:#B91C1C;" title="Anulada: ${String(a.motivo_anulacion||'').replace(/"/g,'&quot;')}"><s>${a.hora_entrada||'—'}–${a.hora_salida||'—'}</s> anulada</div>`).join('');
+    }
+    if(!editando && ((registro?.historial || []).length || anuladasT.length)){
+      celdaAccion += ` <button class="btn btn-secondary btn-sm" onclick="verHistorialAsistencia('${t.rut}')" title="Historial de cambios">🕘</button>`;
     }
 
     const aviso = registro ? _avisoHorasDia(t.rut, fecha, horasGuardadas) : null;
@@ -570,10 +578,16 @@ function guardarMarcacion(rut){
   const clave = 'asistencia_' + fecha;
   const data  = JSON.parse(localStorage.getItem(clave) || '[]');
   const idx   = data.findIndex(x => x.rut === rut);
+  // ✅ Paso D — corregir una marcación existente pide motivo y deja historial.
+  let motivo = '';
+  if(idx >= 0 && _cambioMarcacion(data[idx], entrada, salida)){
+    motivo = (prompt('Motivo de la corrección (queda en el historial):') || '').trim();
+    if(!motivo){ toast('⚠️ Escribe el motivo de la corrección', 'error'); return; }
+  }
   // ✅ Corregido — antes reemplazaba el registro completo y se perdía
   // hora_entrada_real (la hora real del escaneo que guarda la App como
   // respaldo). Ahora se mezcla, igual que ya hacía el Registro Manual.
-  if(idx >= 0) data[idx] = { ...data[idx], ...marcacion }; else data.push(marcacion);
+  if(idx >= 0) data[idx] = _conHistorial(data[idx], marcacion, motivo, registradoPor); else data.push(marcacion);
   localStorage.setItem(clave, JSON.stringify(data));
 
   const t = trabajadores.find(x => x.rut === rut);
@@ -594,21 +608,75 @@ function cancelarEdicionAsistencia(rut){
   cargarAsistencia();
 }
 
+/* ✅ Paso D (18-12-2026) — una marcación ya no se borra: se ANULA con
+   motivo. Sale del día (así no cuenta en horas, faltas ni liquidaciones,
+   sin tocar los módulos que leen la asistencia) y se guarda en
+   'agro_asist_anuladas' con quién, cuándo y por qué. Se ve tachada en la
+   fila y en el historial 🕘. */
+const LOCAL_ASIST_ANULADAS = 'agro_asist_anuladas';
+function _leerAnuladasAsist(){ try{ return JSON.parse(localStorage.getItem(LOCAL_ASIST_ANULADAS)) || []; }catch{ return []; } }
+function _anuladasDe(rut, fecha){ return _leerAnuladasAsist().filter(a => a.rut === rut && a.fecha === fecha); }
+
 function eliminarMarcacionAsistencia(rut){
   const t = trabajadores.find(x => x.rut === rut);
   const fecha = document.getElementById('asist-fecha-desde').value;
   if(typeof _bloqueaPorMesCerrado === 'function' && _bloqueaPorMesCerrado(rut, fecha)) return;
-  if(!confirm(`¿Eliminar la marcación de ${t?.nombre||rut}? Esta acción no se puede deshacer.`)) return;
+  const motivo = (prompt(`Anular la marcación de ${t?.nombre||rut} del ${fmtFecha ? fmtFecha(fecha) : fecha}.\n\nMotivo (queda en el historial):`) || '').trim();
+  if(!motivo){ toast('⚠️ Para anular una marcación escribe el motivo', 'error'); return; }
 
   const clave = 'asistencia_' + fecha;
   const data  = JSON.parse(localStorage.getItem(clave) || '[]');
   const idx   = data.findIndex(x => x.rut === rut);
-  if(idx >= 0) data.splice(idx, 1);
+  if(idx < 0) return;
+  const anuladas = _leerAnuladasAsist();
+  anuladas.push({ ...data[idx], fecha, anulado_el: new Date().toISOString(), anulado_por: _nombreRegistrador(), motivo_anulacion: motivo });
+  localStorage.setItem(LOCAL_ASIST_ANULADAS, JSON.stringify(anuladas));
+  data.splice(idx, 1);
   localStorage.setItem(clave, JSON.stringify(data));
 
   _filasEditandoAsist.delete(rut);
-  toast('🗑️ Marcación eliminada', 'exito');
+  toast('🚫 Marcación anulada — queda en el historial', 'exito');
   cargarAsistencia();
+}
+
+/* ¿Cambió la entrada o la salida respecto de lo guardado? */
+function _cambioMarcacion(ant, entrada, salida){
+  return (ant?.hora_entrada || '') !== (entrada || '') || (ant?.hora_salida || '') !== (salida || '');
+}
+/* Mezcla una corrección con el registro anterior y agrega la entrada al historial. */
+function _conHistorial(ant, nuevo, motivo, por){
+  const res = { ...ant, ...nuevo };
+  if(_cambioMarcacion(ant, nuevo.hora_entrada, nuevo.hora_salida)){
+    res.historial = [...(ant.historial || []), {
+      cuando: new Date().toISOString(), por, motivo: motivo || 'Corrección',
+      antes:   { entrada: ant.hora_entrada || '', salida: ant.hora_salida || '' },
+      despues: { entrada: nuevo.hora_entrada || '', salida: nuevo.hora_salida || '' },
+    }];
+  } else if(ant.historial) res.historial = ant.historial;
+  return res;
+}
+
+/* Historial 🕘 de un trabajador en un día: correcciones y anulaciones. */
+function verHistorialAsistencia(rut){
+  const fecha = document.getElementById('asist-fecha-desde').value;
+  const t = trabajadores.find(x => x.rut === rut);
+  const reg = JSON.parse(localStorage.getItem('asistencia_' + fecha) || '[]').find(x => x.rut === rut);
+  const f = iso => new Date(iso).toLocaleString('es-CL', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
+  const h = v => `${v.entrada || '—'} → ${v.salida || '—'}`;
+  const items = [
+    ...(reg?.historial || []).map(x => ({ cuando:x.cuando, html:`<strong>Corrección</strong> ${h(x.antes)} ⇒ ${h(x.despues)}<br><span style="color:var(--texto3);">${x.por || ''} · Motivo: ${x.motivo}</span>` })),
+    ..._anuladasDe(rut, fecha).map(a => ({ cuando:a.anulado_el, html:`<strong style="color:#B91C1C;">Anulada</strong> <s>${a.hora_entrada || '—'} → ${a.hora_salida || '—'}</s><br><span style="color:var(--texto3);">${a.anulado_por || ''} · Motivo: ${a.motivo_anulacion}</span>` })),
+  ].sort((a,b) => a.cuando.localeCompare(b.cuando));
+  let ov = document.getElementById('modal-historial-asist');
+  if(!ov){ ov = document.createElement('div'); ov.id = 'modal-historial-asist'; ov.className = 'modal-overlay'; document.body.appendChild(ov); }
+  ov.innerHTML = `<div style="background:#fff;border-radius:14px;padding:22px;width:520px;max-width:94vw;max-height:80vh;overflow-y:auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <div style="font-size:15px;font-weight:700;">🕘 Historial — ${t?.nombre || rut} · ${fmtFecha(fecha)}</div>
+      <button class="btn btn-secondary btn-sm" onclick="document.getElementById('modal-historial-asist').style.display='none'"><i class="ti ti-x"></i></button>
+    </div>
+    ${items.length ? items.map(x => `<div style="font-size:13px;padding:8px 0;border-top:1px solid var(--borde);line-height:1.5;"><div style="font-size:11px;color:var(--texto3);">${f(x.cuando)}</div>${x.html}</div>`).join('') : '<div style="font-size:13px;color:var(--texto3);">Sin cambios registrados.</div>'}
+  </div>`;
+  ov.style.display = 'flex';
 }
 
 /* Recorre las marcaciones ya guardadas en el rango de fechas elegido en el
@@ -1137,7 +1205,8 @@ function subirMasivoAsistencia(){
       };
 
       const idx = data.findIndex(x => x.rut === d.rut);
-      if(idx >= 0) data[idx] = marcacion; else data.push(marcacion);
+      // ✅ Paso D — si sobrescribe una marcación distinta, queda en el historial
+      if(idx >= 0) data[idx] = _conHistorial(data[idx], marcacion, 'Carga masiva por Excel', registradoPor); else data.push(marcacion);
     });
 
     localStorage.setItem(clave, JSON.stringify(data));
