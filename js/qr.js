@@ -67,8 +67,8 @@ function cargarListaQR(){
 
       <!-- CABECERA -->
       <div style="display:grid;grid-template-columns:${COLS};align-items:center;gap:12px;padding:10px 16px;
-        font-size:11px;font-weight:600;color:var(--texto-secundario);
-        text-transform:uppercase;letter-spacing:0.4px;border-bottom:1px solid var(--borde);">
+        font-size:14.5px;font-weight:600;color:var(--texto-secundario);
+        border-bottom:1px solid var(--borde);">
         <div style="text-align:center;">
           <input type="checkbox" id="qr-check-all"
             onchange="seleccionarTodosQR(this.checked)"
@@ -86,16 +86,14 @@ function cargarListaQR(){
       ${lista.map((t, i) => {
         const emp    = findMandante(t);
         const empNom = emp ? emp.nombre : '—';
-        const avColors = ['#DBEAFE|#1D4ED8','#D1FAE5|#065F46','#FEF3C7|#92400E',
-                          '#FCE7F3|#9D174D','#EDE9FE|#5B21B6','#FEE2E2|#991B1B'];
-        const [bg,fg] = avColors[i%6].split('|');
+        const bg = 'var(--t-acento-sua)', fg = 'var(--t-acento-osc)';  // Diseño 2.0: avatar neutro
         const ini = (t.nombre||'??').split(' ').filter(Boolean).slice(0,2).map(n=>n[0]).join('').toUpperCase();
         const conCredencial = _tieneCredencialQR(t);
 
         return `
         <div style="display:grid;grid-template-columns:${COLS};align-items:center;gap:12px;padding:11px 16px;
           border-bottom:1px solid var(--borde);transition:.15s;"
-          onmouseover="this.style.background='#f8fafc'"
+          onmouseover="this.style.background='#F5F8F9'"
           onmouseout="this.style.background=''">
 
           <!-- Checkbox individual -->
@@ -110,31 +108,31 @@ function cargarListaQR(){
           <div style="${estiloCelda}display:flex;align-items:center;gap:8px;">
             <div style="width:28px;height:28px;border-radius:50%;flex-shrink:0;
               background:${bg};color:${fg};display:flex;align-items:center;
-              justify-content:center;font-size:10px;font-weight:700;">${ini}</div>
-            <div style="font-weight:500;font-size:13px;">${t.nombre}</div>
+              justify-content:center;font-size:13.5px;font-weight:700;">${ini}</div>
+            <div style="font-weight:500;font-size:14.5px;">${t.nombre}</div>
           </div>
 
           <!-- RUT -->
           <div class="rut-mono" style="${estiloCelda}">${t.rut}</div>
 
           <!-- Cargo -->
-          <div style="${estiloCelda}font-size:12px;color:var(--texto-secundario);">${t.funcion_cargo||'—'}</div>
+          <div style="${estiloCelda}font-size:13.5px;color:var(--texto-secundario);">${t.funcion_cargo||'—'}</div>
 
           <!-- Empresa -->
-          <div style="${estiloCelda}font-size:12px;color:var(--texto-secundario);">${empNom}</div>
+          <div style="${estiloCelda}font-size:13.5px;color:var(--texto-secundario);">${empNom}</div>
 
           <!-- Estado: badge en vez del punto de color -->
           <div style="text-align:center;">
-            <span style="display:inline-block;font-size:11px;font-weight:600;padding:3px 10px;border-radius:99px;white-space:nowrap;
-              background:${conCredencial ? '#D1FAE5' : '#FEE2E2'};
-              color:${conCredencial ? '#065F46' : '#991B1B'};">
+            <span style="display:inline-block;font-size:14.5px;font-weight:600;padding:3px 10px;border-radius:99px;white-space:nowrap;
+              background:${conCredencial ? 'var(--t-ok-sua)' : 'var(--t-peligro-sua)'};
+              color:${conCredencial ? 'var(--t-ok)' : 'var(--t-peligro)'};">
               ${conCredencial ? 'Credencial creada' : 'Credencial no creada'}
             </span>
           </div>
 
           <!-- Ver credencial: columna propia -->
           <div style="text-align:center;">
-            <button class="btn btn-secondary btn-sm" onclick="generarQRIndividual('${t.id}')" style="font-size:11px;">
+            <button class="btn btn-secondary btn-sm" onclick="generarQRIndividual('${t.id}')" style="font-size:14.5px;">
               <i class="ti ti-qrcode"></i> Ver credencial
             </button>
           </div>

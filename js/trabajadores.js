@@ -62,16 +62,16 @@ function cargarTrabajadores(){
           data-id="${t.id}" data-rut="${t.rut}"
           style="width:16px;height:16px;accent-color:var(--verde);cursor:pointer;">
       </td>
-      <td style="font-size:12px;">${empPrincipal}</td>
-      <td style="font-size:12px;color:var(--texto2);white-space:nowrap;">
+      <td style="font-size:13.5px;">${empPrincipal}</td>
+      <td style="font-size:13.5px;color:var(--texto2);white-space:nowrap;">
         ${t.fecha_ingreso ? fmtFecha(t.fecha_ingreso) : '—'}
       </td>
       <td class="rut-mono">${t.rut||'—'}</td>
-      <td class="wrap-ok" style="font-size:13px;font-weight:500;min-width:160px;">${t.nombre||'—'}</td>
-      <td style="font-size:12px;">${t.sexo||'—'}</td>
-      <td style="font-size:12px;">${t.nacionalidad||'—'}</td>
-      <td style="font-size:12px;">${cargoNom}</td>
-      <td style="font-size:12px;">${mandanteNom}</td>
+      <td class="wrap-ok" style="font-size:14.5px;font-weight:500;min-width:160px;">${t.nombre||'—'}</td>
+      <td style="font-size:13.5px;">${t.sexo||'—'}</td>
+      <td style="font-size:13.5px;">${t.nacionalidad||'—'}</td>
+      <td style="font-size:13.5px;">${cargoNom}</td>
+      <td style="font-size:13.5px;">${mandanteNom}</td>
       <td>
         <span class="badge ${activo ? 'badge-verde' : 'badge-rojo'}">
           ${activo ? 'Activo' : 'Inactivo'}
@@ -249,8 +249,7 @@ function switchTabTrabajadores(tab){
     const panel = document.getElementById(`sub-tab-${t}-trab`);
     const activo = t === tab;
     if(btn){
-      btn.style.background = activo ? 'var(--azul)' : 'var(--gris-bg)';
-      btn.style.color      = activo ? '#fff' : 'var(--texto2)';
+      btn.classList.toggle('activo', activo);
     }
     if(panel) panel.style.display = activo ? 'block' : 'none';
   });
@@ -277,10 +276,10 @@ function renderKpisExtranjeros(){
   });
 
   zona.innerHTML =
-    _kpiCard('Vigentes', conteo.verde, '🟢 más de 90 días', '#16a34a') +
-    _kpiCard('Iniciar trámite', conteo.amarillo, '🟡 31 a 90 días', '#d97706') +
-    _kpiCard('Urgentes', conteo.rojo, '🔴 30 días o menos', '#dc2626') +
-    _kpiCard('Vencidos', conteo.negro, '⚫ ya vencidos', '#dc2626');
+    _kpiCard('Vigentes', conteo.verde, '🟢 más de 90 días', 'var(--t-ok)') +
+    _kpiCard('Iniciar trámite', conteo.amarillo, '🟡 31 a 90 días', 'var(--t-aviso)') +
+    _kpiCard('Urgentes', conteo.rojo, '🔴 30 días o menos', 'var(--t-peligro)') +
+    _kpiCard('Vencidos', conteo.negro, '⚫ ya vencidos', 'var(--t-peligro)');
 }
 
 function renderTablaExtranjeros(){
@@ -329,11 +328,11 @@ function renderTablaExtranjeros(){
 
     return `<tr>
       <td class="rut-mono">${t.rut}</td>
-      <td style="font-size:13px;font-weight:500;">${t.nombre}</td>
-      <td style="font-size:12px;">${t.nacionalidad}</td>
-      <td style="font-size:12px;">${t.tipo_doc_migratorio || '—'}</td>
-      <td style="font-size:12px;">${fechaTxt}</td>
-      <td style="font-size:12px;">${diasTxt}</td>
+      <td style="font-size:14.5px;font-weight:500;">${t.nombre}</td>
+      <td style="font-size:13.5px;">${t.nacionalidad}</td>
+      <td style="font-size:13.5px;">${t.tipo_doc_migratorio || '—'}</td>
+      <td style="font-size:13.5px;">${fechaTxt}</td>
+      <td style="font-size:13.5px;">${diasTxt}</td>
       <td style="text-align:center;">${badge}</td>
       <td style="text-align:right;">
         <button class="btn btn-secondary btn-sm" onclick="editarTrabajador('${t.id}')" title="Editar">
@@ -403,7 +402,7 @@ function verPerfilTrabajador(id){
   if(header){
     header.innerHTML = `
       <div style="display:flex;align-items:center;gap:12px;">
-        <div style="width:44px;height:44px;border-radius:50%;background:#DBEAFE;color:#1D4ED8;
+        <div style="width:44px;height:44px;border-radius:50%;background:var(--t-acento-sua);color:var(--t-acento-osc);
           display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;flex-shrink:0;">${ini}</div>
         <div>
           <div class="sec-title" style="margin-bottom:2px;">${t.nombre}</div>
@@ -430,9 +429,7 @@ function switchTabPerfil(tab){
     if(!btn || !sub) return;
     const activo = key === tab;
     sub.style.display = activo ? 'block' : 'none';
-    btn.style.color = activo ? '#fff' : 'var(--texto2)';
-    btn.style.borderBottom = activo ? '2px solid var(--azul)' : '2px solid transparent';
-    btn.style.background = activo ? 'var(--azul)' : 'none';
+    btn.classList.toggle('activo', activo);
   });
 
   if(tab === 'carpeta' && _perfil_id_actual) _renderCarpetaTrabajador(_perfil_id_actual);
@@ -523,12 +520,12 @@ function _filaDocCarpeta(d, idx){
   const tipoInfo = _TIPO_DOC_CARPETA[d.tipo] || _TIPO_DOC_CARPETA.otro;
   const verSePuede = ['contrato','correccion_contrato','anexo','liquidacion','finiquito'].includes(d.tipo);
   return `<tr>
-    <td style="font-size:13px;white-space:nowrap;">${tipoInfo.icono} ${tipoInfo.label}</td>
-    <td style="font-size:12px;color:var(--texto2);">${d.descripcion || '—'}</td>
-    <td style="font-size:12px;font-family:monospace;">${d.folio || '—'}</td>
-    <td style="font-size:12px;">${d.fecha_firma ? fmtFecha(d.fecha_firma) : '—'}</td>
-    <td style="font-size:12px;color:var(--texto3);">${fmtFecha(d.fecha_generacion)}</td>
-    <td style="font-size:12px;color:var(--texto3);">${d.generado_por || '—'}</td>
+    <td style="font-size:14.5px;white-space:nowrap;">${tipoInfo.icono} ${tipoInfo.label}</td>
+    <td style="font-size:13.5px;color:var(--texto2);">${d.descripcion || '—'}</td>
+    <td style="font-size:13.5px;font-variant-numeric:tabular-nums;">${d.folio || '—'}</td>
+    <td style="font-size:13.5px;">${d.fecha_firma ? fmtFecha(d.fecha_firma) : '—'}</td>
+    <td style="font-size:13.5px;color:var(--texto3);">${fmtFecha(d.fecha_generacion)}</td>
+    <td style="font-size:13.5px;color:var(--texto3);">${d.generado_por || '—'}</td>
     <td>${verSePuede ? `<button class="btn btn-secondary btn-sm" onclick='_verDocumentoCarpeta(${idx})'><i class="ti ti-eye"></i> Ver</button>` : ''}</td>
   </tr>`;
 }
@@ -621,9 +618,9 @@ function _renderCarpetaTrabajador(id){
       idxCorriendo += docsCiclo.length;
       const contratoDelCiclo = docsCiclo.find(d => d.tipo === 'contrato');
       return `<div style="margin:10px 0;border:1px solid var(--borde);border-radius:8px;overflow:hidden;">
-        <div style="background:var(--gris-fondo,#f7f8fa);padding:8px 14px;font-size:13px;font-weight:600;display:flex;justify-content:space-between;align-items:center;">
+        <div style="background:var(--t-fondo-2);padding:8px 14px;font-size:14px;font-weight:700;display:flex;justify-content:space-between;align-items:center;">
           <span><i class="ti ti-briefcase"></i> Ciclo N° ${numeroCiclo}${contratoDelCiclo?.descripcion ? ' — ' + contratoDelCiclo.descripcion : ''}</span>
-          <span style="font-size:11px;color:var(--texto3);font-weight:400;">${docsCiclo.length} documento${docsCiclo.length!==1?'s':''}</span>
+          <span style="font-size:14.5px;color:var(--texto3);font-weight:400;">${docsCiclo.length} documento${docsCiclo.length!==1?'s':''}</span>
         </div>
         ${tabla}
       </div>`;
@@ -636,7 +633,7 @@ function _renderCarpetaTrabajador(id){
       const tabla = _tablaDocsCarpeta(docsOtrosOrdenados, idxCorriendo);
       idxCorriendo += docsOtrosOrdenados.length;
       bloqueOtros = `<div style="margin:10px 0;border:1px solid var(--borde);border-radius:8px;overflow:hidden;">
-        <div style="background:var(--gris-fondo,#f7f8fa);padding:8px 14px;font-size:13px;font-weight:600;">
+        <div style="background:var(--t-fondo-2);padding:8px 14px;font-size:14px;font-weight:700;">
           <i class="ti ti-file"></i> Otros documentos (sin contrato asociado)
         </div>
         ${tabla}

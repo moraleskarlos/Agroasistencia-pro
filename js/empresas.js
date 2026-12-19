@@ -22,14 +22,14 @@ function renderContratistas(){
   const el=document.getElementById('lista-contratistas');
 
   if(!empresas.length){
-    el.innerHTML='<div style="font-size:13px;color:var(--texto-secundario);text-align:center;padding:32px;">Sin mandantes registrados — haz clic en "Nuevo Mandante"</div>';
+    el.innerHTML='<div style="font-size:14.5px;color:var(--texto-secundario);text-align:center;padding:32px;">Sin mandantes registrados — haz clic en "Nuevo Mandante"</div>';
     return;
   }
 
-  const colors=[['#DBEAFE','#1D4ED8'],['#D1FAE5','#065F46'],['#FEF3C7','#92400E'],['#EDE9FE','#5B21B6'],['#FCE7F3','#9D174D']];
+  const colors=[['var(--t-acento-sua)','var(--t-acento-osc)']];  // Diseño 2.0: avatar neutro
 
   el.innerHTML=`
-    <div style="background:var(--gris-bg);display:flex;padding:10px 16px;font-size:11px;font-weight:600;color:var(--texto-secundario);border-bottom:2px solid var(--borde);text-transform:uppercase;letter-spacing:0.4px;border-radius:var(--radius-lg) var(--radius-lg) 0 0;">
+    <div style="background:var(--gris-bg);display:flex;padding:10px 16px;font-size:14.5px;font-weight:600;color:var(--texto-secundario);border-bottom:2px solid var(--borde);border-radius:var(--radius-lg) var(--radius-lg) 0 0;">
       <div style="flex:1.5;">Empresa</div>
       <div style="flex:0.7;">RUT</div>
       <div style="flex:1;">Faena</div>
@@ -52,50 +52,50 @@ function renderContratistas(){
       const ini=e.nombre.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();
       const faenas=e.faenas||[];
       const faenaColHTML = !faenas.length
-        ? '<span style="color:var(--texto-secundario);font-size:12px;">— sin faena —</span>'
+        ? '<span style="color:var(--texto-secundario);font-size:13.5px;">— sin faena —</span>'
         : faenas.length===1
-          ? `<span style="font-size:12px;">${faenas[0].nombre||faenas[0]}</span>`
-          : `<span onclick="_toggleFaenasFila('${empId}')" style="cursor:pointer;font-size:12px;font-weight:600;color:var(--azul);">
+          ? `<span style="font-size:13.5px;">${faenas[0].nombre||faenas[0]}</span>`
+          : `<span onclick="_toggleFaenasFila('${empId}')" style="cursor:pointer;font-size:13.5px;font-weight:600;color:var(--azul);">
                <i class="ti ti-plant"></i> ${faenas.length} faenas <i class="ti ti-chevron-down" id="chev-faenas-${empId}"></i>
              </span>`;
       const subfilaFaenas = faenas.length>1 ? `
         <div id="subfila-faenas-${empId}" style="display:none;background:var(--gris-bg);padding:10px 16px 10px 64px;border-bottom:1px solid var(--borde);">
           ${faenas.map(f=>`<span style="display:inline-flex;align-items:center;gap:5px;background:#fff;border:1px solid var(--borde);
-            border-radius:99px;padding:4px 12px;font-size:12px;margin:0 6px 6px 0;">
-            <i class="ti ti-plant" style="font-size:11px;color:var(--verde-dark);"></i> ${f.nombre||f}
+            border-radius:99px;padding:4px 12px;font-size:13.5px;margin:0 6px 6px 0;">
+            <i class="ti ti-plant" style="font-size:14.5px;color:var(--verde-dark);"></i> ${f.nombre||f}
           </span>`).join('')}
         </div>` : '';
       // ✅ Se eliminó el onclick de toda la fila (llevaba accidentalmente
       // a "Trabajadores" con cualquier clic) — la acción "Ver trabajadores"
       // ahora vive solo en su botón explícito, en la columna Acciones.
       return`<div id="fila-mandante-${empId}" style="display:flex;align-items:center;padding:13px 16px;border-bottom:1px solid var(--borde);transition:.15s;"
-        onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background=''">
+        onmouseover="this.style.background='#F5F8F9'" onmouseout="this.style.background=''">
         <div style="flex:1.5;display:flex;align-items:center;gap:10px;">
-          <div style="width:38px;height:38px;border-radius:9px;background:${bg};color:${fg};display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0;">${ini}</div>
+          <div style="width:38px;height:38px;border-radius:9px;background:${bg};color:${fg};display:flex;align-items:center;justify-content:center;font-size:14.5px;font-weight:700;flex-shrink:0;">${ini}</div>
           <div>
-            <div style="font-weight:600;font-size:13px;">${e.nombre}${venc.badge}</div>
-            <div style="font-size:11px;color:var(--texto-secundario);">${e.correo||''}</div>
+            <div style="font-weight:600;font-size:14.5px;">${e.nombre}${venc.badge}</div>
+            <div style="font-size:14.5px;color:var(--texto-secundario);">${e.correo||''}</div>
           </div>
         </div>
-        <div style="flex:0.7;font-family:monospace;font-size:11px;color:var(--texto-secundario);">${e.rut}</div>
+        <div style="flex:0.7;font-variant-numeric:tabular-nums;font-size:14.5px;color:var(--texto-secundario);">${e.rut}</div>
         <div style="flex:1;min-width:0;">${faenaColHTML}</div>
         <div style="flex:0.6;min-width:0;">
           ${e.fecha_inicio_contrato
-            ? `<div style="font-size:12px;font-weight:600;color:#2563EB;white-space:nowrap;">${new Date(e.fecha_inicio_contrato).toLocaleDateString('es-CL')}</div>`
-            : '<span style="color:var(--texto-secundario);font-size:12px;">—</span>'}
+            ? `<div style="font-size:13.5px;font-weight:600;color:var(--t-acento);white-space:nowrap;">${new Date(e.fecha_inicio_contrato).toLocaleDateString('es-CL')}</div>`
+            : '<span style="color:var(--texto-secundario);font-size:13.5px;">—</span>'}
         </div>
         <div style="flex:0.7;min-width:0;">
-          <div style="font-size:12px;font-weight:600;color:${venc.color};white-space:nowrap;">${venc.texto}</div>
+          <div style="font-size:13.5px;font-weight:600;color:${venc.color};white-space:nowrap;">${venc.texto}</div>
           <div style="margin-top:4px;height:4px;background:var(--gris-bg);border-radius:2px;overflow:hidden;max-width:90px;">
             <div style="height:100%;width:${pct}%;background:${fg};border-radius:2px;"></div>
           </div>
         </div>
         <div style="flex:0.4;text-align:center;font-weight:700;font-size:14px;">${total}</div>
         <div style="flex:0.4;text-align:center;">
-          <span style="background:#D1FAE5;color:#065F46;font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;">${act}</span>
+          <span style="background:var(--t-ok-sua);color:var(--t-ok);font-size:13.5px;font-weight:600;padding:3px 10px;border-radius:99px;">${act}</span>
         </div>
         <div style="flex:0.5;text-align:center;">
-          <span style="background:${inact>0?'#FEE2E2':'#F1F5F9'};color:${inact>0?'#dc2626':'#94A3B8'};font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;">${inact}</span>
+          <span style="background:${inact>0?'var(--t-peligro-sua)':'var(--t-fondo-2)'};color:${inact>0?'var(--t-peligro)':'var(--t-tinta-3)'};font-size:13.5px;font-weight:600;padding:3px 10px;border-radius:99px;">${inact}</span>
         </div>
         <div style="flex:1.8;display:flex;gap:5px;justify-content:flex-end;">
           <button class="btn btn-secondary btn-sm" onclick="verTrabajadoresEmpresa('${e.id||e.rut}')" title="Ver trabajadores">
@@ -178,7 +178,7 @@ function _renderFaenasEnEdicion(){
   if(!cont) return;
 
   if(!_faenasEnEdicion.length){
-    cont.innerHTML = '<div style="font-size:12px;color:var(--texto-secundario);padding:6px 0;">Sin faenas agregadas</div>';
+    cont.innerHTML = '<div style="font-size:13.5px;color:var(--texto-secundario);padding:6px 0;">Sin faenas agregadas</div>';
     return;
   }
 
@@ -186,7 +186,7 @@ function _renderFaenasEnEdicion(){
     <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
       <input type="text" value="${f.nombre||''}" placeholder="Ej: Cosecha, Packing, Poda, Raleo..."
         oninput="_actualizarFaenaNombre(${i}, this.value)"
-        style="flex:1;padding:8px 10px;border-radius:7px;border:1px solid var(--borde);font-size:13px;">
+        style="flex:1;padding:8px 10px;border-radius:7px;border:1px solid var(--borde);font-size:14.5px;">
       <button type="button" onclick="_eliminarFilaFaena(${i})" class="btn btn-secondary btn-sm" title="Eliminar faena">
         <i class="ti ti-trash"></i>
       </button>
@@ -331,7 +331,7 @@ function renderKpisMisEmpresas(){
   zona.style.gap = '14px';
   zona.innerHTML =
     _kpiCard('Empresas Activas',   activas,   'empresas propias', 'var(--verde-dark)') +
-    _kpiCard('Empresas Inactivas', inactivas, 'dadas de baja',     inactivas>0?'#dc2626':'var(--texto-secundario)');
+    _kpiCard('Empresas Inactivas', inactivas, 'dadas de baja',     inactivas>0?'var(--t-peligro)':'var(--texto-secundario)');
 }
 
 function renderKpisMandantes(){
@@ -360,15 +360,15 @@ function renderKpisMandantes(){
   const vigTexto = vencidos > 0
     ? `${vencidos} vencido${vencidos>1?'s':''}`
     : porVencer > 0 ? `${porVencer} por vencer` : 'Al día';
-  const vigColor = vencidos > 0 ? '#dc2626' : porVencer > 0 ? '#d97706' : 'var(--verde-dark)';
+  const vigColor = vencidos > 0 ? 'var(--t-peligro)' : porVencer > 0 ? 'var(--t-aviso)' : 'var(--verde-dark)';
 
   zona.style.display = 'flex';
   zona.style.flexWrap = 'wrap';
   zona.style.gap = '14px';
   zona.innerHTML =
     _kpiCard('Mandantes Activos',   activos,   'empresas mandante', 'var(--verde-dark)') +
-    _kpiCard('Mandantes Inactivos', inactivos, 'dados de baja',      inactivos>0?'#dc2626':'var(--texto-secundario)') +
-    `<div class="kpi" style="border-color:${vencidos>0?'#dc2626':porVencer>0?'#d97706':'var(--borde)'};">
+    _kpiCard('Mandantes Inactivos', inactivos, 'dados de baja',      inactivos>0?'var(--t-peligro)':'var(--texto-secundario)') +
+    `<div class="kpi" style="border-color:${vencidos>0?'var(--t-peligro)':porVencer>0?'var(--t-aviso)':'var(--borde)'};">
       <div class="kpi-label">Vigencia de contratos</div>
       <div class="kpi-value" style="color:${vigColor};font-size:20px;">${vigTexto}</div>
       <div class="kpi-sub">${vencidos>0?'requieren atención urgente':porVencer>0?'vencen en ≤30 días':'todos vigentes'}</div>
@@ -387,23 +387,14 @@ function switchTabEmpresas(tab){
   const badgeMan = document.getElementById('badge-mandantes-tab');
 
   if(tab === 'mis-empresas'){
-    tabMis.style.borderBottomColor = 'var(--azul)';   tabMis.style.color = '#fff';   tabMis.style.background = 'var(--azul)';
-    tabMan.style.borderBottomColor = 'transparent';    tabMan.style.color = 'var(--texto-secundario)'; tabMan.style.background = 'none';
-    // ✅ El número del badge sigue el mismo criterio que el resto del
-    // texto de la pestaña: blanco cuando está seleccionada, azul cuando
-    // no — antes quedaban fijos, sin relación con el estado activo.
-    if(badgeMis){ badgeMis.style.background = 'rgba(255,255,255,0.2)'; badgeMis.style.color = '#fff'; }
-    if(badgeMan){ badgeMan.style.background = '#EFF6FF'; badgeMan.style.color = 'var(--azul)'; }
+    tabMis.classList.add('activo'); tabMan.classList.remove('activo');
     subMis.style.display = '';    subMan.style.display = 'none';
     if(kpiMis) kpiMis.style.display = '';
     if(kpiMan) kpiMan.style.display = 'none';
     renderKpisMisEmpresas();
     renderMisEmpresas();
   } else {
-    tabMan.style.borderBottomColor = 'var(--azul)';   tabMan.style.color = '#fff';   tabMan.style.background = 'var(--azul)';
-    tabMis.style.borderBottomColor = 'transparent';    tabMis.style.color = 'var(--texto-secundario)'; tabMis.style.background = 'none';
-    if(badgeMan){ badgeMan.style.background = 'rgba(255,255,255,0.2)'; badgeMan.style.color = '#fff'; }
-    if(badgeMis){ badgeMis.style.background = '#EFF6FF'; badgeMis.style.color = 'var(--azul)'; }
+    tabMan.classList.add('activo'); tabMis.classList.remove('activo');
     subMan.style.display = '';    subMis.style.display = 'none';
     if(kpiMan) kpiMan.style.display = '';
     if(kpiMis) kpiMis.style.display = 'none';
@@ -423,7 +414,7 @@ function renderMisEmpresas(){
   if(bMan) bMan.textContent = empresas.length;
 
   if(!empresas_propias.length){
-    el.innerHTML = `<div style="font-size:13px;color:var(--texto-secundario);text-align:center;padding:40px;">
+    el.innerHTML = `<div style="font-size:14.5px;color:var(--texto-secundario);text-align:center;padding:40px;">
       <i class="ti ti-building-skyscraper" style="font-size:36px;display:block;margin-bottom:12px;opacity:0.3;"></i>
       Sin empresas propias registradas.<br>Utiliza "Nueva Empresa" para comenzar.
     </div>`;
@@ -433,8 +424,8 @@ function renderMisEmpresas(){
   // Header tabla
   el.innerHTML = `
     <div style="display:flex;gap:0;padding:8px 14px;background:var(--gris-bg);
-      border-radius:var(--radius);margin-bottom:6px;font-size:11px;
-      font-weight:700;color:var(--texto-secundario);text-transform:uppercase;letter-spacing:0.4px;">
+      border-radius:var(--radius);margin-bottom:6px;font-size:14.5px;
+      font-weight:700;color:var(--texto-secundario);">
       <div style="flex:2;">Empresa</div>
       <div style="flex:1;">RUT</div>
       <div style="flex:0.5;text-align:center;">Total</div>
@@ -447,8 +438,8 @@ function renderMisEmpresas(){
       const activos  = trabEp.filter(t => t.estado === 'activo').length;
       const inactivos= trabEp.filter(t => t.estado !== 'activo').length;
       const ini = ep.nombre?.substring(0,2).toUpperCase() || 'EP';
-      const cols= ['#0f2942','#1a5c3a','#7c3aed','#b45309','#0369a1'];
-      const col = cols[ep.nombre?.charCodeAt(0)%5||0];
+      const cols= ['var(--t-acento)'];  // Diseño 2.0: avatar neutro
+      const col = cols[0];
 
       return `<div style="display:flex;align-items:center;gap:0;padding:12px 14px;
         background:#fff;border-radius:var(--radius);margin-bottom:6px;
@@ -458,22 +449,22 @@ function renderMisEmpresas(){
         <div style="flex:2;display:flex;align-items:center;gap:10px;">
           <div style="width:38px;height:38px;border-radius:8px;background:${col};
             display:flex;align-items:center;justify-content:center;
-            color:#fff;font-size:12px;font-weight:700;flex-shrink:0;">${ini}</div>
+            color:#fff;font-size:13.5px;font-weight:700;flex-shrink:0;">${ini}</div>
           <div>
-            <div style="font-weight:600;font-size:13px;">${ep.nombre||'—'}</div>
-            <div style="font-size:11px;color:var(--texto-secundario);">${ep.correo||ep.telefono||''}</div>
+            <div style="font-weight:600;font-size:14.5px;">${ep.nombre||'—'}</div>
+            <div style="font-size:14.5px;color:var(--texto-secundario);">${ep.correo||ep.telefono||''}</div>
           </div>
         </div>
-        <div style="flex:1;font-family:monospace;font-size:11px;color:var(--texto-secundario);">${ep.rut||'—'}</div>
+        <div style="flex:1;font-variant-numeric:tabular-nums;font-size:14.5px;color:var(--texto-secundario);">${ep.rut||'—'}</div>
         <div style="flex:0.5;text-align:center;font-weight:700;font-size:14px;">${trabEp.length}</div>
         <div style="flex:0.5;text-align:center;">
-          <span style="background:#D1FAE5;color:#065F46;border-radius:99px;
-            padding:2px 8px;font-size:11px;font-weight:600;">${activos}</span>
+          <span style="background:var(--t-ok-sua);color:var(--t-ok);border-radius:99px;
+            padding:2px 8px;font-size:14.5px;font-weight:600;">${activos}</span>
         </div>
         <div style="flex:0.5;text-align:center;">
-          <span style="background:${inactivos>0?'#FEE2E2':'#F1F5F9'};
-            color:${inactivos>0?'#991B1B':'var(--texto-secundario)'};
-            border-radius:99px;padding:2px 8px;font-size:11px;font-weight:600;">${inactivos}</span>
+          <span style="background:${inactivos>0?'var(--t-peligro-sua)':'var(--t-fondo-2)'};
+            color:${inactivos>0?'var(--t-peligro)':'var(--texto-secundario)'};
+            border-radius:99px;padding:2px 8px;font-size:14.5px;font-weight:600;">${inactivos}</span>
         </div>
         <div style="flex:2;display:flex;gap:5px;justify-content:flex-end;" onclick="event.stopPropagation()">
           <button class="btn btn-secondary btn-sm" onclick="verTrabajadoresEmpresaPropia('${ep.id}')" title="Ver trabajadores">
@@ -543,7 +534,7 @@ function _validarRutDuplicadoEnVivo(input){
   if(!msgEl){
     msgEl = document.createElement('div');
     msgEl.id = input.id + '-msg-dup';
-    msgEl.style.cssText = 'font-size:11px;color:var(--danger);margin-top:4px;';
+    msgEl.style.cssText = 'font-size:14.5px;color:var(--danger);margin-top:4px;';
     input.insertAdjacentElement('afterend', msgEl);
   }
   // ✅ El aviso ahora también BLOQUEA el guardado (no solo avisa) —
@@ -731,7 +722,7 @@ function estadoVencimiento(fecha){
   const venc = new Date(fecha+'T12:00:00');
   const dias=(venc-new Date())/(1000*60*60*24);
   const txt=venc.toLocaleDateString('es-CL');
-  if(dias<0)   return{texto:txt,color:'#dc2626',badge:'<span style="background:#FEE2E2;color:#dc2626;font-size:10px;font-weight:700;padding:2px 7px;border-radius:99px;margin-left:6px;">🔴 VENCIDO</span>',dias};
-  if(dias<=30) return{texto:txt,color:'#d97706',badge:`<span style="background:#FEF3C7;color:#d97706;font-size:10px;font-weight:700;padding:2px 7px;border-radius:99px;margin-left:6px;">⚡ Vence en ${Math.ceil(dias)}d</span>`,dias};
-  return{texto:txt,color:'#16a34a',badge:'',dias};
+  if(dias<0)   return{texto:txt,color:'var(--t-peligro)',badge:'<span style="background:var(--t-peligro-sua);color:var(--t-peligro);font-size:13.5px;font-weight:700;padding:2px 7px;border-radius:99px;margin-left:6px;">🔴 VENCIDO</span>',dias};
+  if(dias<=30) return{texto:txt,color:'var(--t-aviso)',badge:`<span style="background:var(--t-aviso-sua);color:var(--t-aviso);font-size:13.5px;font-weight:700;padding:2px 7px;border-radius:99px;margin-left:6px;">⚡ Vence en ${Math.ceil(dias)}d</span>`,dias};
+  return{texto:txt,color:'var(--t-ok)',badge:'',dias};
 }

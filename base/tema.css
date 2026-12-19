@@ -168,7 +168,8 @@ input:disabled,select:disabled,textarea:disabled{background:var(--t-fondo-2);col
   background:var(--t-fondo-2);border-bottom:2px solid var(--t-tinta)}
 .tabla td{font-size:14.5px;border-bottom:1px solid var(--t-linea)}
 .tabla tr:hover td{background:#F5F8F9}
-.rut-mono,.row-av-info .sub{color:var(--t-tinta-2);font-size:13px}
+.rut-mono,.row-av-info .sub{color:var(--t-tinta-2);font-size:14px}
+.rut-mono{font-family:inherit;font-variant-numeric:tabular-nums}
 
 /* ── KPIs ─────────────────────────────────────── */
 .kpi{border:1.5px solid var(--t-borde);box-shadow:none}
@@ -219,3 +220,13 @@ input:disabled,select:disabled,textarea:disabled{background:var(--t-fondo-2);col
 .resumen-sev.critico{background:var(--t-sev-critico-sua)}
 .resumen-sev.importante{background:var(--t-sev-importante-sua)}
 .resumen-sev.preventivo{background:var(--t-sev-preventivo-sua)}
+
+/* ── Paso 2 · grupo 2 ─────────────────────────── */
+.tab-badge{display:inline-block;background:var(--t-fondo-2);color:var(--t-tinta-2);border-radius:99px;padding:1px 8px;font-size:12.5px;font-weight:700;margin-left:6px}
+.tab.activo .tab-badge{background:var(--t-acento-sua);color:var(--t-acento-osc)}
+.tab-badge.urgente{background:var(--t-peligro);color:#fff}
+.pill{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px}
+.pill-ok{background:var(--t-ok-sua);color:var(--t-ok)}
+.pill-mal{background:var(--t-peligro-sua);color:var(--t-peligro)}
+.pill-cero{background:var(--t-fondo-2);color:var(--t-tinta-3)}
+.pill-aviso{background:var(--t-aviso-sua);color:var(--t-aviso)}

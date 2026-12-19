@@ -59,12 +59,12 @@ function _renderJornadaDiasBase(contenedorId, idFn, jornadaGuardada, onChangeAtt
     const fin = d.fin    || (i < 5 ? '18:00' : '');
     const idAct = idFn('dia', i), idIni = idFn('dia-ini', i), idFin = idFn('dia-fin', i);
     return `
-      <div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:${i<6?'1px solid var(--borde)':'none'};background:${act?'#F0FDF4':'#fff'};">
+      <div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:${i<6?'1px solid var(--borde)':'none'};background:${act?'var(--t-ok-sua)':'#fff'};">
         <input type="checkbox" id="${idAct}" ${act?'checked':''} onchange="${onChangeAttr}" style="width:16px;height:16px;accent-color:var(--verde);cursor:pointer;">
-        <label for="${idAct}" style="flex:1;font-size:13px;font-weight:500;color:var(--texto);cursor:pointer;text-transform:none;letter-spacing:0;">${dia}</label>
-        <input type="time" id="${idIni}" value="${ini}" onchange="${onChangeAttr}" style="width:95px;padding:4px 7px;font-size:12px;">
-        <span style="color:var(--texto3);font-size:12px;">–</span>
-        <input type="time" id="${idFin}" value="${fin}" onchange="${onChangeAttr}" style="width:95px;padding:4px 7px;font-size:12px;">
+        <label for="${idAct}" style="flex:1;font-size:14.5px;font-weight:500;color:var(--texto);cursor:pointer;text-transform:none;letter-spacing:0;">${dia}</label>
+        <input type="time" id="${idIni}" value="${ini}" onchange="${onChangeAttr}" style="width:95px;padding:4px 7px;font-size:13.5px;">
+        <span style="color:var(--texto3);font-size:13.5px;">–</span>
+        <input type="time" id="${idFin}" value="${fin}" onchange="${onChangeAttr}" style="width:95px;padding:4px 7px;font-size:13.5px;">
       </div>`;
   }).join('');
 }
@@ -188,7 +188,7 @@ function _renderListaVisualTrabajadorContrato(){
   lista.sort((a,b) => a.nombre?.localeCompare(b.nombre));
 
   if(!lista.length){
-    cont.innerHTML = `<div style="padding:18px;text-align:center;color:var(--texto3);font-size:13px;">Sin trabajadores pendientes de contrato${epFiltro ? ' en esta empresa' : ''}.</div>`;
+    cont.innerHTML = `<div style="padding:18px;text-align:center;color:var(--texto3);font-size:14.5px;">Sin trabajadores pendientes de contrato${epFiltro ? ' en esta empresa' : ''}.</div>`;
     return;
   }
 
@@ -199,18 +199,18 @@ function _renderListaVisualTrabajadorContrato(){
     // ahora visible también acá arriba, antes de elegir al trabajador.
     return `<div onclick="_seleccionarTrabajadorContratoVisual('${t.id}')"
         style="display:grid;grid-template-columns:28px 1fr 130px 180px 130px;align-items:center;gap:10px;padding:9px 12px;cursor:pointer;
-        border-bottom:1px solid var(--borde);background:${seleccionado?'#EFF6FF':'#fff'};"
-        onmouseover="this.style.background='${seleccionado?'#EFF6FF':'#f8fafc'}'"
-        onmouseout="this.style.background='${seleccionado?'#EFF6FF':'#fff'}'">
+        border-bottom:1px solid var(--borde);background:${seleccionado?'var(--t-acento-sua)':'#fff'};"
+        onmouseover="this.style.background='${seleccionado?'var(--t-acento-sua)':'#F5F8F9'}'"
+        onmouseout="this.style.background='${seleccionado?'var(--t-acento-sua)':'#fff'}'">
       <span style="width:18px;height:18px;border-radius:50%;flex-shrink:0;box-sizing:border-box;
-        border:2px solid ${seleccionado?'#2563eb':'#cbd5e1'};background:${seleccionado?'#2563eb':'#fff'};
+        border:2px solid ${seleccionado?'var(--t-acento)':'var(--t-borde)'};background:${seleccionado?'var(--t-acento)':'#fff'};
         display:flex;align-items:center;justify-content:center;">
         ${seleccionado ? '<span style="width:6px;height:6px;border-radius:50%;background:#fff;"></span>' : ''}
       </span>
-      <span style="font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${t.nombre}</span>
+      <span style="font-size:14.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${t.nombre}</span>
       <span class="rut-mono">${t.rut}</span>
-      <span style="font-size:12px;color:var(--texto2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${t.funcion_cargo || '—'}</span>
-      <span style="font-size:12px;color:var(--texto2);white-space:nowrap;">${t.fecha_ingreso ? fmtFecha(t.fecha_ingreso) : '—'}</span>
+      <span style="font-size:13.5px;color:var(--texto2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${t.funcion_cargo || '—'}</span>
+      <span style="font-size:13.5px;color:var(--texto2);white-space:nowrap;">${t.fecha_ingreso ? fmtFecha(t.fecha_ingreso) : '—'}</span>
     </div>`;
   }).join('');
 }
@@ -265,9 +265,9 @@ function _actualizarContadorContratos(){
   const conContrato = trabajadores.filter(t => contratos.some(c => _mismoTrabajador(c.trabajador_id, t.id))).length;
   const sinContrato = trabajadores.length - conContrato;
   el.innerHTML = `
-    <span style="cursor:pointer;color:#065f46;font-weight:600;" onclick="switchTabContratos('ct-emitidos')">${conContrato} con contrato</span>
+    <span style="cursor:pointer;color:var(--t-ok);font-weight:600;" onclick="switchTabContratos('ct-emitidos')">${conContrato} con contrato</span>
     <span style="color:var(--texto3);"> · </span>
-    <span style="cursor:pointer;color:#92400e;font-weight:600;" onclick="switchTabContratos('ct-individual')">${sinContrato} sin contrato</span>`;
+    <span style="cursor:pointer;color:var(--t-aviso);font-weight:600;" onclick="switchTabContratos('ct-individual')">${sinContrato} sin contrato</span>`;
 }
 
 function precargarContrato(){
@@ -742,7 +742,7 @@ function actualizarPrevia(){
   const docHTML = _contenidoInternoDocumento(htmlCompleto);
 
   p.innerHTML = `
-    <div style="background:#0f2942;color:#fff;padding:9px 12px;border-radius:var(--radius) var(--radius) 0 0;font-size:12px;font-weight:600;text-align:center;">
+    <div style="background:var(--t-tinta);color:#fff;padding:9px 12px;border-radius:var(--radius) var(--radius) 0 0;font-size:13.5px;font-weight:600;text-align:center;">
       Vista previa del documento
     </div>
     <div style="border:1px solid var(--borde);border-top:none;border-radius:0 0 var(--radius) var(--radius);
@@ -1466,9 +1466,7 @@ function switchTabContratos(tab){
     const btn = document.getElementById(tabs[key]);
     if(!btn) return;
     const activo = key === tab;
-    btn.style.borderBottomColor = activo ? 'var(--azul)' : 'transparent';
-    btn.style.color = activo ? '#fff' : 'var(--texto2)';
-    btn.style.background = activo ? 'var(--azul)' : 'none';
+    btn.classList.toggle('activo', activo);
   });
   Object.keys(subs).forEach(key => {
     const el = document.getElementById(subs[key]);
@@ -1529,14 +1527,14 @@ function _initTabContratosEmitidos(){
 function _estadoTagsContrato(c, t){
   const tags = [];
   const hoy = hoyISO();
-  if(c.tipo === 'indefinido' || !c.fecha_termino || c.fecha_termino >= hoy) tags.push({txt:'Vigente', bg:'#D1FAE5', fg:'#065F46'});
-  else tags.push({txt:'Vencido', bg:'#FEE2E2', fg:'#991B1B'});
+  if(c.tipo === 'indefinido' || !c.fecha_termino || c.fecha_termino >= hoy) tags.push({txt:'Vigente', bg:'var(--t-ok-sua)', fg:'var(--t-ok)'});
+  else tags.push({txt:'Vencido', bg:'var(--t-peligro-sua)', fg:'var(--t-peligro)'});
 
   const yaRectificado = (carpeta||[]).some(d => _mismoTrabajador(d.trabajador_id, c.trabajador_id) && d.tipo === 'rectificacion_contrato');
-  if(yaRectificado) tags.push({txt:'Rectificado', bg:'#FEF3C7', fg:'#92400E'});
+  if(yaRectificado) tags.push({txt:'Rectificado', bg:'var(--t-aviso-sua)', fg:'var(--t-aviso)'});
 
   const tieneAnexo = (anexos||[]).some(a => a.contrato_id === c.id || _mismoTrabajador(a.trabajador_id, c.trabajador_id));
-  if(tieneAnexo) tags.push({txt:'Con Anexo', bg:'#DBEAFE', fg:'#1D4ED8'});
+  if(tieneAnexo) tags.push({txt:'Con Anexo', bg:'var(--t-acento-sua)', fg:'var(--t-acento-osc)'});
 
   return tags;
 }
@@ -1594,7 +1592,7 @@ function renderContratosEmitidos(){
       <td>${tipoTxt[c.tipo] || c.tipo}</td>
       <td>${fmt(c.fecha_inicio)}</td>
       <td>${c.tipo==='indefinido' ? '—' : fmt(c.fecha_termino)}</td>
-      <td>${tags.map(tg => `<span style="background:${tg.bg};color:${tg.fg};font-size:10px;font-weight:600;padding:2px 8px;border-radius:99px;margin-right:3px;white-space:nowrap;">${tg.txt}</span>`).join('')}</td>
+      <td>${tags.map(tg => `<span style="background:${tg.bg};color:${tg.fg};font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;margin-right:3px;white-space:nowrap;">${tg.txt}</span>`).join('')}</td>
       <td style="white-space:nowrap;">
         <button class="btn btn-secondary btn-sm" title="Ver PDF" onclick="_seleccionarTrabajadorContratoVisual('${t?.id||''}');generarPDFContrato();"><i class="ti ti-file-type-pdf"></i></button>
         <button class="btn btn-secondary btn-sm" title="Rectificar" onclick="abrirRectificacion('${c.id}')"><i class="ti ti-edit"></i></button>
@@ -1847,7 +1845,7 @@ function renderBloquesMasivo(){
       </div>
     </div>
     <div style="border:1px solid var(--borde);border-radius:8px;overflow:hidden;">
-      <label style="display:flex;align-items:center;gap:8px;padding:8px 12px;font-size:13px;font-weight:600;background:#f8fafc;border-bottom:1px solid var(--borde);cursor:pointer;">
+      <label style="display:flex;align-items:center;gap:8px;padding:8px 12px;font-size:14.5px;font-weight:600;background:#F5F8F9;border-bottom:1px solid var(--borde);cursor:pointer;">
         <input type="checkbox" ${todosMarcados?'checked':''} onchange="_toggleTodosMasivo(this.checked)" style="width:auto;"> Marcar todos los visibles (${lista.length})
       </label>
       <div style="max-height:360px;overflow-y:auto;">
@@ -1855,16 +1853,16 @@ function renderBloquesMasivo(){
           const cargo = _cargoMasivo(t);
           const sinLabor = cargo && typeof laborDeCargo === 'function' && !laborDeCargo(cargo);
           return `
-          <div style="display:grid;grid-template-columns:auto 1fr 220px auto;gap:10px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--borde);font-size:13px;">
+          <div style="display:grid;grid-template-columns:auto 1fr 220px auto;gap:10px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--borde);font-size:14.5px;">
             <input type="checkbox" data-id="${t.id}" ${_masivoSel.has(t.id)?'checked':''} onchange="_toggleCheckMasivo('${t.id}', this.checked)" style="width:auto;">
             <span>${t.nombre} <span class="rut-mono">${t.rut}</span></span>
-            <select class="f-input" style="padding:5px 8px;font-size:12px;${!cargo||sinLabor?'border-color:#F59E0B;':''}" onchange="_cambiarCargoMasivo('${t.id}', this.value)">${_opcionesCargoMasivo(t, cargo)}</select>
-            <span style="font-size:12px;color:var(--texto3);white-space:nowrap;" title="Fecha de ingreso">${t.fecha_ingreso ? fmtFecha(t.fecha_ingreso) : '—'}</span>
+            <select class="f-input" style="padding:5px 8px;font-size:13.5px;${!cargo||sinLabor?'border-color:var(--t-aviso);':''}" onchange="_cambiarCargoMasivo('${t.id}', this.value)">${_opcionesCargoMasivo(t, cargo)}</select>
+            <span style="font-size:13.5px;color:var(--texto3);white-space:nowrap;" title="Fecha de ingreso">${t.fecha_ingreso ? fmtFecha(t.fecha_ingreso) : '—'}</span>
           </div>`; }).join('')}
       </div>
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;flex-wrap:wrap;gap:8px;">
-      <span id="contador-masivo" style="font-size:12px;color:var(--texto3);">${_masivoSel.size ? `${_masivoSel.size} trabajador${_masivoSel.size!==1?'es':''} marcado${_masivoSel.size!==1?'s':''}` : 'Marca los trabajadores del lote'}</span>
+      <span id="contador-masivo" style="font-size:13.5px;color:var(--texto3);">${_masivoSel.size ? `${_masivoSel.size} trabajador${_masivoSel.size!==1?'es':''} marcado${_masivoSel.size!==1?'s':''}` : 'Marca los trabajadores del lote'}</span>
       <button class="btn btn-primary btn-sm" onclick="abrirConfigGrupoMasivo()" ${_masivoSel.size?'':'disabled'}><i class="ti ti-settings"></i> Configurar y generar contratos (${_masivoSel.size})</button>
     </div>`;
 }
@@ -1929,10 +1927,10 @@ function abrirConfigGrupoMasivo(){
   const cont = document.getElementById('config-grupos-contenido');
   cont.innerHTML = `
     <div style="border:1px solid var(--borde);border-radius:10px;padding:14px;">
-      <div style="font-size:13px;font-weight:700;margin-bottom:4px;">${trabsSel.length} trabajador${trabsSel.length!==1?'es':''}</div>
-      <div style="font-size:12px;color:var(--texto2);margin-bottom:12px;">Cargos: ${cargos.map(c => `${c} (${trabsSel.filter(t => _cargoMasivo(t) === c).length})`).join(' · ')}</div>
+      <div style="font-size:14.5px;font-weight:700;margin-bottom:4px;">${trabsSel.length} trabajador${trabsSel.length!==1?'es':''}</div>
+      <div style="font-size:13.5px;color:var(--texto2);margin-bottom:12px;">Cargos: ${cargos.map(c => `${c} (${trabsSel.filter(t => _cargoMasivo(t) === c).length})`).join(' · ')}</div>
 
-      <div style="font-size:11px;font-weight:700;color:var(--texto3);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:8px;">1 — Empresa Mandante y Faena</div>
+      <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin-bottom:8px;">1 — Empresa Mandante y Faena</div>
       <div class="fila-compacta" style="margin-bottom:10px;">
         <div class="f-group">
           <label class="form-label">Empresa Mandante *</label>
@@ -1947,11 +1945,11 @@ function abrirConfigGrupoMasivo(){
         <input class="f-input" id="cfg-faena-${gid}" placeholder="Selecciona primero la Empresa Mandante">
       </div>
 
-      <div style="font-size:11px;font-weight:700;color:var(--texto3);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:8px;border-top:1px solid var(--borde);padding-top:12px;">2 — Fechas y horario</div>
+      <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin-bottom:8px;border-top:1px solid var(--borde);padding-top:12px;">2 — Fechas y horario</div>
       <div class="fila-compacta" style="margin-bottom:4px;">
         <div class="f-group"><label class="form-label">Fecha de inicio</label>
           <input class="f-input" type="date" id="cfg-inicio-${gid}" value="${ingresos.length === 1 ? ingresos[0] : ''}" onchange="_actualizarAvisoFirmaGrupo('${gid}')">
-          <div style="font-size:11px;color:var(--texto3);margin-top:3px;">Vacía = la fecha de ingreso de cada ficha.</div>
+          <div style="font-size:14.5px;color:var(--texto3);margin-top:3px;">Vacía = la fecha de ingreso de cada ficha.</div>
         </div>
         <div class="f-group" id="cfg-campo-termino-${gid}"><label class="form-label">Fecha de término *</label><input class="f-input" type="date" id="cfg-termino-${gid}"></div>
       </div>
@@ -1959,12 +1957,12 @@ function abrirConfigGrupoMasivo(){
         <div class="f-group" id="cfg-campo-temporada-${gid}"><label class="form-label">Temporada *</label><input class="f-input" id="cfg-temporada-${gid}" placeholder="Ej: 2026-2027 (sin escribir la palabra Temporada)"></div>
         <div class="f-group"><label class="form-label">Horas semanales (auto)</label><input class="f-input" id="cfg-horas-${gid}" readonly style="background:var(--gris-bg);"></div>
       </div>
-      <div style="font-size:11px;font-weight:700;color:var(--texto3);text-transform:uppercase;margin-bottom:6px;">Horario</div>
+      <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin-bottom:6px;">Horario</div>
       <div id="cfg-jornada-${gid}" style="border:1px solid var(--borde);border-radius:8px;overflow:hidden;margin-bottom:12px;"></div>
-      <div id="cfg-aviso-firma-${gid}" style="display:none;font-size:11px;color:var(--danger);background:#FEF2F2;border-radius:6px;padding:6px 10px;margin-bottom:8px;"></div>
+      <div id="cfg-aviso-firma-${gid}" style="display:none;font-size:14.5px;color:var(--danger);background:var(--t-peligro-sua);border-radius:6px;padding:6px 10px;margin-bottom:8px;"></div>
 
       <details id="cfg-mas-${gid}" style="border-top:1px solid var(--borde);padding-top:12px;">
-        <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--texto2);">Más opciones (ya vienen completas: tipo, ciudad, firma, colación, pago, sueldo y EPP)</summary>
+        <summary style="cursor:pointer;font-size:13.5px;font-weight:700;color:var(--texto2);">Más opciones (ya vienen completas: tipo, ciudad, firma, colación, pago, sueldo y EPP)</summary>
         <div style="margin-top:12px;">
           <div class="fila-compacta" style="margin-bottom:8px;">
             <div class="f-group"><label class="form-label">Tipo de Contrato</label>
@@ -1989,7 +1987,7 @@ function abrirConfigGrupoMasivo(){
             </div>
             <div class="f-group"><label class="form-label">Sueldo ($)</label><input class="f-input" type="number" id="cfg-valor-${gid}" value="${sueldoDef}" placeholder="Sueldo mínimo vigente"></div>
           </div>
-          <div style="font-size:11px;font-weight:700;color:var(--texto3);text-transform:uppercase;letter-spacing:0.4px;margin:8px 0;">Documentación y Prevención</div>
+          <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin:8px 0;">Documentación y Prevención</div>
           <div id="cfg-epp-${gid}"></div>
         </div>
       </details>
@@ -2090,7 +2088,7 @@ function _actualizarAvisoFirmaGrupo(gid){
   if(peor){
     avisoEl.style.display = 'block';
     avisoEl.style.color = 'var(--danger)';
-    avisoEl.style.background = '#FEF2F2';
+    avisoEl.style.background = 'var(--t-peligro-sua)';
     avisoEl.textContent = `⚠️ ${peor.nombre} ingresó el ${fmtFecha(inicioLote || peor.fecha_ingreso)} — la ley exige firmar dentro de ${limite} días desde el ingreso, y ya pasaron ${peorDias}.`;
     return;
   }

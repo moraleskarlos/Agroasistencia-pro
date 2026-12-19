@@ -404,33 +404,33 @@ function onCambioTipoAnexo(){
     let inputTag;
     if(c.tipo === 'fecha'){
       inputTag = `<input type="date" id="${c.id}" oninput="actualizarPreviaAnexo()"
-          style="width:100%;padding:9px;border-radius:var(--radius);border:1px solid var(--borde);font-size:13px;margin-top:5px;">`;
+          style="width:100%;padding:9px;border-radius:var(--radius);border:1px solid var(--borde);font-size:14.5px;margin-top:5px;">`;
     } else if(c.tipo === 'select'){
       // ✅ Nuevo — soporta una lista fija (array) o una función que la
       // calcula al momento de abrir el formulario (ej. CARGOS_PARES ya
       // existente, o la lista de mandantes reales desde "empresas").
       const opciones = typeof c.opciones === 'function' ? c.opciones() : (c.opciones || []);
       inputTag = `<select id="${c.id}" onchange="actualizarPreviaAnexo()"
-          style="width:100%;padding:9px;border-radius:var(--radius);border:1px solid var(--borde);font-size:13px;margin-top:5px;">
+          style="width:100%;padding:9px;border-radius:var(--radius);border:1px solid var(--borde);font-size:14.5px;margin-top:5px;">
           <option value="">— Seleccionar —</option>
           ${opciones.map(o => `<option value="${o.value}">${o.label}</option>`).join('')}
         </select>`;
     } else {
       inputTag = `<input type="${c.tipo === 'numero' ? 'number' : 'text'}" id="${c.id}" placeholder="${c.ph||''}"
-          ${c.soloLectura ? 'readonly style="width:100%;padding:9px;border-radius:var(--radius);border:1px solid var(--borde);font-size:13px;margin-top:5px;background:#F8FAFC;color:var(--texto2);"' : `oninput="${c.tipo==='numero' ? 'onCambioMontoAnexo();' : ''}actualizarPreviaAnexo()" style="width:100%;padding:9px;border-radius:var(--radius);border:1px solid var(--borde);font-size:13px;margin-top:5px;"`}>`;
+          ${c.soloLectura ? 'readonly style="width:100%;padding:9px;border-radius:var(--radius);border:1px solid var(--borde);font-size:14.5px;margin-top:5px;background:#F5F8F9;color:var(--texto2);"' : `oninput="${c.tipo==='numero' ? 'onCambioMontoAnexo();' : ''}actualizarPreviaAnexo()" style="width:100%;padding:9px;border-radius:var(--radius);border:1px solid var(--borde);font-size:14.5px;margin-top:5px;"`}>`;
     }
     // ✅ Nuevo — campos marcados opcional:true (ej. los 3 de "Cambio de
     // Asignación") no llevan el asterisco de obligatorio.
     return `
       <div class="form-group" style="margin-bottom:12px;">
-        <label style="font-size:12px;font-weight:600;color:var(--texto2);">${c.label}${c.opcional ? '' : ' *'}</label>
+        <label style="font-size:13.5px;font-weight:600;color:var(--texto2);">${c.label}${c.opcional ? '' : ' *'}</label>
         ${inputTag}
       </div>`;
   };
 
   zona.innerHTML = `
-    <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:var(--radius);padding:14px;margin-bottom:14px;">
-      <div style="font-size:11px;font-weight:700;color:#1E40AF;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:10px;">
+    <div style="background:var(--t-acento-sua);border:1px solid var(--t-linea);border-radius:var(--radius);padding:14px;margin-bottom:14px;">
+      <div style="font-size:14.5px;font-weight:700;color:var(--t-acento-osc);margin-bottom:10px;">
         <i class="ti ti-edit"></i> ${TIPOS_ANEXO[tipo]}
       </div>
       ${def.esJornada
@@ -655,7 +655,7 @@ function actualizarPreviaAnexo(){
 
   const ctx = (modoAnexoActual === 'masivo') ? _contextoAnexoMasivoRepresentativo() : _contextoAnexoDesdeForm();
   if(!ctx){
-    p.innerHTML = `<div style="text-align:center;padding:24px;color:var(--texto3);font-size:13px;">
+    p.innerHTML = `<div style="text-align:center;padding:24px;color:var(--texto3);font-size:14.5px;">
       ${modoAnexoActual === 'masivo' ? 'Selecciona el tipo de anexo y marca al menos un trabajador' : 'Selecciona trabajador y tipo de anexo'}
     </div>`;
     return;
@@ -663,14 +663,14 @@ function actualizarPreviaAnexo(){
 
   const docHTML = construirDocumentoAnexo(ctx);
   const nota = (modoAnexoActual === 'masivo')
-    ? `<div style="background:#FFFBEB;border-bottom:1px solid #FDE68A;color:#92400E;font-size:11.5px;padding:7px 12px;text-align:center;">
+    ? `<div style="background:var(--t-aviso-sua);border-bottom:1px solid #F0D29A;color:var(--t-aviso);font-size:11.5px;padding:7px 12px;text-align:center;">
         Vista previa de <strong>${ctx.t?.nombre}</strong> (${_masivoPreviewIdx + 1} de ${_anexoSeleccionados().length} seleccionados) —
         el resto usa los mismos datos del anexo con su propia información personal y de contrato.
       </div>`
     : '';
 
   p.innerHTML = `
-    <div style="background:#0f2942;color:#fff;padding:9px 12px;border-radius:var(--radius) var(--radius) 0 0;font-size:12px;font-weight:600;text-align:center;">
+    <div style="background:var(--t-tinta);color:#fff;padding:9px 12px;border-radius:var(--radius) var(--radius) 0 0;font-size:13.5px;font-weight:600;text-align:center;">
       Vista previa del documento
     </div>
     ${nota}
@@ -773,7 +773,7 @@ function renderHistorialAnexos(rut){
     .sort((a,b) => new Date(b.fecha_creacion) - new Date(a.fecha_creacion));
 
   if(!hist.length){
-    lista.innerHTML = '<div style="text-align:center;padding:20px;color:var(--texto3);font-size:13px;">Sin anexos registrados para este trabajador</div>';
+    lista.innerHTML = '<div style="text-align:center;padding:20px;color:var(--texto3);font-size:14.5px;">Sin anexos registrados para este trabajador</div>';
     return;
   }
 
@@ -782,12 +782,12 @@ function renderHistorialAnexos(rut){
       padding:10px 12px;border:1px solid var(--borde);border-radius:var(--radius);
       margin-bottom:6px;background:#fff;">
       <div>
-        <div style="font-size:13px;font-weight:600;">
+        <div style="font-size:14.5px;font-weight:600;">
           <i class="ti ti-paperclip" style="color:var(--verde-dark);margin-right:4px;"></i>
           ${a.tipo_texto}
         </div>
-        <div style="font-size:11px;color:var(--texto2);margin-top:2px;">${a.detalle}</div>
-        <div style="font-size:11px;color:var(--texto3);margin-top:2px;">
+        <div style="font-size:14.5px;color:var(--texto2);margin-top:2px;">${a.detalle}</div>
+        <div style="font-size:14.5px;color:var(--texto3);margin-top:2px;">
           Vigente desde: ${fmtFecha(a.fecha_vigencia)}
         </div>
       </div>
@@ -1194,7 +1194,7 @@ function _renderListaVisualTrabajadorAnexo(){
   lista.sort((a,b) => a.nombre?.localeCompare(b.nombre));
 
   if(!lista.length){
-    cont.innerHTML = `<div style="padding:18px;text-align:center;color:var(--texto3);font-size:13px;">Sin resultados</div>`;
+    cont.innerHTML = `<div style="padding:18px;text-align:center;color:var(--texto3);font-size:14.5px;">Sin resultados</div>`;
     return;
   }
 
@@ -1207,11 +1207,11 @@ function _renderListaVisualTrabajadorAnexo(){
       return `<label style="display:flex;align-items:center;gap:10px;padding:9px 12px;cursor:pointer;
           border-bottom:1px solid var(--borde);">
         <div style="flex:1;min-width:0;">
-          <div style="font-size:13px;font-weight:500;">${t.nombre}</div>
-          <div style="font-size:11px;color:var(--texto3);line-height:1.4;">${emp} · ${cargo} · Ingreso ${fecha}</div>
+          <div style="font-size:14.5px;font-weight:500;">${t.nombre}</div>
+          <div style="font-size:14.5px;color:var(--texto3);line-height:1.4;">${emp} · ${cargo} · Ingreso ${fecha}</div>
         </div>
         <span class="rut-mono">${t.rut}</span>
-        <span style="font-size:11px;font-weight:600;color:${totalAnexos?'#16a34a':'var(--texto3)'};white-space:nowrap;">${totalAnexos} anexo${totalAnexos!==1?'s':''}</span>
+        <span style="font-size:14.5px;font-weight:600;color:${totalAnexos?'var(--t-ok)':'var(--texto3)'};white-space:nowrap;">${totalAnexos} anexo${totalAnexos!==1?'s':''}</span>
         <input type="checkbox" class="am-check-trab" value="${t.id}" ${marcados.has(t.id)?'checked':''}
           onchange="_amActualizarContador()" style="width:auto;flex-shrink:0;">
       </label>`;
@@ -1228,20 +1228,20 @@ function _renderListaVisualTrabajadorAnexo(){
     const fecha  = t.fecha_ingreso ? fmtFecha(t.fecha_ingreso) : '—'; // ✅ Corregido — ancla de mediodía
     return `<div onclick="_seleccionarTrabajadorAnexoVisual('${t.id}')"
         style="display:flex;align-items:center;gap:10px;padding:9px 12px;cursor:pointer;
-        border-bottom:1px solid var(--borde);background:${seleccionado?'#EFF6FF':'#fff'};"
-        onmouseover="this.style.background='${seleccionado?'#EFF6FF':'#f8fafc'}'"
-        onmouseout="this.style.background='${seleccionado?'#EFF6FF':'#fff'}'">
+        border-bottom:1px solid var(--borde);background:${seleccionado?'var(--t-acento-sua)':'#fff'};"
+        onmouseover="this.style.background='${seleccionado?'var(--t-acento-sua)':'#F5F8F9'}'"
+        onmouseout="this.style.background='${seleccionado?'var(--t-acento-sua)':'#fff'}'">
       <span style="width:18px;height:18px;border-radius:50%;flex-shrink:0;box-sizing:border-box;
-        border:2px solid ${seleccionado?'#2563eb':'#cbd5e1'};background:${seleccionado?'#2563eb':'#fff'};
+        border:2px solid ${seleccionado?'var(--t-acento)':'var(--t-borde)'};background:${seleccionado?'var(--t-acento)':'#fff'};
         display:flex;align-items:center;justify-content:center;">
         ${seleccionado ? '<span style="width:6px;height:6px;border-radius:50%;background:#fff;"></span>' : ''}
       </span>
       <div style="flex:1;min-width:0;">
-        <div style="font-size:13px;font-weight:500;">${t.nombre}</div>
-        <div style="font-size:11px;color:var(--texto3);line-height:1.4;">${emp} · ${cargo} · Ingreso ${fecha}</div>
+        <div style="font-size:14.5px;font-weight:500;">${t.nombre}</div>
+        <div style="font-size:14.5px;color:var(--texto3);line-height:1.4;">${emp} · ${cargo} · Ingreso ${fecha}</div>
       </div>
       <span class="rut-mono">${t.rut}</span>
-      <span style="font-size:11px;font-weight:600;color:${totalAnexos?'#16a34a':'var(--texto3)'};white-space:nowrap;">${totalAnexos} anexo${totalAnexos!==1?'s':''}</span>
+      <span style="font-size:14.5px;font-weight:600;color:${totalAnexos?'var(--t-ok)':'var(--texto3)'};white-space:nowrap;">${totalAnexos} anexo${totalAnexos!==1?'s':''}</span>
     </div>`;
   }).join('');
 }

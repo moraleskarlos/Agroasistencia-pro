@@ -503,20 +503,18 @@
         </div>
 
         <!-- TABS — mismo patrón que Empresas -->
-        <div style="display:flex;gap:4px;margin-bottom:16px;border-bottom:2px solid var(--borde);padding-bottom:0;">
-          <button id="tab-todos-trab" onclick="switchTabTrabajadores('todos')"
-            style="padding:8px 18px;font-size:13px;font-weight:600;border:none;cursor:pointer;border-radius:6px 6px 0 0;background:var(--azul);color:#fff;">
+        <div class="tabs">
+          <button id="tab-todos-trab" class="tab activo" onclick="switchTabTrabajadores('todos')">
             <i class="ti ti-users"></i> Trabajadores
           </button>
-          <button id="tab-extranjeros-trab" onclick="switchTabTrabajadores('extranjeros')"
-            style="padding:8px 18px;font-size:13px;font-weight:600;border:none;cursor:pointer;border-radius:6px 6px 0 0;background:var(--gris-bg);color:var(--texto2);">
-            <i class="ti ti-world"></i> Extranjeros <span id="badge-extranjeros-urgente" style="display:none;background:#ef4444;color:#fff;border-radius:99px;padding:1px 7px;font-size:11px;margin-left:4px;">!</span>
+          <button id="tab-extranjeros-trab" class="tab" onclick="switchTabTrabajadores('extranjeros')">
+            <i class="ti ti-world"></i> Extranjeros <span id="badge-extranjeros-urgente" class="tab-badge urgente" style="display:none;">!</span>
           </button>
         </div>
 
         <!-- SUB-TAB TODOS -->
         <div id="sub-tab-todos-trab">
-        <div style="font-size:11px;font-weight:700;color:var(--texto3);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:8px;">Resumen General</div>
+        <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin-bottom:8px;">Resumen General</div>
         <div style="display:flex;flex-wrap:wrap;gap:14px;margin-bottom:16px;">
           <div class="kpi azul"><div class="kpi-label">Total de trabajadores en sistema</div><div class="kpi-value" id="kpi-t-total">0</div><div class="kpi-sub">en el sistema</div></div>
           <div class="kpi verde"><div class="kpi-label">Trabajadores activos</div><div class="kpi-value" id="kpi-t-activos">0</div><div class="kpi-sub">trabajando</div></div>
@@ -532,33 +530,33 @@
      entienda de un vistazo qué hace cada cuadro (mismo criterio que ya
      usa el formulario de Registro Personal). -->
 <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--borde);">
-  <div style="font-size:11px;font-weight:700;color:var(--texto3);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:8px;">Filtrar</div>
+  <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin-bottom:8px;">Filtrar</div>
   <div style="display:flex;flex-wrap:wrap;gap:12px;">
     <div style="display:flex;flex-direction:column;gap:4px;min-width:170px;">
-      <label style="font-size:12px;font-weight:600;color:var(--texto2);">Empresa Contratista</label>
-      <select id="filtro-empresa-propia" class="btn btn-secondary" style="font-size:13px;width:100%;" onchange="cargarTrabajadores()"><option value="">Todas las empresas</option></select>
+      <label style="font-size:13.5px;font-weight:600;color:var(--texto2);">Empresa Contratista</label>
+      <select id="filtro-empresa-propia" class="btn btn-secondary" style="font-size:14.5px;width:100%;" onchange="cargarTrabajadores()"><option value="">Todas las empresas</option></select>
     </div>
     <div style="display:flex;flex-direction:column;gap:4px;min-width:170px;">
-      <label style="font-size:12px;font-weight:600;color:var(--texto2);">Empresa Mandante</label>
-      <select id="filtro-empresa" class="btn btn-secondary" style="font-size:13px;width:100%;" onchange="cargarTrabajadores()"><option value="">Todos los mandantes</option></select>
+      <label style="font-size:13.5px;font-weight:600;color:var(--texto2);">Empresa Mandante</label>
+      <select id="filtro-empresa" class="btn btn-secondary" style="font-size:14.5px;width:100%;" onchange="cargarTrabajadores()"><option value="">Todos los mandantes</option></select>
     </div>
     <div style="display:flex;flex-direction:column;gap:4px;min-width:150px;">
-      <label style="font-size:12px;font-weight:600;color:var(--texto2);">Estado</label>
-      <select id="filtro-estado" class="btn btn-secondary" style="font-size:13px;width:100%;" onchange="cargarTrabajadores()"><option value="">Todos los estados</option><option value="activo">Activos</option><option value="inactivo">Inactivos</option></select>
+      <label style="font-size:13.5px;font-weight:600;color:var(--texto2);">Estado</label>
+      <select id="filtro-estado" class="btn btn-secondary" style="font-size:14.5px;width:100%;" onchange="cargarTrabajadores()"><option value="">Todos los estados</option><option value="activo">Activos</option><option value="inactivo">Inactivos</option></select>
     </div>
     <div style="display:flex;flex-direction:column;gap:4px;min-width:190px;">
-      <label style="font-size:12px;font-weight:600;color:var(--texto2);">Buscar por Nombre o RUT</label>
-      <input type="text" placeholder="Buscar nombre o RUT..." id="buscar-trab" style="width:100%;padding:7px 10px;font-size:12px;" oninput="cargarTrabajadores()">
+      <label style="font-size:13.5px;font-weight:600;color:var(--texto2);">Buscar por Nombre o RUT</label>
+      <input type="text" placeholder="Buscar nombre o RUT..." id="buscar-trab" style="width:100%;padding:7px 10px;font-size:13.5px;" oninput="cargarTrabajadores()">
     </div>
     <div style="display:flex;flex-direction:column;gap:4px;">
-      <label style="font-size:12px;font-weight:600;color:var(--texto2);">Fecha de Ingreso</label>
+      <label style="font-size:13.5px;font-weight:600;color:var(--texto2);">Fecha de Ingreso</label>
       <div style="display:flex;gap:6px;align-items:center;">
-        <input type="date" id="filtro-fecha-ingreso" class="btn btn-secondary" style="font-size:12px;padding:6px 10px;" onchange="cargarTrabajadores()">
-        <button class="btn btn-sm" onclick="limpiarFiltroFecha()" title="Limpiar fecha" style="background:#D1FAE5;color:#065F46;border:1px solid #A7F3D0;">✕</button>
+        <input type="date" id="filtro-fecha-ingreso" class="btn btn-secondary" style="font-size:13.5px;padding:6px 10px;" onchange="cargarTrabajadores()">
+        <button class="btn btn-secondary btn-sm" onclick="limpiarFiltroFecha()" title="Limpiar fecha">✕</button>
       </div>
     </div>
     <div style="display:flex;flex-direction:column;gap:4px;margin-left:auto;">
-      <label style="font-size:12px;font-weight:600;color:var(--texto2);">Exportar</label>
+      <label style="font-size:13.5px;font-weight:600;color:var(--texto2);">Exportar</label>
       <button class="btn btn-secondary" onclick="exportarTrabajadoresExcel()"><i class="ti ti-download"></i> Excel</button>
     </div>
   </div>
@@ -601,32 +599,32 @@
 
         <!-- SUB-TAB EXTRANJEROS -->
         <div id="sub-tab-extranjeros-trab" style="display:none;">
-          <div style="font-size:11px;font-weight:700;color:var(--texto3);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:8px;">Resumen de Documentos Migratorios</div>
+          <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin-bottom:8px;">Resumen de Documentos Migratorios</div>
           <div id="kpi-extranjeros-zone" style="display:flex;flex-wrap:wrap;gap:14px;margin-bottom:16px;"></div>
           <div class="card">
             <div class="card-title card-title-oscuro"><i class="ti ti-world"></i> Trabajadores Extranjeros</div>
 
             <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--borde);">
-              <div style="font-size:11px;font-weight:700;color:var(--texto3);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:8px;">Filtrar</div>
+              <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin-bottom:8px;">Filtrar</div>
               <div style="display:flex;flex-wrap:wrap;gap:12px;">
                 <div style="display:flex;flex-direction:column;gap:4px;min-width:170px;">
-                  <label style="font-size:12px;font-weight:600;color:var(--texto2);">Empresa Contratista</label>
-                  <select id="filtro-empresa-propia-ext" class="btn btn-secondary" style="font-size:13px;width:100%;" onchange="renderTablaExtranjeros()"><option value="">Todas las empresas</option></select>
+                  <label style="font-size:13.5px;font-weight:600;color:var(--texto2);">Empresa Contratista</label>
+                  <select id="filtro-empresa-propia-ext" class="btn btn-secondary" style="font-size:14.5px;width:100%;" onchange="renderTablaExtranjeros()"><option value="">Todas las empresas</option></select>
                 </div>
                 <div style="display:flex;flex-direction:column;gap:4px;min-width:170px;">
-                  <label style="font-size:12px;font-weight:600;color:var(--texto2);">Empresa Mandante</label>
-                  <select id="filtro-empresa-ext" class="btn btn-secondary" style="font-size:13px;width:100%;" onchange="renderTablaExtranjeros()"><option value="">Todos los mandantes</option></select>
+                  <label style="font-size:13.5px;font-weight:600;color:var(--texto2);">Empresa Mandante</label>
+                  <select id="filtro-empresa-ext" class="btn btn-secondary" style="font-size:14.5px;width:100%;" onchange="renderTablaExtranjeros()"><option value="">Todos los mandantes</option></select>
                 </div>
                 <div style="display:flex;flex-direction:column;gap:4px;min-width:150px;">
-                  <label style="font-size:12px;font-weight:600;color:var(--texto2);">Estado</label>
-                  <select id="filtro-estado-ext" class="btn btn-secondary" style="font-size:13px;width:100%;" onchange="renderTablaExtranjeros()"><option value="">Todos los estados</option><option value="activo">Activos</option><option value="inactivo">Inactivos</option></select>
+                  <label style="font-size:13.5px;font-weight:600;color:var(--texto2);">Estado</label>
+                  <select id="filtro-estado-ext" class="btn btn-secondary" style="font-size:14.5px;width:100%;" onchange="renderTablaExtranjeros()"><option value="">Todos los estados</option><option value="activo">Activos</option><option value="inactivo">Inactivos</option></select>
                 </div>
                 <div style="display:flex;flex-direction:column;gap:4px;min-width:200px;">
-                  <label style="font-size:12px;font-weight:600;color:var(--texto2);">Buscar por Nombre o RUT</label>
-                  <input type="text" id="buscar-extranjero" placeholder="Buscar nombre o RUT..." style="width:100%;padding:7px 10px;font-size:12px;" oninput="renderTablaExtranjeros()">
+                  <label style="font-size:13.5px;font-weight:600;color:var(--texto2);">Buscar por Nombre o RUT</label>
+                  <input type="text" id="buscar-extranjero" placeholder="Buscar nombre o RUT..." style="width:100%;padding:7px 10px;font-size:13.5px;" oninput="renderTablaExtranjeros()">
                 </div>
                 <div style="display:flex;flex-direction:column;gap:4px;margin-left:auto;">
-                  <label style="font-size:12px;font-weight:600;color:var(--texto2);">Exportar</label>
+                  <label style="font-size:13.5px;font-weight:600;color:var(--texto2);">Exportar</label>
                   <button class="btn btn-secondary btn-sm" onclick="exportarExtranjerosExcel()"><i class="ti ti-download"></i> Excel</button>
                 </div>
               </div>
@@ -650,14 +648,14 @@
               </table>
             </div>
             <!-- Leyenda semáforo -->
-            <div style="margin-top:14px;font-size:12px;color:var(--texto2);display:flex;gap:16px;flex-wrap:wrap;align-items:center;">
+            <div style="margin-top:14px;font-size:14px;color:var(--texto2);display:flex;gap:16px;flex-wrap:wrap;align-items:center;">
               <span>🟢 Vigente (+90 días)</span>
               <span>🟡 Iniciar trámite (31–90 días)</span>
               <span>🔴 Urgente (0–30 días)</span>
               <span>⚫ Vencido</span>
             </div>
             <!-- Nota legal -->
-            <div style="margin-top:10px;padding:10px 14px;background:#f0f9ff;border-left:3px solid #0ea5e9;border-radius:0 6px 6px 0;font-size:12px;color:#0369a1;line-height:1.6;">
+            <div class="aviso" style="display:block;margin-top:10px;">
               ℹ️ <strong>Sobre los 90 días:</strong> La Residencia Temporal debe renovarse dentro de los últimos 90 días antes de su vencimiento. Durante el trámite, el <strong>Certificado de Residencia en Trámite</strong> emitido por SERMIG habilita al trabajador a continuar sus labores con normalidad. <em>(Fuente: Ley N°21.325 de Migración y Extranjería)</em>
             </div>
           </div>
@@ -676,17 +674,11 @@
   </div>
 
   <!-- Tabs -->
-  <div style="display:flex;gap:4px;margin:16px 0 0;border-bottom:2px solid var(--borde);padding-bottom:0;">
-    <button id="tab-perfil-datos" onclick="switchTabPerfil('datos')"
-      style="padding:8px 18px;font-size:13px;font-weight:600;border:none;cursor:pointer;
-             border-radius:6px 6px 0 0;background:none;color:var(--azul);
-             border-bottom:2px solid var(--azul);margin-bottom:-2px;">
+  <div class="tabs" style="margin:16px 0 0;">
+    <button id="tab-perfil-datos" class="tab activo" onclick="switchTabPerfil('datos')">
       <i class="ti ti-user"></i> Datos Personales
     </button>
-    <button id="tab-perfil-carpeta" onclick="switchTabPerfil('carpeta')"
-      style="padding:8px 18px;font-size:13px;font-weight:600;border:none;cursor:pointer;
-             border-radius:6px 6px 0 0;background:none;color:var(--texto2);
-             border-bottom:2px solid transparent;margin-bottom:-2px;">
+    <button id="tab-perfil-carpeta" class="tab" onclick="switchTabPerfil('carpeta')">
       <i class="ti ti-folder"></i> Carpeta Laboral
     </button>
   </div>
@@ -694,7 +686,7 @@
   <!-- Sub-tab Datos Personales -->
   <div id="sub-perfil-datos" style="padding-top:16px;">
     <div id="perfil-datos-resumen"></div>
-    <p style="color:var(--texto2);font-size:12px;margin-top:12px;">
+    <p style="color:var(--texto2);font-size:13.5px;margin-top:12px;">
       Para editar estos datos, usá el botón <strong>Editar</strong> desde la lista de trabajadores.
     </p>
   </div>
@@ -721,34 +713,22 @@
       </div>
 
       <!-- TABS -->
-      <div style="display:flex;gap:0;border-bottom:2px solid var(--borde);margin-bottom:16px;flex-wrap:wrap;">
-        <button id="tab-ct-individual" onclick="switchTabContratos('ct-individual')"
-          style="padding:10px 20px;border:none;background:none;font-size:13px;font-weight:600;
-          cursor:pointer;border-bottom:2px solid var(--azul);margin-bottom:-2px;color:var(--azul);border-radius:6px 6px 0 0;">
+      <div class="tabs">
+        <button id="tab-ct-individual" class="tab activo" onclick="switchTabContratos('ct-individual')">
           <i class="ti ti-user"></i> Contrato Individual
         </button>
-        <button id="tab-ct-masivo" onclick="switchTabContratos('ct-masivo')"
-          style="padding:10px 20px;border:none;background:none;font-size:13px;font-weight:600;
-          cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:var(--texto2);border-radius:6px 6px 0 0;">
+        <button id="tab-ct-masivo" class="tab" onclick="switchTabContratos('ct-masivo')">
           <i class="ti ti-users"></i> Contratos Masivos
         </button>
-        <button id="tab-ct-emitidos" onclick="switchTabContratos('ct-emitidos')"
-          style="padding:10px 20px;border:none;background:none;font-size:13px;font-weight:600;
-          cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:var(--texto2);border-radius:6px 6px 0 0;">
+        <button id="tab-ct-emitidos" class="tab" onclick="switchTabContratos('ct-emitidos')">
           <i class="ti ti-list"></i> Contratos Emitidos
-          <span id="badge-tab-contratos" style="background:var(--gris-bg);color:var(--texto2);border-radius:99px;
-            padding:1px 7px;font-size:11px;margin-left:6px;">0</span>
+          <span id="badge-tab-contratos" class="tab-badge">0</span>
         </button>
-        <button id="tab-anexos" onclick="switchTabContratos('anexos')"
-          style="padding:10px 20px;border:none;background:none;font-size:13px;font-weight:600;
-          cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:var(--texto2);border-radius:6px 6px 0 0;">
+        <button id="tab-anexos" class="tab" onclick="switchTabContratos('anexos')">
           <i class="ti ti-paperclip"></i> Anexos
-          <span id="badge-tab-anexos" style="background:var(--gris-bg);color:var(--texto2);border-radius:99px;
-            padding:1px 7px;font-size:11px;margin-left:6px;">0</span>
+          <span id="badge-tab-anexos" class="tab-badge">0</span>
         </button>
-        <button id="tab-epp" onclick="switchTabContratos('epp')"
-          style="padding:10px 20px;border:none;background:none;font-size:13px;font-weight:600;
-          cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:var(--texto2);border-radius:6px 6px 0 0;">
+        <button id="tab-epp" class="tab" onclick="switchTabContratos('epp')">
           <i class="ti ti-shield-check"></i> EPP
         </button>
       </div>
@@ -768,7 +748,7 @@
         <div class="f-group" id="campo-c-trabajador-individual">
           <label class="form-label" id="lbl-c-trabajador-select">Seleccionar trabajador</label>
           <select class="f-input" id="c-trabajador" onchange="precargarContrato()" style="display:none;"><option value="">— Seleccionar trabajador —</option></select>
-          <input type="text" id="ct-buscar-visual" oninput="_renderListaVisualTrabajadorContrato()" placeholder="Buscar por RUT o nombre..." style="width:100%;max-width:420px;padding:7px 10px;font-size:13px;border:1px solid var(--borde);border-radius:6px;margin-bottom:8px;">
+          <input type="text" id="ct-buscar-visual" oninput="_renderListaVisualTrabajadorContrato()" placeholder="Buscar por RUT o nombre..." style="width:100%;max-width:420px;padding:7px 10px;font-size:14.5px;border:1px solid var(--borde);border-radius:6px;margin-bottom:8px;">
           <!-- ✅ Encabezado de columnas — mismo grid que usan las filas
                (ver _renderListaVisualTrabajadorContrato en contratos.js),
                para que quede alineado como una tabla real, aprovechando
@@ -777,7 +757,7 @@
                que el trabajador quedó registrado (t.fecha_ingreso, la
                misma que ya se ve de solo lectura más abajo en "Datos
                Precargados"), no una fecha propia del contrato. -->
-          <div style="display:grid;grid-template-columns:28px 1fr 130px 180px 130px;align-items:center;gap:10px;padding:6px 12px;font-size:11px;font-weight:700;color:var(--texto3);text-transform:uppercase;letter-spacing:0.4px;border:1px solid var(--borde);border-bottom:none;border-radius:8px 8px 0 0;background:var(--gris-bg);">
+          <div style="display:grid;grid-template-columns:28px 1fr 130px 180px 130px;align-items:center;gap:10px;padding:6px 12px;font-size:14.5px;font-weight:700;color:var(--texto3);border:1px solid var(--borde);border-bottom:none;border-radius:8px 8px 0 0;background:var(--gris-bg);">
             <span></span><span>Nombre</span><span>RUT</span><span>Cargo</span><span>Ingreso</span>
           </div>
           <div id="lista-visual-trabajador-contrato" style="max-height:280px;overflow-y:auto;border:1px solid var(--borde);border-radius:0 0 8px 8px;"></div>
@@ -787,8 +767,8 @@
       <div class="g2" id="g2-contrato-cols" style="align-items:start;">
         <div style="display:flex;flex-direction:column;gap:12px;">
           <div class="card" id="bloque-precargados-individual">
-            <div class="card-title card-title-oscuro"><i class="ti ti-lock"></i> Datos precargados <span style="background:var(--gris-bg);color:var(--texto3);font-size:10px;font-weight:500;padding:2px 8px;border-radius:99px;margin-left:4px;">solo lectura</span></div>
-            <div style="font-size:11px;font-weight:700;color:var(--texto3);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:6px;">Datos del Trabajador</div>
+            <div class="card-title card-title-oscuro"><i class="ti ti-lock"></i> Datos precargados <span style="background:var(--gris-bg);color:var(--texto3);font-size:13.5px;font-weight:500;padding:2px 8px;border-radius:99px;margin-left:4px;">solo lectura</span></div>
+            <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin-bottom:6px;">Datos del Trabajador</div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
               <div class="f-group"><label class="form-label">RUT trabajador</label><input class="f-input" id="cp-rut" readonly style="background:var(--gris-bg);color:var(--texto2);"></div>
               <div class="f-group"><label class="form-label">Nombre completo</label><input class="f-input" id="cp-nombre" readonly style="background:var(--gris-bg);color:var(--texto2);"></div>
@@ -802,7 +782,7 @@
               <div class="f-group"><label class="form-label">Salud</label><input class="f-input" id="cp-salud" readonly style="background:var(--gris-bg);color:var(--texto2);"></div>
             </div>
             <hr style="border:none;border-top:1px solid var(--borde);margin:8px 0;">
-            <div style="font-size:11px;font-weight:700;color:var(--texto3);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:6px;">Datos de la Empresa</div>
+            <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin-bottom:6px;">Datos de la Empresa</div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
               <div class="f-group"><label class="form-label">RUT empresa</label><input class="f-input" id="cp-empresa-rut" readonly style="background:var(--gris-bg);color:var(--texto2);"></div>
               <div class="f-group"><label class="form-label">Nombre empresa</label><input class="f-input" id="cp-empresa-nombre" readonly style="background:var(--gris-bg);color:var(--texto2);"></div>
@@ -812,7 +792,7 @@
               <div class="f-group"><label class="form-label">RUT representante</label><input class="f-input" id="cp-rep-rut" readonly style="background:var(--gris-bg);color:var(--texto2);"></div>
             </div>
             <hr style="border:none;border-top:1px solid var(--borde);margin:8px 0;">
-            <div style="font-size:11px;font-weight:700;color:var(--texto3);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;"><i class="ti ti-building-skyscraper"></i> Empresa Mandante</div>
+            <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin-bottom:8px;"><i class="ti ti-building-skyscraper"></i> Empresa Mandante</div>
             <div class="f-group" style="margin-bottom:8px;">
               <label class="form-label">Empresa Mandante *</label>
               <select class="f-input" id="cp-mandante" onchange="_onCambioMandanteContrato()">
@@ -827,13 +807,13 @@
             </div>
           </div>
           <div class="card card-formulario">
-            <div class="card-title card-title-oscuro"><i class="ti ti-edit"></i> Datos del contrato <span style="background:#EAF3DE;color:#27500A;font-size:10px;font-weight:500;padding:2px 8px;border-radius:99px;margin-left:4px;">editable</span></div>
+            <div class="card-title card-title-oscuro"><i class="ti ti-edit"></i> Datos del contrato <span class="badge badge-verde" style="margin-left:4px;">editable</span></div>
             <div class="fila-compacta" style="margin-bottom:12px;">
               <div class="f-group"><label class="form-label">Ciudad de firma</label><input class="f-input" id="c-ciudad" placeholder="Ej: Santiago" oninput="actualizarPrevia()"></div>
               <div class="f-group">
                 <label class="form-label">Fecha de firma</label>
                 <input class="f-input" id="c-fecha-firma" type="date" oninput="actualizarPrevia()">
-                <div style="font-size:11px;color:var(--texto3);margin-top:4px;">
+                <div style="font-size:14.5px;color:var(--texto3);margin-top:4px;">
                   <i class="ti ti-clock"></i> Fecha de ingreso del trabajador: <strong id="c-fecha-registro-txt">—</strong>
                 </div>
               </div>
@@ -877,10 +857,10 @@
             </div>
             <div class="form-section"><i class="ti ti-home"></i> Beneficios (opcional)</div>
             <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:14px;">
-              <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;"><input type="checkbox" id="ben-alojamiento" onchange="actualizarPrevia()" style="accent-color:var(--verde);"> Alojamiento</label>
-              <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;"><input type="checkbox" id="ben-alimentacion" onchange="actualizarPrevia()" style="accent-color:var(--verde);"> Alimentación</label>
-              <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;"><input type="checkbox" id="ben-transporte" onchange="actualizarPrevia()" style="accent-color:var(--verde);"> Transporte</label>
-              <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;"><input type="checkbox" id="ben-luz" onchange="actualizarPrevia()" style="accent-color:var(--verde);"> Luz</label>
+              <label style="display:flex;align-items:center;gap:6px;font-size:14.5px;cursor:pointer;"><input type="checkbox" id="ben-alojamiento" onchange="actualizarPrevia()" style="accent-color:var(--verde);"> Alojamiento</label>
+              <label style="display:flex;align-items:center;gap:6px;font-size:14.5px;cursor:pointer;"><input type="checkbox" id="ben-alimentacion" onchange="actualizarPrevia()" style="accent-color:var(--verde);"> Alimentación</label>
+              <label style="display:flex;align-items:center;gap:6px;font-size:14.5px;cursor:pointer;"><input type="checkbox" id="ben-transporte" onchange="actualizarPrevia()" style="accent-color:var(--verde);"> Transporte</label>
+              <label style="display:flex;align-items:center;gap:6px;font-size:14.5px;cursor:pointer;"><input type="checkbox" id="ben-luz" onchange="actualizarPrevia()" style="accent-color:var(--verde);"> Luz</label>
             </div>
             <div id="epp-en-contrato"></div>
             <div style="display:flex;gap:8px;" id="botones-contrato-individual">
@@ -892,7 +872,7 @@
         <div>
           <div class="card" style="position:sticky;top:14px;">
             <div class="card-title card-title-oscuro"><i class="ti ti-eye"></i> Vista previa</div>
-            <div id="contrato-preview"><div style="text-align:center;padding:20px;color:var(--texto3);font-size:13px;">Selecciona un trabajador para ver la vista previa</div></div>
+            <div id="contrato-preview"><div style="text-align:center;padding:20px;color:var(--texto3);font-size:14.5px;">Selecciona un trabajador para ver la vista previa</div></div>
             <div style="margin-top:12px;" id="btn-ver-doc-individual"><button class="btn btn-primary btn-full" onclick="generarPDFContrato()"><i class="ti ti-file-type-pdf"></i> Ver documento completo</button></div>
           </div>
         </div>
@@ -903,11 +883,11 @@
       <div id="sub-tab-ct-masivo" style="display:none;">
         <div class="card" style="margin-bottom:14px;">
           <div class="card-title card-title-oscuro"><i class="ti ti-users"></i> Contrato Masivo</div>
-          <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:var(--radius);padding:10px 14px;margin-bottom:14px;font-size:13px;color:#1E40AF;line-height:1.6;">
+          <div class="aviso" style="display:block;">
             <i class="ti ti-info-circle"></i> Marca los trabajadores del lote y asígnales el cargo (a todos o uno por uno). Luego completa mandante, faena, fechas y horario: el resto viene listo. Para condiciones distintas por persona, usa Contrato Individual.
           </div>
-          <div id="masivo-pendientes-resumen" style="font-size:12px;color:var(--texto2);margin-bottom:10px;"></div>
-          <div id="masivo-lista-vacio" style="display:none;padding:20px;text-align:center;color:var(--texto3);font-size:13px;">
+          <div id="masivo-pendientes-resumen" style="font-size:13.5px;color:var(--texto2);margin-bottom:10px;"></div>
+          <div id="masivo-lista-vacio" style="display:none;padding:20px;text-align:center;color:var(--texto3);font-size:14.5px;">
             Selecciona una Empresa Empleadora arriba para mostrar sus trabajadores pendientes de contrato.
           </div>
           <div id="masivo-bloques"></div>
@@ -962,7 +942,7 @@
       <i class="ti ti-users"></i> Masivo
     </button>
   </div>
-  <div id="anexo-contador-masivo" style="font-size:12px;"></div>
+  <div id="anexo-contador-masivo" style="font-size:13.5px;"></div>
 </div>
 
 <!-- Selector trabajador en tab anexos -->
@@ -1006,7 +986,7 @@
       <button class="btn btn-secondary btn-sm" onclick="_amSeleccionarTodos(true)">Todos</button>
       <button class="btn btn-secondary btn-sm" onclick="_amSeleccionarTodos(false)">Ninguno</button>
     </div>
-    <input type="text" id="anx-buscar-visual" oninput="_renderListaVisualTrabajadorAnexo()" placeholder="Buscar por RUT o nombre..." style="width:100%;max-width:420px;padding:7px 10px;font-size:13px;border:1px solid var(--borde);border-radius:6px;margin-bottom:8px;">
+    <input type="text" id="anx-buscar-visual" oninput="_renderListaVisualTrabajadorAnexo()" placeholder="Buscar por RUT o nombre..." style="width:100%;max-width:420px;padding:7px 10px;font-size:14.5px;border:1px solid var(--borde);border-radius:6px;margin-bottom:8px;">
     <div id="lista-visual-trabajador-anexo" style="max-width:520px;max-height:220px;overflow-y:auto;border:1px solid var(--borde);border-radius:8px;"></div>
   </div>
 </div>
@@ -1019,22 +999,22 @@
             <div class="card">
               <div class="card-title card-title-oscuro" style="justify-content:space-between;">
                 <span><i class="ti ti-lock"></i> Datos precargados
-                <span style="background:var(--gris-bg);color:var(--texto3);font-size:10px;font-weight:500;padding:2px 8px;border-radius:99px;margin-left:4px;">solo lectura</span></span>
+                <span style="background:var(--gris-bg);color:var(--texto3);font-size:13.5px;font-weight:500;padding:2px 8px;border-radius:99px;margin-left:4px;">solo lectura</span></span>
                 <div id="anexo-masivo-nav" style="display:none;gap:6px;align-items:center;">
                   <button id="nav-prev-anexo-masivo" class="btn btn-secondary btn-sm" onclick="_navMasivoPreviewAnexo(-1)">◀</button>
-                  <span id="anexo-masivo-nav-contador" style="font-size:11px;color:var(--texto3);white-space:nowrap;"></span>
+                  <span id="anexo-masivo-nav-contador" style="font-size:14.5px;color:var(--texto3);white-space:nowrap;"></span>
                   <button id="nav-next-anexo-masivo" class="btn btn-secondary btn-sm" onclick="_navMasivoPreviewAnexo(1)">▶</button>
                 </div>
               </div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                <div><div style="font-size:10px;color:var(--texto3);margin-bottom:2px;">Trabajador</div><div style="font-size:13px;font-weight:600;" id="anexo-pre-nombre">—</div></div>
-                <div><div style="font-size:10px;color:var(--texto3);margin-bottom:2px;">RUT</div><div style="font-size:12px;font-family:monospace;" id="anexo-pre-rut">—</div></div>
-                <div><div style="font-size:10px;color:var(--texto3);margin-bottom:2px;">Empresa</div><div style="font-size:12px;" id="anexo-pre-empresa">—</div></div>
-                <div><div style="font-size:10px;color:var(--texto3);margin-bottom:2px;">Representante</div><div style="font-size:12px;" id="anexo-pre-rep">—</div></div>
-                <div><div style="font-size:10px;color:var(--texto3);margin-bottom:2px;">Contrato original</div><div style="font-size:12px;" id="anexo-pre-fecha-contrato">—</div></div>
-                <div><div style="font-size:10px;color:var(--texto3);margin-bottom:2px;">Mandante actual</div><div style="font-size:12px;" id="anexo-pre-mandante">—</div></div>
-                <div><div style="font-size:10px;color:var(--texto3);margin-bottom:2px;">Cargo actual</div><div style="font-size:12px;" id="anexo-pre-cargo">—</div></div>
-                <div><div style="font-size:10px;color:var(--texto3);margin-bottom:2px;">Faena actual</div><div style="font-size:12px;" id="anexo-pre-faena">—</div></div>
+                <div><div style="font-size:13.5px;color:var(--texto3);margin-bottom:2px;">Trabajador</div><div style="font-size:14.5px;font-weight:600;" id="anexo-pre-nombre">—</div></div>
+                <div><div style="font-size:13.5px;color:var(--texto3);margin-bottom:2px;">RUT</div><div style="font-size:13.5px;font-variant-numeric:tabular-nums;" id="anexo-pre-rut">—</div></div>
+                <div><div style="font-size:13.5px;color:var(--texto3);margin-bottom:2px;">Empresa</div><div style="font-size:13.5px;" id="anexo-pre-empresa">—</div></div>
+                <div><div style="font-size:13.5px;color:var(--texto3);margin-bottom:2px;">Representante</div><div style="font-size:13.5px;" id="anexo-pre-rep">—</div></div>
+                <div><div style="font-size:13.5px;color:var(--texto3);margin-bottom:2px;">Contrato original</div><div style="font-size:13.5px;" id="anexo-pre-fecha-contrato">—</div></div>
+                <div><div style="font-size:13.5px;color:var(--texto3);margin-bottom:2px;">Mandante actual</div><div style="font-size:13.5px;" id="anexo-pre-mandante">—</div></div>
+                <div><div style="font-size:13.5px;color:var(--texto3);margin-bottom:2px;">Cargo actual</div><div style="font-size:13.5px;" id="anexo-pre-cargo">—</div></div>
+                <div><div style="font-size:13.5px;color:var(--texto3);margin-bottom:2px;">Faena actual</div><div style="font-size:13.5px;" id="anexo-pre-faena">—</div></div>
               </div>
             </div>
 
@@ -1089,7 +1069,7 @@
             <div class="card" style="margin-top:14px;">
               <div class="card-title card-title-oscuro"><i class="ti ti-history"></i> Historial de Anexos</div>
               <div id="anexo-historial-lista">
-                <div style="text-align:center;padding:20px;color:var(--texto3);font-size:13px;">
+                <div style="text-align:center;padding:20px;color:var(--texto3);font-size:14.5px;">
                   Selecciona un trabajador para ver su historial
                 </div>
               </div>
@@ -1138,12 +1118,12 @@
         <div id="bloque-epp-masivo" class="card" style="display:none;margin-bottom:14px;">
           <div class="card-title card-title-oscuro"><i class="ti ti-users"></i> Selección de trabajadores</div>
           <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
-            <input type="text" id="epp-cm-buscar" oninput="renderListaEppMasivo()" placeholder="Buscar por RUT o nombre" style="flex:1;min-width:200px;padding:7px 10px;font-size:13px;border:1px solid var(--borde);border-radius:6px;">
+            <input type="text" id="epp-cm-buscar" oninput="renderListaEppMasivo()" placeholder="Buscar por RUT o nombre" style="flex:1;min-width:200px;padding:7px 10px;font-size:14.5px;border:1px solid var(--borde);border-radius:6px;">
             <button class="btn btn-secondary btn-sm" onclick="_eppCmSeleccionarTodos(true)">Todos</button>
             <button class="btn btn-secondary btn-sm" onclick="_eppCmSeleccionarTodos(false)">Ninguno</button>
           </div>
           <div id="epp-cm-lista" style="max-height:220px;overflow-y:auto;border:1px solid var(--borde);border-radius:8px;margin-bottom:14px;"></div>
-          <div id="epp-cm-contador" style="font-size:12px;color:var(--texto3);margin-bottom:14px;"></div>
+          <div id="epp-cm-contador" style="font-size:13.5px;color:var(--texto3);margin-bottom:14px;"></div>
 
           <div id="epp-form-masivo"></div>
         </div>
@@ -1172,20 +1152,14 @@
   <div id="kpi-mandantes-zone"    style="margin-bottom:16px;display:none;"></div>
 
   <!-- TABS -->
-  <div style="display:flex;gap:0;border-bottom:2px solid var(--borde);margin-bottom:16px;">
-    <button id="tab-mis-empresas" onclick="switchTabEmpresas('mis-empresas')"
-      style="padding:10px 20px;border:none;background:var(--azul);font-size:13px;font-weight:600;
-      cursor:pointer;border-bottom:2px solid var(--azul);margin-bottom:-2px;color:#fff;border-radius:6px 6px 0 0;">
+  <div class="tabs">
+    <button id="tab-mis-empresas" class="tab activo" onclick="switchTabEmpresas('mis-empresas')">
       <i class="ti ti-building-skyscraper"></i> Mis Empresas
-      <span id="badge-mis-empresas" style="background:rgba(255,255,255,0.2);color:#fff;border-radius:99px;
-        padding:1px 7px;font-size:11px;margin-left:6px;">0</span>
+      <span id="badge-mis-empresas" class="tab-badge">0</span>
     </button>
-    <button id="tab-mandantes" onclick="switchTabEmpresas('mandantes')"
-      style="padding:10px 20px;border:none;background:none;font-size:13px;font-weight:600;
-      cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:var(--texto-secundario);border-radius:6px 6px 0 0;">
+    <button id="tab-mandantes" class="tab" onclick="switchTabEmpresas('mandantes')">
       <i class="ti ti-building-factory"></i> Empresas Mandantes
-      <span id="badge-mandantes-tab" style="background:#EFF6FF;color:var(--azul);border-radius:99px;
-        padding:1px 7px;font-size:11px;margin-left:6px;">0</span>
+      <span id="badge-mandantes-tab" class="tab-badge">0</span>
     </button>
   </div>
 
@@ -1198,7 +1172,7 @@
       </button>
     </div>
     <div id="lista-mis-empresas">
-      <div style="font-size:13px;color:var(--texto3);text-align:center;padding:32px;">
+      <div style="font-size:14.5px;color:var(--texto3);text-align:center;padding:32px;">
         No tienes empresas propias registradas.<br><br>
         Utiliza "Nueva Empresa" para comenzar.
       </div>
@@ -1213,7 +1187,7 @@
       </button>
     </div>
     <div id="lista-contratistas">
-      <div style="font-size:13px;color:var(--texto3);text-align:center;padding:32px;">
+      <div style="font-size:14.5px;color:var(--texto3);text-align:center;padding:32px;">
         No existen mandantes registrados.<br><br>
         Utiliza "Nuevo Mandante" para comenzar.
       </div>
@@ -1243,11 +1217,11 @@
 
       <!-- MODAL PREVIEW QR -->
       <div id="modal-qr-preview" class="modal-overlay">
-        <div style="background:#f1f5f9;border-radius:14px;padding:22px;width:820px;max-width:94vw;max-height:88vh;overflow-y:auto;">
+        <div style="background:var(--t-fondo-2);border-radius:14px;padding:22px;width:820px;max-width:94vw;max-height:88vh;overflow-y:auto;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
             <div>
-              <div style="font-size:16px;font-weight:700;color:#0f2942;">Credenciales QR</div>
-              <div id="qr-modal-contador" style="font-size:12px;color:var(--texto-secundario);"></div>
+              <div style="font-size:18px;font-weight:700;color:var(--t-tinta);">Credenciales QR</div>
+              <div id="qr-modal-contador" style="font-size:13.5px;color:var(--texto-secundario);"></div>
             </div>
             <div style="display:flex;gap:8px;">
               <button class="btn btn-secondary btn-sm" onclick="cerrarModalQR()"><i class="ti ti-x"></i> Cerrar</button>
