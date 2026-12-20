@@ -170,6 +170,22 @@ function calcularAlertas(){
       () => irA('prevision')));
   }
 
+  // ✅ 20-12-2026 — fichas con apellidos sin confirmar (nombre en un solo
+  // campo) e Isapre sin nombre (Previred y LRE la exigen).
+  {
+    const activos = (trabajadores || []).filter(t => t.estado === 'activo');
+    const sinAp = activos.filter(t => !(t.apellido_paterno || '').trim());
+    if(sinAp.length) alertas.push(_alerta('preventivo', 'Trabajadores', `apellidos_sin_confirmar_${sinAp.length}`,
+      `${sinAp.length} ficha${sinAp.length > 1 ? 's' : ''} con apellidos sin confirmar`,
+      `Previred pide nombres y apellidos por separado. Abre la ficha de cada uno (Trabajadores → Editar), revisa la separación sugerida y guarda. Ej.: ${sinAp.slice(0, 3).map(t => t.nombre).join(', ')}${sinAp.length > 3 ? '…' : ''}.`,
+      () => irA('trabajadores')));
+    const sinIsapre = activos.filter(t => t.sistema_salud === 'Isapre' && !t.isapre_nombre);
+    if(sinIsapre.length) alertas.push(_alerta('importante', 'Trabajadores', `isapre_sin_nombre_${sinIsapre.length}`,
+      `${sinIsapre.length} trabajador${sinIsapre.length > 1 ? 'es' : ''} con Isapre sin nombre`,
+      `Elige la Isapre en su ficha (Previred y el LRE la exigen): ${sinIsapre.slice(0, 3).map(t => t.nombre).join(', ')}${sinIsapre.length > 3 ? '…' : ''}.`,
+      () => irA('trabajadores')));
+  }
+
   // ✅ 19-12-2026 — días laborales en que NADIE de una empresa mandante marcó
   // (mes en curso, hasta ayer). No se cuentan como falta hasta resolverlos en
   // Asistencia → Planilla del mes (faena suspendida / cargar / todos faltaron).

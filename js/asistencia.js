@@ -1295,6 +1295,11 @@ function crearFichaDesdeAsistencia(rut, nombreQR){
     if(typeof switchTabRegistro === 'function') switchTabRegistro('individual');
     const r = document.getElementById('m-rut');    if(r) r.value = rut;
     const n = document.getElementById('m-nombre'); if(n) n.value = nombre;
+    // ✅ 20-12-2026 — la ficha pide nombres y apellidos por separado
+    const set = (id, v) => { const el = document.getElementById(id); if(el) el.value = v; };
+    if(p.length >= 3){ set('m-ap-paterno', p[0]); set('m-ap-materno', p[1]); set('m-nombres', p.slice(2).join(' ')); }
+    else if(p.length === 2){ set('m-ap-paterno', p[0]); set('m-nombres', p[1]); }
+    else set('m-nombres', p.join(' '));
     if(typeof toast === 'function') toast('ℹ️ Revisa el nombre y completa los demás datos de la ficha', 'exito');
   }, 60);
 }

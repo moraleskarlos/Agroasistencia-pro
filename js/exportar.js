@@ -22,13 +22,17 @@ function exportarTrabajadoresExcel(){
     return {
       RUT:                    t.rut,
       'Nombre Completo':      t.nombre,
+      'Nombres':              partesNombreTrabajador(t).nombres,
+      'Apellido Paterno':     partesNombreTrabajador(t).paterno,
+      'Apellido Materno':     partesNombreTrabajador(t).materno,
       Nacionalidad:           t.nacionalidad || '',
       'Fecha Nacimiento':     fmt(t.fecha_nacimiento),
       'Estado Civil':         t.estado_civil || '',
       'Correo Electrónico':   t.correo_electronico || '',
       Domicilio:              t.domicilio || '',
       AFP:                    t.afiliacion_afp || '',
-      'Sistema de Salud':     t.sistema_salud || '',
+      'Sistema de Salud':     (t.sistema_salud === 'Isapre' && t.isapre_nombre) ? t.isapre_nombre : (t.sistema_salud || ''),
+      'Plan Isapre (UF)':     t.plan_isapre_uf || '',
       'Empresa Contratista':  empEmpleadora?.razon_social || empEmpleadora?.nombre || '',
       'RUT Contratista':      empEmpleadora?.rut || '',
       'Empresa Mandante':     mandante?.nombre || '',
@@ -118,8 +122,8 @@ const AFP_PLANTILLA   = ['Capital','Cuprum','Habitat','Modelo','Planvital','Prov
 const SALUD_PLANTILLA = () => ['Fonasa', ...(typeof PREVIRED_ISAPRES !== 'undefined' ? PREVIRED_ISAPRES : ['Isapre Banmédica','Isapre Colmena','Isapre Consalud','Isapre Cruz Blanca'])];  // con nombre de isapre (Previred lo exige)
 const SITUACION_MIG_PLANTILLA = ['Residencia Temporal','Residencia Definitiva','Prórroga / Ampliación de Residencia (180 días)','Documento en trámite','Otro'];
 const COLS_PLANTILLA = [
-  ['RUT',14],['Nombre',30],['Nacionalidad',14],['Fecha Nacimiento',16],['Sexo',10],['Estado Civil',14],
-  ['Domicilio',30],['Correo',26],['AFP',12],['Salud',18],['Fecha Ingreso',14],
+  ['RUT',14],['Nombres',22],['Apellido Paterno',18],['Apellido Materno',18],['Nacionalidad',14],['Fecha Nacimiento',16],['Sexo',10],['Estado Civil',14],
+  ['Domicilio',30],['Correo',26],['AFP',12],['Salud',20],['Plan Isapre (UF)',14],['Fecha Ingreso',14],
   ['Empresa Contratista',34],['Cargo',30],['Situación Migratoria',30],['N° Pasaporte o Comprobante',24],['Fecha Venc. Documento',20],
 ];
 
@@ -197,6 +201,15 @@ async function descargarPlantilla(){
   ws.addConditionalFormatting({ ref: `${V}2:${V}${ultima}`, rules: [
     { type: 'expression', priority: 4, formulae: [`AND($${N}2<>"Chileno",OR($${S}2="Residencia Temporal",$${S}2="Prórroga / Ampliación de Residencia (180 días)"),$${V}2="")`], style: { fill: amarillo } } ] });
 
+  // Plan Isapre: gris si es Fonasa; solo números (UF con decimales)
+  const SA = letra('Salud'), PL = letra('Plan Isapre (UF)');
+  ws.addConditionalFormatting({ ref: `${PL}2:${PL}${ultima}`, rules: [
+    { type: 'expression', priority: 5, formulae: [`$${SA}2="Fonasa"`], style: { fill: gris } } ] });
+  for(let r = 2; r <= ultima; r++){
+    ws.getCell(`${PL}${r}`).dataValidation = { type: 'decimal', operator: 'between', allowBlank: true, formulae: [0, 50],
+      showErrorMessage: true, errorTitle: 'Plan Isapre (UF)', error: 'Escribe el valor del plan en UF, por ejemplo 3,25.' };
+  }
+
   // Hoja 2 — Instrucciones y ejemplo
   const wi = wb.addWorksheet('Instrucciones');
   wi.getColumn(1).width = 120;
@@ -206,14 +219,15 @@ async function descargarPlantilla(){
     ['2. Las columnas con flecha ▾ tienen un menú desplegable: elige el valor de la lista (no se puede escribir otro).'],
     [eps.length === 1 ? '3. La Empresa Contratista ya viene completa con tu empresa.' : '3. Elige la Empresa Contratista de cada trabajador. Puedes mezclar empresas en un mismo archivo.'],
     ['4. Elige el Cargo de cada trabajador: el cargo trae su descripción de labores, que se copia al contrato. Puedes mezclar cargos.'],
-    ['5. Fechas: escríbelas como 15-05-1990 (día-mes-año).'],
+    ['5. Fechas: escríbelas como 15-05-1990 (día-mes-año). Nombres y apellidos van en columnas separadas; el apellido materno es opcional.'],
+    ['   Si el trabajador está en Isapre, elige cuál y, si su plan cuesta más que el 7%, escribe el valor del plan en UF (ej. 3,25).'],
     ['6. Trabajadores extranjeros: completa Situación Migratoria y, si es Residencia Temporal o Prórroga, la Fecha Venc. Documento (la celda se pinta amarilla si falta).'],
     ['   El N° de pasaporte o comprobante solo se pide si la situación es "Documento en trámite" u "Otro". Si es chileno, deja las columnas migratorias en blanco (se ven en gris).'],
     ['7. La Empresa Mandante no va aquí: se asigna al generar el contrato de cada trabajador.'],
     ['8. Guarda el archivo y súbelo en Registro de Personal → Registro Masivo. Verás una vista previa antes de confirmar.'],
     [''],
     ['Ejemplo de fila (no lo copies en la hoja Datos):', true],
-    ['12.345.678-5 · Juan Pérez González · Chileno · 15-05-1990 · Hombre · Soltero · Av. Principal 123, Curicó · juan@gmail.com · Habitat · Fonasa · 10-01-2026 · ' + listas['Empresa Contratista'][0] + ' · Cosechero'],
+    ['12.345.678-5 · Juan Carlos · Pérez · González · Chileno · 15-05-1990 · Hombre · Soltero · Av. Principal 123, Curicó · juan@gmail.com · Habitat · Fonasa · (vacío) · 10-01-2026 · ' + listas['Empresa Contratista'][0] + ' · Cosechero'],
   ].forEach(([t, negrita]) => { const r = wi.addRow([t]); if(negrita) r.font = { bold: true, size: 13 }; r.alignment = { wrapText: true }; });
 
   const buf = await wb.xlsx.writeBuffer();

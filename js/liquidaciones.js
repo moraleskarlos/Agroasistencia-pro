@@ -1055,6 +1055,7 @@ function _generarHTMLLiquidacion(liq, guardada){
   const descLeg = [
     [`Cotiz. previsional obligatoria (${String(liq.pct_afp_trab).replace('.',',')}%)`, m(liq.monto_afp)],
     [`Cotiz. salud obligatoria (7%)`, m(liq.monto_salud)],
+    ...((liq.monto_salud_adicional || 0) > 0 ? [[`Cotiz. salud adicional (plan ${String(liq.plan_isapre_uf).replace('.',',')} UF)`, m(liq.monto_salud_adicional)]] : []),
     [`Seguro cesantía${liq.monto_afc_trab > 0 ? ' (0,6%)' : ' (0%, cargo empleador)'}`, m(liq.monto_afc_trab)],
     ['Impuesto único', m(liq.iusc)],
   ];

@@ -142,8 +142,10 @@ function _lreFila(l, periodo){
   const afpK = _lreNorm(t.afiliacion_afp || l.afp).replace(/\s/g, '');
   v[1141] = LRE_AFP[afpK] ?? (afpK ? null : 100);
   if(v[1141] == null){ errores.push(`AFP "${t.afiliacion_afp || l.afp}" sin código LRE`); v[1141] = 0; }
-  const salud = _lreSalud(t.sistema_salud || l.sistema_salud);
-  if(salud == null){ errores.push(`indica el nombre de la Isapre (dice "${t.sistema_salud || l.sistema_salud}")`); v[1143] = 0; } else v[1143] = salud;
+  // ✅ 20-12-2026 — también lee el nombre de Isapre completado en Previred (antes no, y seguía marcando error)
+  const saludTxt = (t.sistema_salud === 'Isapre' && t.isapre_nombre) ? t.isapre_nombre : (l.sistema_salud && l.sistema_salud !== 'Isapre' ? l.sistema_salud : (t.isapre_nombre || t.sistema_salud || l.sistema_salud));
+  const salud = _lreSalud(saludTxt);
+  if(salud == null){ errores.push(`indica el nombre de la Isapre (dice "${saludTxt}")`); v[1143] = 0; } else v[1143] = salud;
   v[1151] = 1;
   v[1110] = parseInt(cfgEmp.ccaf || '0', 10) || 0;
   v[1152] = parseInt(cfgEmp.mutual || '0', 10) || 0;
@@ -176,6 +178,7 @@ function _lreFila(l, periodo){
   // ── Descuentos ──
   v[3141] = Math.round(l.monto_afp || 0);
   v[3143] = Math.round(l.monto_salud || 0);
+  v[3144] = Math.round(l.monto_salud_adicional || 0);   // adicional por plan de Isapre sobre el 7%
   v[3151] = Math.round(l.monto_afc_trab || 0);
   v[3161] = Math.round(l.iusc || 0);
   (l.descuentos_adicionales || []).forEach(d => { const k = _lreDescCodigo(d); v[k] += Math.round(parseFloat(d.monto) || 0); });

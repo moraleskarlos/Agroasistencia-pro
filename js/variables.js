@@ -153,7 +153,9 @@ function construirVariablesRemuneracion(rut, periodo){
     nombre:          t.nombre,
     periodo,
     afp:             (t.afiliacion_afp || '').toLowerCase(),
-    sistema_salud:   t.sistema_salud || 'Fonasa',
+    // Isapre: si la ficha dice "Isapre" genérica, se usa el nombre completado en Previred
+    sistema_salud:   (t.sistema_salud === 'Isapre' && t.isapre_nombre) ? t.isapre_nombre : (t.sistema_salud || 'Fonasa'),
+    plan_isapre_uf:  String(t.sistema_salud || '').toLowerCase().includes('isapre') ? (parseFloat(t.plan_isapre_uf) || 0) : 0,
     pensionado_invalidez_parcial: !!t.pensionado_invalidez_parcial,
 
     // Contrato

@@ -195,7 +195,7 @@ function construirAsientoCentralizacion(periodo, empresaId){
     { key:'remuneraciones_pagar', monto: S(l => l.liquido),                       glosa: 'Líquido a pagar a trabajadores' },
     { key:'afp_pagar',            monto: S(l => l.monto_afp) + S(l => l.monto_afp_emp), glosa: 'Cotización AFP trabajador + 0,1% empleador' },
     { key:'seguro_social_pagar',  monto: S(l => l.monto_sis) + S(l => l.monto_exp_vida) + S(l => l.monto_rentabilidad_protegida), glosa: 'SIS + Expectativa de Vida + Rentabilidad Protegida (se pagan en Previred)' },
-    { key:'salud_pagar',          monto: S(l => l.monto_salud),                   glosa: 'Cotización de salud (Fonasa / Isapre / parte CCAF)' },
+    { key:'salud_pagar',          monto: S(l => (l.monto_salud || 0) + (l.monto_salud_adicional || 0)),                   glosa: 'Cotización de salud (Fonasa / Isapre / parte CCAF)' },
     { key:'afc_pagar',            monto: S(l => l.monto_afc_trab) + S(l => l.monto_afc_emp), glosa: 'Seguro de Cesantía trabajador + empleador' },
     { key:'mutual_pagar',         monto: S(l => l.monto_mutual),                  glosa: 'Seguro de accidentes del trabajo' },
     { key:'iusc_pagar',           monto: S(l => l.iusc),                          glosa: 'Impuesto único de segunda categoría retenido' },

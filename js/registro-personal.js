@@ -200,6 +200,9 @@ function validarFormularioTrabajador(datos, idOriginal){
     return { ok:false, mensaje:`Ya existe un trabajador registrado con el RUT ${datos.rut} (${existente.nombre}). Ve al módulo "Trabajadores" y usa "Editar ficha" en vez de crear uno nuevo.` };
   }
 
+  if(!datos.nombres) return { ok:false, mensaje:'Ingresa los nombres del trabajador' };
+  if(!datos.apellido_paterno) return { ok:false, mensaje:'Ingresa el apellido paterno del trabajador' };
+  if(datos.sistema_salud === 'Isapre') return { ok:false, mensaje:'Elige el nombre de la Isapre en "Sistema de salud" (Previred y el LRE lo exigen)' };
   if(!datos.nombre) return { ok:false, mensaje:'Ingresa el nombre del trabajador' };
 
   // RP-004: fecha de nacimiento válida y con año de 4 dígitos, no futura, no absurda
@@ -294,10 +297,47 @@ function estadoDocumentoMigratorio(fecha){
 // existir ya "Editar ficha" en Trabajadores, que hace exactamente lo
 // mismo desde el lugar correcto.
 
+/* ✅ 20-12-2026 — Nombre en 3 campos. El nombre completo (t.nombre) se arma
+   solo y lo siguen usando contratos, liquidaciones, finiquitos y la App. */
+function _componerNombreFicha(){
+  const v = id => (document.getElementById(id)?.value || '').trim().replace(/\s+/g, ' ');
+  const n = document.getElementById('m-nombre');
+  if(n) n.value = [v('m-nombres'), v('m-ap-paterno'), v('m-ap-materno')].filter(Boolean).join(' ');
+}
+
+/* Nombres y apellidos de una ficha: los guardados, o separados desde el
+   nombre completo (fichas antiguas). sugerido=true si se separaron solos. */
+function partesNombreTrabajador(t){
+  if((t?.apellido_paterno || '').trim()){
+    let nombres = (t.nombres || '').trim();
+    if(!nombres && typeof _nombresPrevired === 'function') nombres = _nombresPrevired(t);
+    return { nombres, paterno: t.apellido_paterno.trim(), materno: (t.apellido_materno || '').trim(), sugerido: false };
+  }
+  const p = String(t?.nombre || '').trim().split(/\s+/).filter(Boolean);
+  if(p.length >= 3) return { nombres: p.slice(0, -2).join(' '), paterno: p[p.length-2], materno: p[p.length-1], sugerido: true };
+  if(p.length === 2) return { nombres: p[0], paterno: p[1], materno: '', sugerido: true };
+  return { nombres: p.join(' '), paterno: '', materno: '', sugerido: !!p.length };
+}
+
+/* Opciones de Salud: Fonasa + cada isapre por su nombre (Previred y el LRE
+   necesitan el nombre). */
+function _poblarSaludFicha(){
+  const sel = document.getElementById('m-salud');
+  if(!sel || sel.dataset.isapres) return;
+  const isapres = (typeof PREVIRED_ISAPRES !== 'undefined') ? PREVIRED_ISAPRES : [];
+  isapres.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
+  sel.dataset.isapres = '1';
+}
+const esIsapre = v => String(v || '').toLowerCase().includes('isapre');
+
 function cargarEnFormulario(t){
   const set = (id,v) => { const el=document.getElementById(id); if(el) el.value=v||''; };
   set('m-rut',           t.rut);
-  set('m-nombre',        t.nombre);
+  const pn = partesNombreTrabajador(t);
+  set('m-nombres', pn.nombres); set('m-ap-paterno', pn.paterno); set('m-ap-materno', pn.materno);
+  _componerNombreFicha();
+  const avisoAp = document.getElementById('aviso-apellidos-sugeridos');
+  if(avisoAp) avisoAp.style.display = pn.sugerido ? '' : 'none';
   set('m-fecha-nac',     t.fecha_nacimiento);
 
   // ✅ Sexo primero, y regenerar las listas de Cargo/Estado Civil según
@@ -318,7 +358,19 @@ function cargarEnFormulario(t){
   set('m-correo',        t.correo_electronico);
   set('m-domicilio',     t.domicilio);
   set('m-afp',           t.afiliacion_afp);
-  set('m-salud',         t.sistema_salud);
+  // Salud: fichas antiguas con "Isapre" genérica → se usa el nombre guardado
+  // en Previred (isapre_nombre) o queda una opción temporal para elegir cuál.
+  _poblarSaludFicha();
+  const selSalud = document.getElementById('m-salud');
+  let salud = t.sistema_salud || '';
+  if(salud === 'Isapre' && t.isapre_nombre) salud = t.isapre_nombre;
+  if(selSalud && salud && ![...selSalud.options].some(o => o.value === salud)){
+    const o = document.createElement('option'); o.value = salud; o.dataset.temporal = '1';
+    o.textContent = salud === 'Isapre' ? 'Isapre (elige cuál)' : salud;
+    selSalud.appendChild(o);
+  }
+  set('m-salud', salud);
+  set('m-plan-isapre', t.plan_isapre_uf || '');
   const chkPensionado = document.getElementById('m-pensionado-invalidez');
   if(chkPensionado) chkPensionado.checked = !!t.pensionado_invalidez_parcial;
   set('m-fecha-ingreso', t.fecha_ingreso);
@@ -384,6 +436,9 @@ function cargarEnFormulario(t){
 
 function limpiarFormulario(){
   document.getElementById('form-trabajador').reset();
+  const avisoAp = document.getElementById('aviso-apellidos-sugeridos'); if(avisoAp) avisoAp.style.display = 'none';
+  document.querySelectorAll('#m-salud option[data-temporal]').forEach(o => o.remove());
+  const nOcu = document.getElementById('m-nombre'); if(nOcu) nOcu.value = '';
   const idField = document.getElementById('m-rut-original');
   if(idField) idField.value='';
   document.getElementById('btn-guardar-txt').textContent='Registrar trabajador';
@@ -426,7 +481,7 @@ function evaluarCampos(){
   const isapreGrupo = document.getElementById('isapre-grupo');
   const saludSelect = document.getElementById('m-salud');
   if(isapreGrupo && saludSelect){
-    isapreGrupo.style.display = saludSelect.value === 'Isapre' ? 'block' : 'none';
+    isapreGrupo.style.display = esIsapre(saludSelect.value) ? 'block' : 'none';
   }
 }
 
@@ -440,6 +495,9 @@ function _leerDatosFormularioRegistro(){
   return {
     rut:               document.getElementById('m-rut').value.trim(),
     nombre:            document.getElementById('m-nombre').value.trim(),
+    nombres:           (document.getElementById('m-nombres')?.value || '').trim().replace(/\s+/g, ' '),
+    apellido_paterno:  (document.getElementById('m-ap-paterno')?.value || '').trim(),
+    apellido_materno:  (document.getElementById('m-ap-materno')?.value || '').trim(),
     nacionalidad:      nac,
     fecha_nacimiento:  document.getElementById('m-fecha-nac').value||null,
     sexo:              document.getElementById('m-sexo')?.value || '',
@@ -448,6 +506,8 @@ function _leerDatosFormularioRegistro(){
     domicilio:         document.getElementById('m-domicilio').value.trim(),
     afiliacion_afp:    document.getElementById('m-afp').value,
     sistema_salud:     document.getElementById('m-salud').value,
+    isapre_nombre:     esIsapre(document.getElementById('m-salud').value) && document.getElementById('m-salud').value !== 'Isapre' ? document.getElementById('m-salud').value : null,
+    plan_isapre_uf:    esIsapre(document.getElementById('m-salud').value) ? (parseFloat(String(document.getElementById('m-plan-isapre')?.value || '').replace(',', '.')) || null) : null,
     pensionado_invalidez_parcial: document.getElementById('m-pensionado-invalidez')?.checked || false,
     empresa_propia_id: document.getElementById('m-empresa-contratista')?.value || '',
     // Mandante eliminado de Registro Personal — se fija al generar el
@@ -675,7 +735,7 @@ function procesarExcel(event){
       const ws   = hojaDeDatosExcel(wb, 'RUT');
       const rows = XLSX.utils.sheet_to_json(ws, {defval:''})
         // filas sin RUT ni Nombre se ignoran (la plantilla trae la Empresa precargada en 500 filas)
-        .filter(r => String(r['RUT'] || r['Rut'] || r['rut'] || '').trim() || String(r['Nombre'] || r['NOMBRE'] || '').trim());
+        .filter(r => String(r['RUT'] || r['Rut'] || r['rut'] || '').trim() || String(r['Nombre'] || r['NOMBRE'] || r['Nombres'] || r['Apellido Paterno'] || '').trim());
 
       if(!rows.length){ toast('\u26a0\ufe0f El archivo est\u00e1 vac\u00edo','error'); return; }
 
@@ -743,7 +803,16 @@ function procesarExcel(event){
       rows.forEach((row, i) => {
         const fila   = i + 2;
         const rut    = (row['RUT'] || row['Rut'] || row['rut'] || '').toString().trim();
-        const nombre = (row['Nombre'] || row['NOMBRE'] || '').toString().trim();
+        // ✅ 20-12-2026 — plantilla nueva: Nombres / Apellido Paterno / Apellido Materno.
+        // Plantilla antigua: un solo "Nombre" → los apellidos se separan solos (con aviso).
+        const txt = k => (row[k] || '').toString().trim().replace(/\s+/g, ' ');
+        let partes;
+        if(txt('Nombres') || txt('Apellido Paterno')){
+          partes = { nombres: txt('Nombres'), paterno: txt('Apellido Paterno'), materno: txt('Apellido Materno'), sugerido: false };
+        } else {
+          partes = partesNombreTrabajador({ nombre: txt('Nombre') || txt('NOMBRE') });
+        }
+        const nombre = [partes.nombres, partes.paterno, partes.materno].filter(Boolean).join(' ');
 
         if(!rut || !nombre){
           errores.push({ fila, nombre: nombre||'(sin nombre)', mensaje:`Falta ${!rut&&!nombre?'RUT y Nombre':!rut?'el RUT':'el Nombre'}`, correccion:'Completa ambas columnas — son obligatorias para poder crear el registro.' });
@@ -763,6 +832,11 @@ function procesarExcel(event){
           return;
         }
         rutsVistosEnArchivo.add(rut);
+        if(!partes.nombres || !partes.paterno){
+          errores.push({ fila, nombre, mensaje: !partes.nombres ? 'Faltan los Nombres' : 'Falta el Apellido Paterno', correccion:'Completa las columnas Nombres y Apellido Paterno (el materno es opcional).' });
+          return;
+        }
+        if(partes.sugerido) advertencias.push({ fila, nombre, mensaje:`Apellidos separados automáticamente: ${partes.paterno}${partes.materno ? ' ' + partes.materno : ''}`, correccion:'Revísalos en la ficha del trabajador. La plantilla nueva trae columnas separadas para Nombres y Apellidos.' });
 
         const fecha_nacimiento = fmtFecha(row['Fecha Nacimiento'] || row['fecha_nacimiento']);
         if(!fecha_nacimiento){
@@ -846,6 +920,9 @@ function procesarExcel(event){
         const trabajador = {
           id:                crypto.randomUUID(),
           rut, nombre,
+          nombres:           partes.nombres,
+          apellido_paterno:  partes.paterno,
+          apellido_materno:  partes.materno,
           nacionalidad,
           fecha_nacimiento,
           sexo,
@@ -854,6 +931,7 @@ function procesarExcel(event){
           correo_electronico:correo_electronico,
           afiliacion_afp:    normalizar(row['AFP']  || row['afp'],   mapAfp),
           sistema_salud:     normalizar(row['Salud']|| row['salud'], mapSalud),
+          plan_isapre_uf:    parseFloat(String(row['Plan Isapre (UF)'] || '').replace(',', '.')) || null,
           // Si es chileno, lo que venga en las columnas migratorias se ignora
           tipo_doc_migratorio:   esNacionalidadExtranjera(nacionalidad) ? (tipo_doc_migratorio || null) : null,
           num_doc_migratorio:    esNacionalidadExtranjera(nacionalidad) ? (num_doc_migratorio || null) : null,
@@ -865,6 +943,10 @@ function procesarExcel(event){
           fecha_ingreso,
           estado:            'activo'
         };
+
+        if(!String(trabajador.sistema_salud||'').toLowerCase().includes('isapre')) trabajador.plan_isapre_uf = null;
+        else trabajador.isapre_nombre = trabajador.sistema_salud !== 'Isapre' ? trabajador.sistema_salud : null;
+        if(trabajador.sistema_salud === 'Isapre') advertencias.push({ fila, nombre, mensaje:'Dice "Isapre" sin el nombre', correccion:'Elige la Isapre en la ficha del trabajador: Previred y el LRE la exigen.' });
 
         if(_loteDesdeArchivo){
           const ep = _buscarEmpresaPropia(row['Empresa Contratista']);
@@ -1217,7 +1299,7 @@ function _actualizarSemaforoMigratorio(){
    ════════════════════════════════════════════════════════ */
 const _BORRADOR_KEY = 'rp_borrador_trabajador';
 const _CAMPOS_BORRADOR = [
-  'm-rut','m-nombre','m-nacionalidad','m-otra-nac','m-fecha-nac','m-sexo','m-estado-civil',
+  'm-rut','m-nombre','m-nombres','m-ap-paterno','m-ap-materno','m-plan-isapre','m-nacionalidad','m-otra-nac','m-fecha-nac','m-sexo','m-estado-civil',
   'm-correo','m-domicilio','m-afp','m-salud','m-pensionado-invalidez','m-empresa-contratista',
   'm-cargo','cargo-otro','m-fecha-ingreso',
   'm-tipo-doc-mig','m-num-doc-mig','m-fecha-venc-mig','m-rut-original',
@@ -1343,6 +1425,7 @@ function _initBorradorAutosave(){
   // hardcodeadas del HTML. Se sincroniza acá también, para cubrir el
   // primer render, no solo cuando se limpia el formulario después.
   _actualizarListasPorSexo();
+  _poblarSaludFicha();
 
   _verificarBorradorPendiente();
   _actualizarFichaPreviewRegistro(); // primer render (formulario vacío o borrador recuperado)

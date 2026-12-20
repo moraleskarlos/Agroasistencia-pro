@@ -179,7 +179,7 @@ function _renderLibroDT(lista, periodo, opciones = {}){
     hab_no_imp:       lista.reduce((s,l)=>s+(l.total_haberes_no_imponibles||0),0),
     total_haberes:    lista.reduce((s,l)=>s+(l.total_haberes||0),0),
     afp:              lista.reduce((s,l)=>s+(l.monto_afp||0),0),
-    salud:            lista.reduce((s,l)=>s+(l.monto_salud||0),0),
+    salud:            lista.reduce((s,l)=>s+(l.monto_salud||0)+(l.monto_salud_adicional||0),0),
     afc_trab:         lista.reduce((s,l)=>s+(l.monto_afc_trab||0),0),
     iusc:             lista.reduce((s,l)=>s+(l.iusc||0),0),
     otros_desc:       lista.reduce((s,l)=>s+(l.total_desc_adicionales||0),0),
@@ -212,7 +212,7 @@ function _renderLibroDT(lista, periodo, opciones = {}){
       ${td(fmtM(l.total_haberes_no_imponibles))}
       ${td(fmtM(l.total_haberes),'font-weight:600;')}
       <td style="font-size:11px;text-align:center;white-space:nowrap;">${_capitalizar(l.afp||'—')}</td>
-      ${td(fmtM(l.monto_afp))}${td(fmtM(l.monto_salud))}${td(fmtM(l.monto_afc_trab))}${td(fmtM(l.iusc))}${td(fmtM(l.total_desc_adicionales))}
+      ${td(fmtM(l.monto_afp))}${td(fmtM((l.monto_salud||0)+(l.monto_salud_adicional||0)))}${td(fmtM(l.monto_afc_trab))}${td(fmtM(l.iusc))}${td(fmtM(l.total_desc_adicionales))}
       ${td(fmtM(l.total_descuentos),'font-weight:600;color:#dc2626;')}
       <td style="font-size:12px;text-align:right;font-weight:700;color:#065f46;">${fmtM(l.liquido)}</td>
       ${td(fmtM(aportePatronal),'color:#6d28d9;')}
@@ -315,7 +315,7 @@ function _renderResumenContador(lista, periodo, opciones = {}){
     const key = l.sistema_salud||'Fonasa';
     if(!porSalud[key]) porSalud[key] = { trab:0, monto:0 };
     porSalud[key].trab++;
-    porSalud[key].monto += l.monto_salud||0;
+    porSalud[key].monto += (l.monto_salud||0)+(l.monto_salud_adicional||0);
   });
 
   // AFC por tipo contrato
@@ -532,7 +532,7 @@ function exportarLibroExcel(){
     'Cot. AFP trabajador':   l.monto_afp||0,
     'Cot. AFP empleador':    l.monto_afp_emp||0,
     'SIS':                   l.monto_sis||0,
-    'Cot. Salud':            l.monto_salud||0,
+    'Cot. Salud':            (l.monto_salud||0)+(l.monto_salud_adicional||0),
     'AFC trabajador':        l.monto_afc_trab||0,
     'AFC empleador':         l.monto_afc_emp||0,
     'Reforma pensiones':     (l.monto_exp_vida||0) + (l.monto_rentabilidad_protegida||0),

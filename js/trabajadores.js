@@ -482,7 +482,7 @@ function _renderDatosPersonalesPerfil(t, contenedorId){
       <i class="ti ti-heart-plus"></i> Previsión
     </div>
     ${fila('AFP', t.afiliacion_afp)}
-    ${fila('Sistema de salud', t.sistema_salud)}
+    ${fila('Sistema de salud', (t.sistema_salud === 'Isapre' && t.isapre_nombre) ? t.isapre_nombre : t.sistema_salud)}${t.plan_isapre_uf ? fila('Plan pactado', String(t.plan_isapre_uf).replace('.', ',') + ' UF') : ''}
 
     <div class="form-section" style="margin:18px 0 8px;">
       <i class="ti ti-building"></i> Relación laboral

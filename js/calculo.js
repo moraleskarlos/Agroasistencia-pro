@@ -53,18 +53,25 @@ function calcularLiquidacion(vars, periodo){
   const es_isapre       = vars.sistema_salud?.toLowerCase().includes('isapre');
   const pct_salud       = 0.07; // piso legal 7%
   const monto_salud     = Math.round(base_afp * pct_salud);
-  // Para Isapre, el exceso sobre el 7% es cotización adicional voluntaria
-  // En esta versión calculamos el mínimo legal (7%). La diferencia con el plan se agrega como desc. adicional
+  // ✅ 20-12-2026 — Isapre con plan pactado (UF): se descuenta el mayor
+  // entre el 7% legal y el plan. La diferencia es cotización ADICIONAL:
+  // se descuenta al trabajador y se informa aparte (Previred campo 80,
+  // LRE 3144), pero NO rebaja la base del impuesto único (solo el 7%).
+  const plan_isapre_uf      = es_isapre ? (vars.plan_isapre_uf || 0) : 0;
+  const monto_plan_isapre   = plan_isapre_uf > 0 ? Math.round(plan_isapre_uf * (ind.uf || 0)) : 0;
+  const monto_salud_adicional = Math.max(0, monto_plan_isapre - monto_salud);
 
   // ── AFC trabajador (Art. 5 Ley 19728) ────────────────
   const monto_afc_trab = _calcularAFCTrabajador(vars, ind, base_afc);
 
   // ── Total descuentos previsionales trabajador ────────
-  const total_prev_trab = monto_afp + monto_salud + monto_afc_trab;
+  const total_prev_oblig = monto_afp + monto_salud + monto_afc_trab;
+  const total_prev_trab = total_prev_oblig + monto_salud_adicional;
 
   // ── Renta imponible IUSC (base AFP menos prev) ───────
-  // La base para el impuesto es el total imponible menos las cotizaciones previsionales
-  const base_iusc       = Math.max(0, vars.total_imponible - total_prev_trab);
+  // La base para el impuesto es el total imponible menos las cotizaciones
+  // previsionales OBLIGATORIAS (la adicional de Isapre no rebaja impuesto).
+  const base_iusc       = Math.max(0, vars.total_imponible - total_prev_oblig);
   const iusc            = _calcularIUSC(base_iusc, ind);
 
   // ── Descuentos adicionales (anticipos, cuotas, etc.) ─
@@ -182,6 +189,9 @@ function calcularLiquidacion(vars, periodo){
     monto_afp,
     pct_afp_trab:    tasaAFP.trabajador,
     monto_salud,
+    monto_salud_adicional,
+    plan_isapre_uf,
+    monto_plan_isapre,
     es_isapre,
     monto_afc_trab,
     iusc,

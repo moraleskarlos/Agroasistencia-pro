@@ -249,6 +249,7 @@ function _apellidosSugeridos(t){
 
 /* Campo 5 — nombres: el nombre completo sin los apellidos guardados. */
 function _nombresPrevired(t){
+  if((t.nombres || '').trim()) return t.nombres.trim();   // ficha con nombres separados (20-12-2026)
   const p = String(t.nombre||'').trim().split(/\s+/).filter(Boolean);
   const norm = x => String(x||'').trim().toLowerCase();
   const ap = [t.apellido_paterno, t.apellido_materno].map(norm).filter(Boolean);
@@ -502,9 +503,12 @@ function _construirLineaPrevired(liq, t, periodo, cfgEmp){
   if(esIsapre){
     f[76] = String(base);
     f[77] = '1';
-    f[78] = String(Math.round(liq.monto_salud||0));
+    // ✅ 20-12-2026 — plan pactado: campo 78 = cotización pactada (en pesos,
+    // moneda 1), 79 = obligatoria 7%, 80 = adicional (pactada − 7%).
+    const pactada = Math.max(Math.round(liq.monto_salud||0), Math.round(liq.monto_plan_isapre||0));
+    f[78] = String(pactada);
     f[79] = String(Math.round(liq.monto_salud||0));
-    f[80] = '0'; // cotización adicional — el sistema solo calcula el mínimo legal 7%
+    f[80] = String(Math.round(liq.monto_salud_adicional||0));
   } else {
     f[76] = '0'; f[77] = '0'; f[78] = '0'; f[79] = '0'; f[80] = '0';
   }
