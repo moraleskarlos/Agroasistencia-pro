@@ -210,8 +210,10 @@ function calcularAlertas(){
     aniosRev.filter(a => !tieneFeriadosCargados(a)).forEach(a => {
       alertas.push(_alerta('importante','Previsión',`feriados_faltantes_${a}`,
         `Feriados ${a} no cargados`,
-        `Carga los feriados legales de ${a} en Remuneraciones → Indicadores, para que no se cuenten como faltas`,
-        () => irA('prevision')));
+        (typeof FERIADOS_PRECARGA !== 'undefined' && FERIADOS_PRECARGA[a])
+          ? `Sin ellos, un feriado se cuenta como falta. Entra aquí y presiona "Cargar los feriados nacionales ${a}" (un clic).`
+          : `Sin ellos, un feriado se cuenta como falta. Entra aquí y agrégalos desde "Ver calendario de feriados" cuando se publique la lista.`,
+        () => irAFeriados(a)));
     });
   }
 

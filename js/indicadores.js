@@ -781,6 +781,20 @@ function _nombreDiaFeriado(fechaISO){
   return ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'][new Date(fechaISO + 'T12:00:00').getDay()];
 }
 
+/* Desde una alerta: abre Previsión con el año pedido y baja a Feriados. */
+function irAFeriados(anio){
+  irA('prevision');
+  setTimeout(() => {
+    const sel = document.getElementById('fer-anio');
+    if(sel && anio){
+      if(![...sel.options].some(o => o.value === String(anio))) sel.add(new Option(String(anio), String(anio)));
+      sel.value = String(anio);
+    }
+    if(typeof renderFeriados === 'function') renderFeriados();
+    (sel?.closest('.card') || sel)?.scrollIntoView({ behavior:'smooth', block:'start' });
+  }, 150);
+}
+
 function _anioFeriadosSeleccionado(){
   return document.getElementById('fer-anio')?.value || hoyISO().slice(0,4);
 }
@@ -817,9 +831,15 @@ function renderFeriados(){
   if(aviso){
     if(!lista.length){
       aviso.style.display = 'flex';
-      aviso.innerHTML = `<i class="ti ti-alert-triangle" style="font-size:16px;flex-shrink:0;"></i><div><strong>No hay feriados cargados para ${anio}.</strong> ${pre.length
-        ? 'Usa "Cargar feriados nacionales" o agrégalos uno por uno.'
-        : 'Agrégalos cuando se publique la lista oficial. Mientras tanto, el sistema no puede reconocer los feriados de ese año.'}</div>`;
+      /* ✅ 20-12-2026 — mensaje más claro: dice por qué importa y cuál es
+         el paso (un clic) en vez de dejar elegir entre dos caminos. */
+      aviso.innerHTML = `<i class="ti ti-alert-triangle" style="font-size:16px;flex-shrink:0;margin-top:2px;"></i><div style="line-height:1.55;">
+        <strong>Faltan los feriados de ${anio}.</strong> Sin ellos, un trabajador que no vino un feriado aparece con falta y se le descuenta el día.
+        ${pre.length
+          ? `<div style="margin-top:8px;"><button type="button" class="btn btn-primary btn-sm" onclick="precargarFeriados()"><i class="ti ti-download"></i> Cargar los ${pre.length} feriados nacionales ${anio}</button></div>
+             <div style="margin-top:6px;font-size:13.5px;">Es un solo clic: la lista ya viene revisada en el sistema. Después, agrega abajo solo los feriados <strong>regionales</strong> de la zona de tus faenas (si los hay).</div>`
+          : `<div style="margin-top:6px;">La lista de ${anio} todavía no viene en el sistema. Ábrela con <strong>Ver calendario de feriados</strong> y agrega cada uno abajo con su fecha y nombre.</div>`}
+      </div>`;
     } else {
       aviso.style.display = 'none';
     }
