@@ -1203,7 +1203,7 @@ de nacionalidad <strong>${t?.nacionalidad || '___________'}</strong>,
 ${nacidoTxt} el <strong>${fechaNac}</strong>,
 estado civil <strong>${t?.estado_civil || '___________'}</strong>,
 con domicilio en <strong>${t?.domicilio || '___________'}</strong>,
-correo electrónico <strong>${t?.correo_electronico || '___________'}</strong>,
+${(t?.sin_correo && !t?.correo_electronico) ? 'sin correo electrónico,' : `correo electrónico <strong>${t?.correo_electronico || '___________'}</strong>,`}
 ${afiliadoTxt} a AFP <strong>${t?.afiliacion_afp || '___________'}</strong>
 y sistema de salud <strong>${t?.sistema_salud || '___________'}</strong>,
 en adelante <em>"${elTrabajadorCap}"</em>, se ha convenido celebrar el siguiente

@@ -476,7 +476,7 @@ function _renderDatosPersonalesPerfil(t, contenedorId){
     ${fila('Fecha de nacimiento', t.fecha_nacimiento ? fmtFecha(t.fecha_nacimiento) : null)}
     ${fila('Estado civil', t.estado_civil)}
     ${fila('Domicilio', t.domicilio)}
-    ${fila('Correo', t.correo_electronico)}
+    ${fila('Correo', t.correo_electronico || (t.sin_correo ? 'No tiene' : null))}
 
     <div class="form-section" style="margin:18px 0 8px;">
       <i class="ti ti-heart-plus"></i> Previsión

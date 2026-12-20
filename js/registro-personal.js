@@ -204,6 +204,9 @@ function validarFormularioTrabajador(datos, idOriginal){
   if(!datos.apellido_paterno) return { ok:false, mensaje:'Ingresa el apellido paterno del trabajador' };
   if(datos.sistema_salud === 'Isapre') return { ok:false, mensaje:'Elige el nombre de la Isapre en "Sistema de salud" (Previred y el LRE lo exigen)' };
   if(!datos.nombre) return { ok:false, mensaje:'Ingresa el nombre del trabajador' };
+  // ✅ 20-12-2026 — Ley 21.327: el contrato lleva el correo del trabajador "si lo tuviere".
+  if(!datos.correo_electronico && !datos.sin_correo) return { ok:false, mensaje:'Ingresa el correo del trabajador, o marca "El trabajador no tiene correo"' };
+  if(datos.correo_electronico && !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(datos.correo_electronico)) return { ok:false, mensaje:'El correo no tiene un formato válido (ej: nombre@gmail.com)' };
 
   // RP-004: fecha de nacimiento válida y con año de 4 dígitos, no futura, no absurda
   if(!datos.fecha_nacimiento) return { ok:false, mensaje:'Ingresa la fecha de nacimiento' };
@@ -356,6 +359,8 @@ function cargarEnFormulario(t){
   set('m-estado-civil', filaCivil ? filaCivil[t.sexo === 'Mujer' ? 1 : 0] : civilBase);
 
   set('m-correo',        t.correo_electronico);
+  const chkSinCorreo = document.getElementById('m-sin-correo');
+  if(chkSinCorreo){ chkSinCorreo.checked = !!t.sin_correo && !t.correo_electronico; _onSinCorreo(); }
   set('m-domicilio',     t.domicilio);
   set('m-afp',           t.afiliacion_afp);
   // Salud: fichas antiguas con "Isapre" genérica → se usa el nombre guardado
@@ -434,8 +439,18 @@ function cargarEnFormulario(t){
   _actualizarFichaPreviewRegistro();
 }
 
+/* Casilla "no tiene correo": deshabilita y vacía el campo correo. */
+function _onSinCorreo(){
+  const chk = document.getElementById('m-sin-correo'), inp = document.getElementById('m-correo');
+  if(!chk || !inp) return;
+  if(chk.checked) inp.value = '';
+  inp.disabled = chk.checked;
+  inp.placeholder = chk.checked ? 'Sin correo' : 'correo@ejemplo.com';
+}
+
 function limpiarFormulario(){
   document.getElementById('form-trabajador').reset();
+  if(typeof _onSinCorreo === 'function') _onSinCorreo();
   const avisoAp = document.getElementById('aviso-apellidos-sugeridos'); if(avisoAp) avisoAp.style.display = 'none';
   document.querySelectorAll('#m-salud option[data-temporal]').forEach(o => o.remove());
   const nOcu = document.getElementById('m-nombre'); if(nOcu) nOcu.value = '';
@@ -505,7 +520,8 @@ function _leerDatosFormularioRegistro(){
     fecha_nacimiento:  document.getElementById('m-fecha-nac').value||null,
     sexo:              document.getElementById('m-sexo')?.value || '',
     estado_civil:      document.getElementById('m-estado-civil').value,
-    correo_electronico:document.getElementById('m-correo').value.trim()||null,
+    correo_electronico:document.getElementById('m-sin-correo')?.checked ? null : (document.getElementById('m-correo').value.trim()||null),
+    sin_correo:        !!document.getElementById('m-sin-correo')?.checked,
     domicilio:         document.getElementById('m-domicilio').value.trim(),
     afiliacion_afp:    document.getElementById('m-afp').value,
     sistema_salud:     document.getElementById('m-salud').value,
@@ -1307,7 +1323,7 @@ function _actualizarSemaforoMigratorio(){
 const _BORRADOR_KEY = 'rp_borrador_trabajador';
 const _CAMPOS_BORRADOR = [
   'm-rut','m-nombre','m-nombres','m-ap-paterno','m-ap-materno','m-plan-isapre','m-nacionalidad','m-otra-nac','m-fecha-nac','m-sexo','m-estado-civil',
-  'm-correo','m-domicilio','m-afp','m-salud','m-pensionado-invalidez','m-empresa-contratista',
+  'm-correo','m-sin-correo','m-domicilio','m-afp','m-salud','m-pensionado-invalidez','m-empresa-contratista',
   'm-cargo','cargo-otro','m-fecha-ingreso',
   'm-tipo-doc-mig','m-num-doc-mig','m-fecha-venc-mig','m-rut-original',
 ];
@@ -1377,6 +1393,7 @@ function _recuperarBorrador(){
     if(el.type === 'checkbox') el.checked = !!valor;
     else el.value = valor;
   });
+  if(typeof _onSinCorreo === 'function') _onSinCorreo();
 
   // Cargo y Estado Civil dependen del Sexo — se reconstruyen según el
   // Sexo recién restaurado, y se reaplica el valor guardado del borrador
