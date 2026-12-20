@@ -139,6 +139,37 @@ function formatearDecimal(input){
   input.value = val;
 }
 
+/* ✅ 20-12-2026 — Porcentajes: al salir del campo se pone la coma sola.
+   "1144" → 11,44 · "010" → 0,10 · "162" (SIS) → 1,62 · "24" (AFC) → 2,4.
+   Regla: si empieza en 0, la coma va después del 0; si no, la coma se corre
+   hacia la izquierda hasta que el valor quede dentro del rango posible del
+   campo (AFP trabajador/total hasta 20%, salud hasta 7%, el resto hasta 5%).
+   Un punto usado como decimal ("11.44") también se convierte en coma. */
+function _maxPctIndicador(id){
+  if(/^ind-f-afp-.*-(trab|tot)$/.test(id)) return 20;
+  if(/^ind-f-salud-/.test(id)) return 7;
+  return 5;
+}
+function ordenarDecimalIndicador(input){
+  let v = String(input.value || '').trim();
+  if(!v) return;
+  if(!v.includes(',') && /^\d+\.\d+$/.test(v)) v = v.replace('.', ',');
+  if(/^\d+$/.test(v) && v.length > 1){
+    if(v[0] === '0') v = '0,' + v.slice(1);
+    else {
+      const max = _maxPctIndicador(input.id);
+      let L = v.length;
+      while(L > 1 && parseFloat(v.slice(0,L) + '.' + v.slice(L)) > max) L--;
+      if(L < v.length) v = v.slice(0,L) + ',' + v.slice(L);
+    }
+  }
+  input.value = v;
+}
+document.addEventListener('focusout', e => {
+  const el = e.target;
+  if(el && el.id && el.id.startsWith('ind-f-') && /formatearDecimal/.test(el.getAttribute('oninput') || '')) ordenarDecimalIndicador(el);
+});
+
 function parsearMiles(str){
   if(!str && str !== 0) return null;
   const limpio = String(str).replace(/\./g,'').replace(/,/g,'.').trim();
