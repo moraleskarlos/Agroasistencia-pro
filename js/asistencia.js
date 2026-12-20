@@ -1027,6 +1027,7 @@ function eliminarMarcacionManual(){
    ══════════════════════════════════════════ */
 let _datosExcelAsist = [];
 let _erroresExcelAsist = [];
+let _avisosExcelAsist = [];   // se cargan igual, pero conviene revisarlos
 
 function _clickZonaDropExcelAsist(){
   document.getElementById('archivo-excel-asist').click();
@@ -1040,8 +1041,9 @@ function procesarExcelAsistencia(event){
   reader.onload = function(e){
     try{
       const wb   = XLSX.read(e.target.result, {type:'binary', cellDates:true});
-      const ws   = wb.Sheets[wb.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json(ws, {defval:''});
+      const ws   = hojaDeDatosExcel(wb, 'RUT');
+      const rows = XLSX.utils.sheet_to_json(ws, {defval:''})
+        .filter(r => Object.values(r).some(v => String(v).trim() !== ''));   // filas vacías se ignoran
 
       if(!rows.length){ toast('⚠️ El archivo está vacío', 'error'); return; }
 
@@ -1072,14 +1074,30 @@ function procesarExcelAsistencia(event){
         }
         return { iso, crudo };
       };
+      // ✅ 19-12-2026 — acepta 8:00, 08:00, 8:00:00, 8.00 y celdas con formato
+      // de hora de Excel. Antes "8:00" dejaba las horas en blanco sin avisar.
+      // Devuelve 'HH:MM', '' si está vacía, o null si no es una hora válida.
       const fmtHora = v => {
-        if(!v) return '';
-        if(v instanceof Date) return v.toTimeString().slice(0,5);
-        return v.toString().trim();
+        if(v === undefined || v === null || v === '') return '';
+        let h, m;
+        if(v instanceof Date){ h = v.getHours(); m = v.getMinutes(); }
+        else if(typeof v === 'number'){ const min = Math.round((v % 1) * 24 * 60); h = Math.floor(min / 60) % 24; m = min % 60; }
+        else {
+          const t = v.toString().trim();
+          if(!t) return '';
+          const mm = t.match(/^(\d{1,2})[:.](\d{2})(?::\d{2})?$/);
+          if(!mm) return null;
+          h = +mm[1]; m = +mm[2];
+        }
+        if(!(h >= 0 && h <= 23 && m >= 0 && m <= 59)) return null;
+        return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
       };
+      const hoyISO = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })();
+      const esOperador = typeof sesionActiva !== 'undefined' && sesionActiva?.rol === 'operador';
 
       _datosExcelAsist = [];
       _erroresExcelAsist = [];
+      _avisosExcelAsist = [];
 
       rows.forEach((row, i) => {
         const fila    = i + 2;
@@ -1094,7 +1112,14 @@ function procesarExcelAsistencia(event){
         if(!t){ _erroresExcelAsist.push({ fila, rut, mensaje:`RUT "${rut}" no encontrado en el sistema` }); return; }
         if(celdaFecha.vacia){ _erroresExcelAsist.push({ fila, rut, nombre:t.nombre, mensaje:'Falta la Fecha (formato AAAA-MM-DD o DD-MM-AAAA)' }); return; }
         if(!fecha){ _erroresExcelAsist.push({ fila, rut, nombre:t.nombre, mensaje:`Fecha inválida ("${celdaFecha.crudo}") — usa AAAA-MM-DD o DD-MM-AAAA` }); return; }
+        if(fecha > hoyISO){ _erroresExcelAsist.push({ fila, rut, nombre:t.nombre, mensaje:`La fecha ${fmtFecha(fecha)} es futura — no se carga` }); return; }
+        if(esOperador && sesionActiva.mandante_id && t.mandante_id !== sesionActiva.mandante_id){
+          _erroresExcelAsist.push({ fila, rut, nombre:t.nombre, mensaje:'Este trabajador no pertenece a tu empresa mandante — no se carga' }); return;
+        }
+        if(entrada === null){ _erroresExcelAsist.push({ fila, rut, nombre:t.nombre, mensaje:`Hora Entrada inválida ("${row['Hora Entrada'] || row['hora_entrada']}") — usa por ejemplo 8:00 o 08:00` }); return; }
         if(!entrada){ _erroresExcelAsist.push({ fila, rut, nombre:t.nombre, mensaje:'Falta la Hora Entrada' }); return; }
+        if(salida === null){ _erroresExcelAsist.push({ fila, rut, nombre:t.nombre, mensaje:`Hora Salida inválida ("${row['Hora Salida'] || row['hora_salida']}") — usa por ejemplo 17:00, o déjala vacía` }); return; }
+        if(!t.mandante_id) _avisosExcelAsist.push({ fila, rut, nombre:t.nombre, mensaje:'Aún sin contrato (sin empresa mandante): se carga, pero no aparecerá en la Planilla del mes hasta tener contrato' });
 
         // ✅ Nuevo — una fila cuya fecha cae en un mes cerrado no se carga: queda
         // como error en la vista previa (la carga masiva es la única de estas
@@ -1132,11 +1157,15 @@ function _renderPreviewExcelAsistencia(){
   conteo.textContent = `${_datosExcelAsist.length} marcación${_datosExcelAsist.length!==1?'es':''} lista${_datosExcelAsist.length!==1?'s':''} para cargar` +
     (_erroresExcelAsist.length ? ` · ${_erroresExcelAsist.length} fila${_erroresExcelAsist.length!==1?'s':''} con error` : '');
 
-  avisos.innerHTML = _erroresExcelAsist.length
-    ? `<div style="background:var(--t-peligro-sua);border:1px solid #F1B5AE;border-radius:8px;padding:10px 12px;font-size:13.5px;color:var(--t-peligro);">
-        ${_erroresExcelAsist.map(e => `Fila ${e.fila}${e.nombre?` (${e.nombre})`:''}: ${e.mensaje}`).join('<br>')}
+  avisos.innerHTML = (_erroresExcelAsist.length
+    ? `<div style="background:var(--t-peligro-sua);border:1px solid #F1B5AE;border-radius:8px;padding:10px 12px;font-size:13.5px;color:var(--t-peligro);margin-bottom:8px;">
+        <b>No se cargan:</b><br>${_erroresExcelAsist.map(e => `Fila ${e.fila}${e.nombre?` (${e.nombre})`:''}: ${e.mensaje}`).join('<br>')}
        </div>`
-    : '';
+    : '') + (_avisosExcelAsist.length
+    ? `<div style="background:var(--t-aviso-sua);border:1px solid #F0D29A;border-radius:8px;padding:10px 12px;font-size:13.5px;color:var(--t-aviso);">
+        <b>Se cargan, pero revisa:</b><br>${_avisosExcelAsist.map(e => `Fila ${e.fila} (${e.nombre}): ${e.mensaje}`).join('<br>')}
+       </div>`
+    : '');
 
   cuerpo.innerHTML = _datosExcelAsist.map(d => `<tr>
     <td class="rut-mono">${d.rut}</td>
@@ -1144,7 +1173,7 @@ function _renderPreviewExcelAsistencia(){
     <td>${fmtFecha(d.fecha)}</td>
     <td>${d.entrada}</td>
     <td>${d.salida || '—'}</td>
-    <td>${d.sobrescribe ? '<span class="badge badge-amarillo">Sobrescribe existente</span>' : '<span class="badge badge-verde">Nueva</span>'}</td>
+    <td>${d.sobrescribe ? '<span class="badge badge-amarillo" title="La marcación anterior queda en el historial">Reemplaza la existente</span>' : '<span class="badge badge-verde">Nueva</span>'}</td>
   </tr>`).join('') || `<tr><td colspan="6" style="text-align:center;padding:16px;color:var(--texto3);">Sin filas válidas para cargar</td></tr>`;
 
   btn.disabled = !_datosExcelAsist.length;
@@ -1153,6 +1182,7 @@ function _renderPreviewExcelAsistencia(){
 function cancelarCargaMasivaAsistencia(){
   _datosExcelAsist = [];
   _erroresExcelAsist = [];
+  _avisosExcelAsist = [];
   document.getElementById('seccion-preview-asist').style.display = 'none';
   document.getElementById('archivo-excel-asist').value = '';
 }
@@ -1199,6 +1229,7 @@ function subirMasivoAsistencia(){
         jornada: d.salida ? jornada : null,
         jornada_valor: d.salida ? valor : null,
         registrado_por: registradoPor,
+        mandante_id: (trabajadores.find(x => x.rut === d.rut) || {}).mandante_id || '',
       };
 
       const idx = data.findIndex(x => x.rut === d.rut);

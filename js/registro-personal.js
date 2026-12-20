@@ -639,7 +639,9 @@ async function guardarTrabajador(e){
    con el resumen antes de importar de verdad (ver
    abrirConfirmacionRegistroMasivo / confirmarImportacionMasiva).
    ════════════════════════════════════════════════════════ */
+let _loteDesdeArchivo = false;   // la plantilla trae Empresa y Cargo por fila
 function _loteCompleto(){
+  if(_loteDesdeArchivo) return true;
   const ep     = document.getElementById('lote-empresa-propia')?.value || '';
   let   cargo  = document.getElementById('lote-cargo')?.value || '';
   if(cargo === 'otro') cargo = document.getElementById('lote-cargo-otro')?.value.trim() || '';
@@ -670,10 +672,27 @@ function procesarExcel(event){
   reader.onload = function(e){
     try{
       const wb   = XLSX.read(e.target.result, {type:'binary', cellDates:true});
-      const ws   = wb.Sheets[wb.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json(ws, {defval:''});
+      const ws   = hojaDeDatosExcel(wb, 'RUT');
+      const rows = XLSX.utils.sheet_to_json(ws, {defval:''})
+        // filas sin RUT ni Nombre se ignoran (la plantilla trae la Empresa precargada en 500 filas)
+        .filter(r => String(r['RUT'] || r['Rut'] || r['rut'] || '').trim() || String(r['Nombre'] || r['NOMBRE'] || '').trim());
 
       if(!rows.length){ toast('\u26a0\ufe0f El archivo est\u00e1 vac\u00edo','error'); return; }
+
+      // ✅ 19-12-2026 — Plantilla nueva: Empresa Contratista y Cargo POR FILA.
+      // Si el archivo no trae esas columnas (plantilla antigua), se eligen
+      // en pantalla como antes.
+      const cabecera = Object.keys(rows[0] || {});
+      _loteDesdeArchivo = cabecera.includes('Empresa Contratista') && cabecera.includes('Cargo');
+      const _empresasActivas = (empresas_propias || []).filter(e => e.estado !== 'inactivo');
+      const _buscarEmpresaPropia = txt => {
+        const v = String(txt || '').trim().toLowerCase();
+        if(!v) return null;
+        return _empresasActivas.find(e => {
+          const rut = (e.rut || '').toLowerCase();
+          return (rut && v.includes(rut)) || [e.nombre, e.razon_social].filter(Boolean).some(n => n.toLowerCase() === v || v.startsWith(n.toLowerCase() + ' ·'));
+        }) || null;
+      };
 
       // ✅ Opción B (carga masiva): el Excel se valida completo ANTES de
       // pedir Empresa Contratista y Cargo — ese encabezado se pide recién
@@ -683,11 +702,13 @@ function procesarExcel(event){
       const norm = v => (v||'').toString().trim()
         .toLowerCase().replace(/^\w/, c => c.toUpperCase());
 
-      const mapNac   = {'chileno':'Chileno','colombiano':'Colombiano','peruano':'Peruano','boliviano':'Boliviano','venezolano':'Venezolano','ecuatoriano':'Ecuatoriano','haitiano':'Haitiano','argentino':'Argentino','otro':'Otro'};
+      const mapNac   = {'chilena':'Chileno','haitiana':'Haitiano','colombiana':'Colombiano','venezolana':'Venezolano','peruana':'Peruano','boliviana':'Boliviano','argentina':'Argentino','ecuatoriana':'Ecuatoriano','paraguaya':'Paraguayo','paraguayo':'Paraguayo','otra':'Otro','chileno':'Chileno','colombiano':'Colombiano','peruano':'Peruano','boliviano':'Boliviano','venezolano':'Venezolano','ecuatoriano':'Ecuatoriano','haitiano':'Haitiano','argentino':'Argentino','otro':'Otro'};
       const mapCivil = {'soltero':'Soltero','soltera':'Soltera','casado':'Casado','casada':'Casada','divorciado':'Divorciado','divorciada':'Divorciada','viudo':'Viudo','viuda':'Viuda','conviviente':'Conviviente'};
       const mapSexo  = {'hombre':'Hombre','masculino':'Hombre','m':'Hombre','mujer':'Mujer','femenino':'Mujer','f':'Mujer'};
       const mapAfp   = {'habitat':'Habitat','provida':'Provida','capital':'Capital','cuprum':'Cuprum','planvital':'Planvital','modelo':'Modelo','uno':'Uno','no cotiza':'No cotiza'};
       const mapSalud = {'fonasa':'Fonasa','banmedica':'Isapre Banm\u00e9dica','cruz blanca':'Isapre Cruz Blanca','colmena':'Isapre Colmena','consalud':'Isapre Consalud','esencial':'Isapre Esencial','vida tres':'Isapre Vida Tres','isapre banmedica':'Isapre Banm\u00e9dica','isapre cruz blanca':'Isapre Cruz Blanca','isapre colmena':'Isapre Colmena','isapre consalud':'Isapre Consalud'};
+
+      (typeof PREVIRED_ISAPRES !== 'undefined' ? PREVIRED_ISAPRES : []).forEach(n => { mapSalud[n.toLowerCase()] = n; mapSalud[n.toLowerCase().replace(/^isapre /,'')] = n; });
 
       const normalizar = (val, mapa) => {
         const key = (val||'').toString().trim().toLowerCase();
@@ -778,8 +799,10 @@ function procesarExcel(event){
         }
 
         const nacionalidad = normalizar(row['Nacionalidad'] || row['NACIONALIDAD'], mapNac);
-        const tipo_doc_migratorio   = (row['Tipo Doc. Migratorio']  || row['tipo_doc_migratorio']  || '').toString().trim();
-        const num_doc_migratorio    = (row['N° Doc. Migratorio']    || row['num_doc_migratorio']   || '').toString().trim();
+        const tipo_doc_migratorio   = (row['Situación Migratoria'] || row['Tipo Doc. Migratorio'] || row['tipo_doc_migratorio'] || '').toString().trim();
+        // N° de pasaporte o comprobante: solo cuenta en "Documento en trámite" u "Otro" (19-12-2026)
+        const num_doc_crudo         = (row['N° Pasaporte o Comprobante'] || row['N° Doc. Migratorio'] || row['num_doc_migratorio'] || '').toString().trim();
+        const num_doc_migratorio    = docMigratorioPideNumero(tipo_doc_migratorio) ? num_doc_crudo : '';
         const fecha_venc_migratorio = fmtFecha(row['Fecha Venc. Documento'] || row['fecha_venc_migratorio']);
 
         if(esNacionalidadExtranjera(nacionalidad)){
@@ -831,9 +854,10 @@ function procesarExcel(event){
           correo_electronico:correo_electronico,
           afiliacion_afp:    normalizar(row['AFP']  || row['afp'],   mapAfp),
           sistema_salud:     normalizar(row['Salud']|| row['salud'], mapSalud),
-          tipo_doc_migratorio:   tipo_doc_migratorio || null,
-          num_doc_migratorio:    num_doc_migratorio || null,
-          fecha_venc_migratorio: fecha_venc_migratorio || null,
+          // Si es chileno, lo que venga en las columnas migratorias se ignora
+          tipo_doc_migratorio:   esNacionalidadExtranjera(nacionalidad) ? (tipo_doc_migratorio || null) : null,
+          num_doc_migratorio:    esNacionalidadExtranjera(nacionalidad) ? (num_doc_migratorio || null) : null,
+          fecha_venc_migratorio: esNacionalidadExtranjera(nacionalidad) ? (fecha_venc_migratorio || null) : null,
           // ✅ Empresa Propia y Cargo ya NO se leen aquí — se piden al
           // final, en subirMasivo(), después de validar todo el Excel
           // (Opción B). Mandante y Faena tampoco existen aquí: ambos se
@@ -841,6 +865,23 @@ function procesarExcel(event){
           fecha_ingreso,
           estado:            'activo'
         };
+
+        if(_loteDesdeArchivo){
+          const ep = _buscarEmpresaPropia(row['Empresa Contratista']);
+          if(!ep){
+            errores.push({ fila, nombre, mensaje: row['Empresa Contratista'] ? `La empresa "${row['Empresa Contratista']}" no está registrada en Mis Empresas` : 'Falta la Empresa Contratista', correccion:'Elígela del menú desplegable de la plantilla (descarga una plantilla nueva si registraste la empresa después).' });
+            return;
+          }
+          const cargoTxt = (row['Cargo'] || '').toString().trim();
+          if(!cargoTxt){
+            errores.push({ fila, nombre, mensaje:'Falta el Cargo', correccion:'Elígelo del menú desplegable de la plantilla.' });
+            return;
+          }
+          const cat = cargoDelCatalogo(cargoTxt);
+          if(!cat) advertencias.push({ fila, nombre, mensaje:`El cargo "${cargoTxt}" no está en la lista`, correccion:'Se importa igual, pero sin descripción de labores para el contrato. Si es un error de tipeo, corrígelo en la ficha.' });
+          trabajador.empresa_propia_id = ep.id;
+          trabajador.funcion_cargo     = cat ? (sexo === 'Mujer' ? cat.f : cat.m) : cargoTxt;
+        }
 
         datosExcel.push(trabajador);
       });
@@ -857,7 +898,8 @@ function procesarExcel(event){
       thead.innerHTML = `<tr>
         <th>RUT</th><th>Nombre</th><th>Nacionalidad</th><th>F. Nacimiento</th><th>Sexo</th><th>Estado Civil</th>
         <th>Domicilio</th><th>Correo</th><th>AFP</th><th>Salud</th><th>F. Ingreso</th>
-        <th>Tipo Doc. Mig.</th><th>N° Doc. Mig.</th><th>Venc. Doc. Mig.</th>
+        ${_loteDesdeArchivo ? '<th>Empresa</th><th>Cargo</th>' : ''}
+        <th>Situación Mig.</th><th>N° Pasaporte / Comprob.</th><th>Venc. Doc. Mig.</th>
       </tr>`;
       tbody.innerHTML = datosExcel.map(t => {
         const estMig = t.fecha_venc_migratorio ? estadoDocumentoMigratorio(t.fecha_venc_migratorio) : null;
@@ -867,6 +909,7 @@ function procesarExcel(event){
         <td>${t.domicilio||'—'}</td><td>${t.correo_electronico||'—'}</td>
         <td>${t.afiliacion_afp||'—'}</td><td>${t.sistema_salud||'—'}</td>
         <td>${t.fecha_ingreso||'—'}</td>
+        ${_loteDesdeArchivo ? `<td>${(empresas_propias.find(e => e.id === t.empresa_propia_id) || {}).nombre || '—'}</td><td>${t.funcion_cargo || '—'}</td>` : ''}
         <td>${t.tipo_doc_migratorio||'—'}</td><td>${t.num_doc_migratorio||'—'}</td>
         <td>${estMig ? `<span style="color:${estMig.color};font-weight:600;">${estMig.emoji} ${estMig.texto}</span>` : '—'}</td>
       </tr>`;
@@ -878,6 +921,8 @@ function procesarExcel(event){
       document.getElementById('preview-count').textContent = countMsg;
       document.getElementById('seccion-preview').style.display = 'block';
       _renderAvisosImportacion(errores, advertencias);
+      const bloqueLote = document.getElementById('bloque-lote-encabezado');
+      if(bloqueLote) bloqueLote.style.display = _loteDesdeArchivo ? 'none' : '';
       _actualizarEstadoLote();
 
     } catch(err){
@@ -934,8 +979,8 @@ function subirMasivo(){
     toast('⚠️ Completa Empresa Contratista y Cargo antes de importar', 'error');
     return;
   }
-  const loteEmpresaPropia = document.getElementById('lote-empresa-propia').value;
-  let   loteCargo         = document.getElementById('lote-cargo').value;
+  const loteEmpresaPropia = _loteDesdeArchivo ? '' : document.getElementById('lote-empresa-propia').value;
+  let   loteCargo         = _loteDesdeArchivo ? '' : document.getElementById('lote-cargo').value;
   if(loteCargo === 'otro') loteCargo = document.getElementById('lote-cargo-otro').value.trim();
 
   // RP-013: si el archivo tiene filas con error, nunca se importa en silencio —
@@ -965,11 +1010,20 @@ function abrirConfirmacionRegistroMasivo(){
   const epObj = empresas_propias.find(e => e.id === _loteEmpresaPropiaPendiente);
   const total = datosExcel.length;
 
-  document.getElementById('conf-reg-masivo-empresa').textContent = epObj?.nombre || epObj?.razon_social || '—';
-  document.getElementById('conf-reg-masivo-cargo').textContent   = _loteCargoPendiente || '—';
+  if(_loteDesdeArchivo){
+    // Resumen por empresa y por cargo (vienen fila a fila en el Excel)
+    const contar = f => { const m = {}; datosExcel.forEach(t => { const k = f(t); m[k] = (m[k] || 0) + 1; });
+      return Object.entries(m).map(([k, n]) => `${k} (${n})`).join(' · '); };
+    document.getElementById('conf-reg-masivo-empresa').textContent = contar(t => { const e = empresas_propias.find(x => x.id === t.empresa_propia_id); return e?.nombre || e?.razon_social || '—'; });
+    document.getElementById('conf-reg-masivo-cargo').textContent   = contar(t => t.funcion_cargo || '—');
+    document.getElementById('conf-reg-masivo-frase').textContent   = 'Cada trabajador queda con la empresa y el cargo indicados en su fila del Excel.';
+  } else {
+    document.getElementById('conf-reg-masivo-empresa').textContent = epObj?.nombre || epObj?.razon_social || '—';
+    document.getElementById('conf-reg-masivo-cargo').textContent   = _loteCargoPendiente || '—';
+    document.getElementById('conf-reg-masivo-frase').textContent   =
+      `Los ${total} trabajador${total!==1?'es':''} ser${total!==1?'án':'á'} contratado${total!==1?'s':''} con este mismo cargo y las mismas condiciones.`;
+  }
   document.getElementById('conf-reg-masivo-total').textContent   = total;
-  document.getElementById('conf-reg-masivo-frase').textContent   =
-    `Los ${total} trabajador${total!==1?'es':''} ser${total!==1?'án':'á'} contratado${total!==1?'s':''} con este mismo cargo y las mismas condiciones.`;
 
   document.getElementById('modal-confirmacion-registro-masivo').style.display = 'flex';
 }
@@ -994,8 +1048,10 @@ function confirmarImportacionMasiva(){
     if(yaExiste){ omitidos++; return; }
     // Empresa Propia y Cargo recién se aplican ahora, con el encabezado
     // elegido al final (Opción B).
-    trabajador.empresa_propia_id = loteEmpresaPropia;
-    trabajador.funcion_cargo     = loteCargo;
+    if(!_loteDesdeArchivo){
+      trabajador.empresa_propia_id = loteEmpresaPropia;
+      trabajador.funcion_cargo     = loteCargo;
+    }
     // ✅ Fecha de registro (Punto 2 del reporte de Contratos) — mismo
     // criterio que el alta individual.
     trabajador.creado_en         = new Date().toISOString();
@@ -1119,6 +1175,10 @@ function onCambioTipoDocMig(){
   if(!grupo) return;
 
   grupo.style.display = tipo ? 'block' : 'none';
+  // N° de pasaporte/comprobante: solo "Documento en trámite" u "Otro". Si se
+  // oculta, el valor que ya tenía la ficha se conserva (no se borra).
+  const grupoNum = document.getElementById('grupo-num-doc-mig');
+  if(grupoNum) grupoNum.style.display = docMigratorioPideNumero(tipo) ? '' : 'none';
   if(nota) nota.style.display = tipo === 'Residencia Definitiva' ? 'block' : 'none';
 
   const obligatoria = _fechaVencMigratorioObligatoria(tipo);

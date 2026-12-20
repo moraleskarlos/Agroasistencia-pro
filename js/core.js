@@ -451,6 +451,21 @@ function _colacionMinutosContrato(contrato){
   return parseInt(raw) || 0;
 }
 
+/* ✅ 19-12-2026 — al subir un Excel se lee la hoja que trae la columna
+   indicada (ej. "RUT"), no la primera: las plantillas traían primero la
+   hoja de instrucciones y el sistema leía esa. */
+function hojaDeDatosExcel(wb, columna){
+  for(const nombre of wb.SheetNames){
+    const filas = XLSX.utils.sheet_to_json(wb.Sheets[nombre], { header: 1, defval: '' });
+    if((filas[0] || []).some(h => String(h).trim().toLowerCase() === columna.toLowerCase())) return wb.Sheets[nombre];
+  }
+  return wb.Sheets[wb.SheetNames[0]];
+}
+
+/* ✅ 19-12-2026 — el N° de documento solo se pide cuando el trabajador aún
+   no tiene cédula chilena (su RUT ya identifica a quien la tiene). */
+function docMigratorioPideNumero(tipo){ return tipo === 'Documento en trámite' || tipo === 'Otro'; }
+
 function esNacionalidadExtranjera(nacionalidad){
   return !!nacionalidad && nacionalidad !== 'Chileno' && nacionalidad !== 'Chilena';
 }

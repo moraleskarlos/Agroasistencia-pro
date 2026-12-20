@@ -199,7 +199,7 @@ function cerrarMes(){
   });
 
   if(problemas.length){
-    alert(`⚠️ No se puede cerrar el mes todavía. Faltan resolver ${problemas.length} caso(s):\n\n${problemas.join('\n')}\n\nRevisá "Generar Liquidaciones" para verlos con el semáforo y los avisos.`);
+    alert(`⚠️ No se puede cerrar el mes todavía. Faltan resolver ${problemas.length} caso(s):\n\n${problemas.join('\n')}\n\nRevisa "Generar Liquidaciones" para verlos con el semáforo y los avisos.`);
     return;
   }
 

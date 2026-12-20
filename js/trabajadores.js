@@ -463,7 +463,7 @@ function _renderDatosPersonalesPerfil(t, contenedorId){
         <i class="ti ti-id"></i> Situación migratoria
       </div>
       ${fila('Tipo de documento', t.tipo_doc_migratorio)}
-      ${fila('N° documento', t.num_doc_migratorio)}
+      ${fila('N° pasaporte o comprobante', t.num_doc_migratorio)}
       ${fila('Vencimiento', t.fecha_venc_migratorio ? fmtFecha(t.fecha_venc_migratorio) : null)}
       <div style="padding:8px 0;">${_badgeSemaforo(semaforo, t.fecha_venc_migratorio)}</div>`;
   }

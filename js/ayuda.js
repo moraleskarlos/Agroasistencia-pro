@@ -5,6 +5,7 @@
 
 /* ── 1. CONTENIDO DE AYUDA POR MÓDULO ─────────────────── */
 /* Diseño 2.0 (19-12-2026): contenido reescrito para los 18 módulos actuales. */
+/* Diseño 2.0 (19-12-2026): contenido reescrito para los 18 módulos actuales. */
 const AYUDA_CONTENIDO = {
   "dashboard": {
     "titulo": "📊 Dashboard",
@@ -89,7 +90,7 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "📋",
         "titulo": "Paso a paso",
-        "contenido": "<ol><li>En <strong>Mis Empresas</strong>, usa <strong>Nueva Empresa</strong> y completa razón social, RUT, representante legal, dirección y ciudad. Estos datos salen en contratos, liquidaciones y finiquitos.</li><li>En <strong>Empresas Mandantes</strong>, usa <strong>Nuevo Mandante</strong> para cada cliente donde trabajan tus cuadrillas.</li><li>Al registrar un trabajador, lo asocias a una empresa empleadora y a una mandante.</li></ol>"
+        "contenido": "<ol><li>En <strong>Mis Empresas</strong>, usa <strong>Nueva Empresa</strong> y completa razón social, RUT, representante legal, dirección y ciudad. Estos datos salen en contratos, liquidaciones y finiquitos.</li><li>En <strong>Empresas Mandantes</strong>, usa <strong>Nuevo Mandante</strong> para cada cliente donde trabajan tus cuadrillas.</li><li>Al registrar un trabajador eliges su empresa empleadora. La empresa mandante se le asigna al generar su contrato.</li></ol>"
       },
       {
         "icono": "💡",
@@ -125,7 +126,7 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "📋",
         "titulo": "Paso a paso",
-        "contenido": "<ul><li><strong>Registro Individual:</strong> completa la ficha (datos personales, previsión, cargo, empresa y mandante). A la derecha ves la <strong>Ficha en vivo</strong> para revisar antes de guardar.</li><li><strong>Registro Masivo:</strong> descarga la plantilla Excel, llénala con la cuadrilla, elige el cargo y la empresa, y súbela. El sistema muestra una vista previa; si algo quedó mal, usa <strong>No, deshacer</strong>.</li></ul>"
+        "contenido": "<ul><li><strong>Registro Individual:</strong> completa la ficha (datos personales, previsión, cargo y empresa contratista). A la derecha ves la <strong>Ficha en vivo</strong> para revisar antes de guardar. La empresa mandante se asigna después, al generar el contrato.</li><li><strong>Registro Masivo:</strong> usa <strong>Descargar plantilla Excel</strong>. La plantilla trae menús desplegables (empresa, cargo, nacionalidad, sexo, estado civil, AFP, salud y situación migratoria), así que no hay que escribir esos datos. Puedes mezclar empresas y cargos en un mismo archivo. Súbela, revisa la vista previa y confirma; si algo quedó mal, usa <strong>No, deshacer</strong>.</li></ul>"
       },
       {
         "icono": "🔎",
@@ -135,7 +136,7 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "💡",
         "titulo": "Consejo",
-        "contenido": "Registra a los trabajadores extranjeros con la fecha de vencimiento de su documento migratorio: el sistema te avisará antes de que venza."
+        "contenido": "Registra a los trabajadores extranjeros con su situación migratoria y la fecha de vencimiento del documento: el sistema te avisará antes de que venza. El N° de pasaporte o comprobante solo se pide cuando el documento está en trámite."
       },
       {
         "icono": "🔗",
@@ -147,6 +148,10 @@ const AYUDA_CONTENIDO = {
       {
         "p": "¿Qué pasa si registro dos veces el mismo RUT?",
         "r": "El sistema lo detecta y no deja duplicarlo."
+      },
+      {
+        "p": "En la plantilla, ¿por qué algunas celdas se ven grises o amarillas?",
+        "r": "Gris: no se llenan (por ejemplo, los datos migratorios de un trabajador chileno). Amarillo: falta un dato obligatorio para ese trabajador extranjero."
       },
       {
         "p": "¿Puedo corregir el RUT después?",
@@ -612,7 +617,7 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "📋",
         "titulo": "Paso a paso",
-        "contenido": "<ul><li><strong>Asistencia del Día:</strong> marcaciones de hoy (las de la App con QR y las manuales). Si alguien marcó mal, usa <strong>Corregir</strong>: pide el motivo y guarda el historial. Al final de la jornada, <strong>Cerrar turno</strong> registra la salida de quienes quedaron abiertos.</li><li><strong>Registro Manual:</strong> para cargar a un trabajador a mano o subir un Excel con varios cuando no se usó la App.</li><li><strong>Planilla del mes:</strong> elige la empresa mandante y revisa el mes completo. Busca por trabajador o por día; al hacer clic en un día ves cuántos vinieron y cuántos faltaron, con la lista en una ventana.</li></ul>"
+        "contenido": "<ul><li><strong>Asistencia del Día:</strong> marcaciones de hoy (las de la App con QR y las manuales). Si alguien marcó mal, usa <strong>Corregir</strong>: pide el motivo y guarda el historial. Al final de la jornada, <strong>Cerrar turno</strong> registra la salida de quienes quedaron abiertos.</li><li><strong>Registro Manual:</strong> para cargar a un trabajador a mano, o descargar la plantilla y subir un Excel con varios cuando no se usó la App. Las horas se escriben como 8:00 o 08:00.</li><li><strong>Planilla del mes:</strong> elige la empresa mandante y revisa el mes completo. Busca por trabajador o por día; al hacer clic en un día ves cuántos vinieron y cuántos faltaron, con la lista en una ventana.</li></ul>"
       },
       {
         "icono": "🔎",

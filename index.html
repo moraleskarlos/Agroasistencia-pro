@@ -244,9 +244,9 @@
         </select>
       </div>
 
-      <div class="form-group">
-        <label>Número de documento</label>
-        <input type="text" id="m-num-doc-mig" placeholder="Ej: 123456789">
+      <div class="form-group" id="grupo-num-doc-mig" style="display:none;">
+        <label for="m-num-doc-mig">N° de pasaporte o comprobante de trámite</label>
+        <input type="text" id="m-num-doc-mig" placeholder="Ej: pasaporte o N° de solicitud">
       </div>
     </div>
 
@@ -453,6 +453,7 @@
               <div id="preview-avisos" style="margin-bottom:10px;"></div>
               <div class="tabla-wrap" style="max-height:240px;overflow-y:auto;margin-bottom:14px;"><table class="tabla" id="tabla-excel"><thead></thead><tbody></tbody></table></div>
 
+              <div id="bloque-lote-encabezado">
               <div style="font-size:11px;font-weight:700;color:var(--texto3);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:8px;border-top:1px solid var(--borde);padding-top:14px;">Asignar a toda la cuadrilla</div>
               <div class="fila-compacta" style="margin-bottom:10px;">
                 <div class="form-group"><label>Empresa Contratista *</label>
@@ -488,9 +489,11 @@
                 <i class="ti ti-info-circle"></i> Todos los trabajadores válidos de este archivo quedarán asignados a la Empresa y Cargo elegidos aquí. La Empresa Mandante y la Faena se definen después, al generar sus Contratos.
               </div>
 
+              </div><!-- /bloque-lote-encabezado (se oculta si el Excel trae Empresa y Cargo por fila) -->
+
               <div style="display:flex;justify-content:flex-end;gap:8px;">
                 <button class="btn btn-secondary btn-sm" onclick="cancelarMasivo()"><i class="ti ti-x"></i> Cancelar</button>
-                <button class="btn btn-primary btn-sm" id="btn-subir-masivo" onclick="subirMasivo()" disabled><i class="ti ti-cloud-upload"></i> Subir a la nube</button>
+                <button class="btn btn-primary btn-sm" id="btn-subir-masivo" onclick="subirMasivo()" disabled><i class="ti ti-user-plus"></i> Importar trabajadores</button>
               </div>
           </div>
         </div><!-- /sub-tab-reg-masivo -->

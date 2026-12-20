@@ -278,7 +278,7 @@
       </div>
       <div style="flex:1;">
         <div class="home-btn-titulo">Registrar ingreso</div>
-        <div class="home-btn-sub">Elegí la hora y escaneá</div>
+        <div class="home-btn-sub">Elige la hora y escanea</div>
       </div>
       <i class="ti ti-chevron-right" style="color:var(--texto3);"></i>
     </button>
@@ -416,7 +416,7 @@
     </div>
 
     <div style="font-size:13px;color:var(--texto3);text-align:center;margin-bottom:8px;">
-      Tocá un trabajador para corregir o borrar su marcación de hoy
+      Toca un trabajador para corregir o borrar su marcación de hoy
     </div>
 
     <div id="lista-gestion"></div>
@@ -1189,7 +1189,7 @@ function renderListaSalidaTodos(){
 
 function confirmarSalida(){
   const horaSalida = document.getElementById('hora-salida-elegida').value;
-  if(!horaSalida){ sonidoAlerta(); mostrarResultado('warn', 'Elegí la hora de salida', '', 'resultado-salida'); return; }
+  if(!horaSalida){ sonidoAlerta(); mostrarResultado('warn', 'Elige la hora de salida', '', 'resultado-salida'); return; }
 
   let ruts;
   if(_modoSalida === 'todos'){
@@ -1200,7 +1200,7 @@ function confirmarSalida(){
 
   if(!ruts.length){
     sonidoAlerta();
-    mostrarResultado('warn', 'Nada para cerrar', _modoSalida==='todos' ? 'No hay trabajadores activos' : 'Seleccioná al menos uno', 'resultado-salida');
+    mostrarResultado('warn', 'Nada para cerrar', _modoSalida==='todos' ? 'No hay trabajadores activos' : 'Selecciona al menos uno', 'resultado-salida');
     return;
   }
 

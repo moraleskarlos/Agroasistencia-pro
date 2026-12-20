@@ -104,101 +104,176 @@ function exportarExtranjerosExcel(){
   toast('⬇️ Nómina de extranjeros exportada','exito');
 }
 
-/* ── 2. PLANTILLA EXCEL PARA CARGA MASIVA ──────────────── */
-function descargarPlantilla(){
+/* ── 2. PLANTILLA EXCEL PARA CARGA MASIVA DE TRABAJADORES ──
+   ✅ 19-12-2026 — Plantilla con MENÚS DESPLEGABLES (ExcelJS: la versión
+   gratuita de SheetJS no escribe validaciones de datos). Empresa
+   contratista y Cargo van POR FILA (se pueden mezclar en un archivo); si
+   hay una sola empresa registrada, viene completa. Columnas migratorias:
+   grises si es chileno, amarillas si falta un dato obligatorio. ExcelJS se
+   descarga solo al pedir la plantilla; si no carga (sin internet), se
+   entrega la plantilla simple de siempre. */
+const PLANTILLA_FILAS = 500;
+const NACIONALIDADES_PLANTILLA = ['Chileno','Haitiano','Colombiano','Venezolano','Peruano','Boliviano','Argentino','Paraguayo','Ecuatoriano','Otro'];  // mismos valores que la ficha
+const AFP_PLANTILLA   = ['Capital','Cuprum','Habitat','Modelo','Planvital','Provida','Uno','No cotiza'];
+const SALUD_PLANTILLA = () => ['Fonasa', ...(typeof PREVIRED_ISAPRES !== 'undefined' ? PREVIRED_ISAPRES : ['Isapre Banmédica','Isapre Colmena','Isapre Consalud','Isapre Cruz Blanca'])];  // con nombre de isapre (Previred lo exige)
+const SITUACION_MIG_PLANTILLA = ['Residencia Temporal','Residencia Definitiva','Prórroga / Ampliación de Residencia (180 días)','Documento en trámite','Otro'];
+const COLS_PLANTILLA = [
+  ['RUT',14],['Nombre',30],['Nacionalidad',14],['Fecha Nacimiento',16],['Sexo',10],['Estado Civil',14],
+  ['Domicilio',30],['Correo',26],['AFP',12],['Salud',18],['Fecha Ingreso',14],
+  ['Empresa Contratista',34],['Cargo',30],['Situación Migratoria',30],['N° Pasaporte o Comprobante',24],['Fecha Venc. Documento',20],
+];
+
+/* Texto de cada empresa propia en la lista: "Nombre · RUT" (el RUT evita confusiones). */
+function _textoEmpresaPlantilla(ep){ return `${ep.nombre || ep.razon_social || 'Empresa'}${ep.rut ? ' · ' + ep.rut : ''}`; }
+
+function _cargarExcelJS(){
+  if(window.ExcelJS) return Promise.resolve(window.ExcelJS);
+  return new Promise((ok, mal) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+    s.onload = () => window.ExcelJS ? ok(window.ExcelJS) : mal(new Error('ExcelJS no disponible'));
+    s.onerror = () => mal(new Error('ExcelJS no disponible'));
+    document.head.appendChild(s);
+  });
+}
+
+async function descargarPlantilla(){
+  const eps = (typeof empresas_propias !== 'undefined' ? empresas_propias : []).filter(e => e.estado !== 'inactivo');
+  if(!eps.length){ toast('⚠️ Primero registra tu empresa en Empresas → Mis Empresas', 'error'); return; }
+  let ExcelJS;
+  try{ ExcelJS = await _cargarExcelJS(); }
+  catch{ toast('⚠️ Sin conexión para armar los menús desplegables — se descarga la plantilla simple', 'error'); return _descargarPlantillaSimple(eps); }
+
+  const wb = new ExcelJS.Workbook();
+  const cargos = (typeof CATALOGO_CARGOS !== 'undefined' ? CATALOGO_CARGOS : []).flatMap(c => c.m === c.f ? [c.m] : [c.m, c.f]);
+  const civiles = (typeof ESTADO_CIVIL_PARES !== 'undefined' ? ESTADO_CIVIL_PARES.flat() : ['Soltero','Soltera','Casado','Casada','Divorciado','Divorciada','Viudo','Viuda']);
+  const listas = {
+    Nacionalidad: NACIONALIDADES_PLANTILLA, Sexo: ['Hombre','Mujer'], 'Estado Civil': civiles,
+    AFP: AFP_PLANTILLA, Salud: SALUD_PLANTILLA(), 'Empresa Contratista': eps.map(_textoEmpresaPlantilla),
+    Cargo: cargos, 'Situación Migratoria': SITUACION_MIG_PLANTILLA,
+  };
+
+  // Hoja 1 — Datos (primera: es la que se llena y la que lee el sistema)
+  const ws = wb.addWorksheet('Datos', { views: [{ state: 'frozen', ySplit: 1 }] });
+  ws.columns = COLS_PLANTILLA.map(([h, w]) => ({ header: h, key: h, width: w }));
+  const cab = ws.getRow(1);
+  cab.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  cab.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F5E6E' } };
+  cab.alignment = { vertical: 'middle', wrapText: true }; cab.height = 32;
+  const col = h => COLS_PLANTILLA.findIndex(c => c[0] === h) + 1;
+  const letra = h => ws.getColumn(col(h)).letter;
+
+  // Hoja oculta con las listas de los menús
+  const wl = wb.addWorksheet('Listas', { state: 'veryHidden' });
+  Object.entries(listas).forEach(([nombre, valores], i) => {
+    const c = wl.getColumn(i + 1); c.values = [nombre, ...valores];
+  });
+  const rango = nombre => { const i = Object.keys(listas).indexOf(nombre) + 1; const L = wl.getColumn(i).letter;
+    return `Listas!$${L}$2:$${L}$${listas[nombre].length + 1}`; };
+
+  const ultima = PLANTILLA_FILAS + 1;
+  for(let r = 2; r <= ultima; r++){
+    Object.keys(listas).forEach(nombre => {
+      ws.getCell(`${letra(nombre)}${r}`).dataValidation = {
+        type: 'list', allowBlank: true, formulae: [rango(nombre)],
+        showErrorMessage: true, errorStyle: 'stop', errorTitle: nombre,
+        error: `Elige ${nombre === 'Cargo' ? 'un cargo' : 'un valor'} de la lista desplegable.`,
+      };
+    });
+    ['Fecha Nacimiento','Fecha Ingreso','Fecha Venc. Documento'].forEach(h => { ws.getCell(`${letra(h)}${r}`).numFmt = 'dd-mm-yyyy'; });
+    if(eps.length === 1) ws.getCell(`${letra('Empresa Contratista')}${r}`).value = listas['Empresa Contratista'][0];
+  }
+
+  // Colores automáticos de las columnas migratorias
+  const N = letra('Nacionalidad'), S = letra('Situación Migratoria'), D = letra('N° Pasaporte o Comprobante'), V = letra('Fecha Venc. Documento');
+  const gris = { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFE6E8EB' } };
+  const amarillo = { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFFDE68A' } };
+  ws.addConditionalFormatting({ ref: `${S}2:${V}${ultima}`, rules: [
+    { type: 'expression', priority: 1, formulae: [`$${N}2="Chileno"`], style: { fill: gris } } ] });
+  ws.addConditionalFormatting({ ref: `${S}2:${S}${ultima}`, rules: [
+    { type: 'expression', priority: 2, formulae: [`AND($${N}2<>"",$${N}2<>"Chileno",$${S}2="")`], style: { fill: amarillo } } ] });
+  ws.addConditionalFormatting({ ref: `${D}2:${D}${ultima}`, rules: [
+    { type: 'expression', priority: 3, formulae: [`AND($${N}2<>"",$${N}2<>"Chileno",$${S}2<>"Documento en trámite",$${S}2<>"Otro")`], style: { fill: gris } } ] });
+  ws.addConditionalFormatting({ ref: `${V}2:${V}${ultima}`, rules: [
+    { type: 'expression', priority: 4, formulae: [`AND($${N}2<>"Chileno",OR($${S}2="Residencia Temporal",$${S}2="Prórroga / Ampliación de Residencia (180 días)"),$${V}2="")`], style: { fill: amarillo } } ] });
+
+  // Hoja 2 — Instrucciones y ejemplo
+  const wi = wb.addWorksheet('Instrucciones');
+  wi.getColumn(1).width = 120;
+  [
+    ['Cómo llenar esta plantilla', true],
+    ['1. Llena la hoja "Datos": una fila por trabajador. No cambies el nombre de las columnas.'],
+    ['2. Las columnas con flecha ▾ tienen un menú desplegable: elige el valor de la lista (no se puede escribir otro).'],
+    [eps.length === 1 ? '3. La Empresa Contratista ya viene completa con tu empresa.' : '3. Elige la Empresa Contratista de cada trabajador. Puedes mezclar empresas en un mismo archivo.'],
+    ['4. Elige el Cargo de cada trabajador: el cargo trae su descripción de labores, que se copia al contrato. Puedes mezclar cargos.'],
+    ['5. Fechas: escríbelas como 15-05-1990 (día-mes-año).'],
+    ['6. Trabajadores extranjeros: completa Situación Migratoria y, si es Residencia Temporal o Prórroga, la Fecha Venc. Documento (la celda se pinta amarilla si falta).'],
+    ['   El N° de pasaporte o comprobante solo se pide si la situación es "Documento en trámite" u "Otro". Si es chileno, deja las columnas migratorias en blanco (se ven en gris).'],
+    ['7. La Empresa Mandante no va aquí: se asigna al generar el contrato de cada trabajador.'],
+    ['8. Guarda el archivo y súbelo en Registro de Personal → Registro Masivo. Verás una vista previa antes de confirmar.'],
+    [''],
+    ['Ejemplo de fila (no lo copies en la hoja Datos):', true],
+    ['12.345.678-5 · Juan Pérez González · Chileno · 15-05-1990 · Hombre · Soltero · Av. Principal 123, Curicó · juan@gmail.com · Habitat · Fonasa · 10-01-2026 · ' + listas['Empresa Contratista'][0] + ' · Cosechero'],
+  ].forEach(([t, negrita]) => { const r = wi.addRow([t]); if(negrita) r.font = { bold: true, size: 13 }; r.alignment = { wrapText: true }; });
+
+  const buf = await wb.xlsx.writeBuffer();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  a.download = 'Plantilla_Trabajadores.xlsx';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast('⬇️ Plantilla descargada — llena la hoja "Datos"', 'exito');
+}
+
+/* Respaldo sin internet: misma estructura de columnas, sin menús. */
+function _descargarPlantillaSimple(eps){
   const wb = XLSX.utils.book_new();
-
-  /* Hoja 0: Instrucciones — deja explícita la regla de cuadrilla homogénea
-     ANTES de que el usuario llene el archivo, para evitar el error de mezclar
-     Empresas/Cargos distintos en un mismo archivo. */
-  const instrucciones = [
-    { ' ':'Esta plantilla es para UNA cuadrilla: todos los trabajadores del archivo quedarán con la MISMA Empresa Contratista y el MISMO Cargo.' },
-    { ' ':'La Empresa y el Cargo se eligen en pantalla, después de subir el archivo — no van en este Excel.' },
-    { ' ':'La Empresa Mandante y la Faena NO se piden acá — se definen después, al generar el Contrato de cada trabajador.' },
-    { ' ':'¿Necesitás mezclar distintas Empresas, Mandantes o Cargos? Usá un archivo separado por cada combinación.' },
-    { ' ':'Completá los datos de cada trabajador en la hoja "1. Datos". La hoja "2. Valores válidos" indica el formato exacto de cada columna.' },
+  const fila = {}; COLS_PLANTILLA.forEach(([h]) => fila[h] = '');
+  if(eps.length === 1) fila['Empresa Contratista'] = _textoEmpresaPlantilla(eps[0]);
+  const ws = XLSX.utils.json_to_sheet([fila]);
+  ws['!cols'] = COLS_PLANTILLA.map(([, w]) => ({ wch: w }));
+  XLSX.utils.book_append_sheet(wb, ws, 'Datos');
+  const valores = [
+    { Columna:'Nacionalidad', Valores: NACIONALIDADES_PLANTILLA.join(' · ') },
+    { Columna:'Sexo', Valores:'Hombre · Mujer' },
+    { Columna:'AFP', Valores: AFP_PLANTILLA.join(' · ') },
+    { Columna:'Salud', Valores: SALUD_PLANTILLA().join(' · ') },
+    { Columna:'Empresa Contratista', Valores: eps.map(_textoEmpresaPlantilla).join(' · ') },
+    { Columna:'Cargo', Valores: (typeof CATALOGO_CARGOS !== 'undefined' ? CATALOGO_CARGOS.map(c => c.m).join(' · ') : '') },
+    { Columna:'Situación Migratoria', Valores: SITUACION_MIG_PLANTILLA.join(' · ') + ' (solo extranjeros)' },
   ];
-  const ws0 = XLSX.utils.json_to_sheet(instrucciones, {skipHeader:true});
-  ws0['!cols'] = [{wch:110}];
-  XLSX.utils.book_append_sheet(wb, ws0, '0. Instrucciones');
-
-  /* Hoja 1: Ejemplo con trabajador de muestra */
-  const ejemplo = [{
-    'RUT':               '12.345.678-9',
-    'Nombre':            'Juan Pérez González',
-    'Nacionalidad':      'Chileno',
-    'Fecha Nacimiento':  '1990-05-15',
-    'Sexo':              'Hombre',
-    'Estado Civil':      'Soltero',
-    'Domicilio':         'Av. Principal 123, Curicó',
-    'Correo':            'juan.perez@gmail.com',
-    'AFP':               'Habitat',
-    'Salud':             'Fonasa',
-    'Fecha Ingreso':     '2026-01-10',
-    'Tipo Doc. Migratorio':  '',
-    'N° Doc. Migratorio':    '',
-    'Fecha Venc. Documento': '',
-  }];
-  const ws1 = XLSX.utils.json_to_sheet(ejemplo);
-  ws1['!cols'] = [
-    {wch:14},{wch:24},{wch:12},{wch:16},{wch:10},{wch:12},
-    {wch:28},{wch:26},{wch:10},{wch:10},{wch:14},
-    {wch:22},{wch:16},{wch:18}
-  ];
-  XLSX.utils.book_append_sheet(wb, ws1, '1. Datos');
-
-  /* Hoja 2: Diccionario de valores válidos */
-  const dict = [
-    { Campo:'RUT',              'Formato / Valores aceptados':'12.345.678-9  (con puntos y guión)',                                                                   Obligatorio:'Sí',  Ejemplo:'12.345.678-9' },
-    { Campo:'Nombre',           'Formato / Valores aceptados':'Nombre completo',                                                                                       Obligatorio:'Sí',  Ejemplo:'Juan Pérez González' },
-    { Campo:'Nacionalidad',     'Formato / Valores aceptados':'Chileno · Colombiano · Peruano · Boliviano · Venezolano · Ecuatoriano · Haitiano · Argentino · Otro',   Obligatorio:'Sí',  Ejemplo:'Chileno' },
-    { Campo:'Fecha Nacimiento', 'Formato / Valores aceptados':'AAAA-MM-DD  (también se acepta DD-MM-AAAA)',                                                                                            Obligatorio:'Sí',  Ejemplo:'1990-05-15' },
-    { Campo:'Sexo',             'Formato / Valores aceptados':'Hombre · Mujer',                                                                                        Obligatorio:'Sí',  Ejemplo:'Hombre' },
-    { Campo:'Estado Civil',     'Formato / Valores aceptados':'Soltero · Casado · Divorciado · Viudo · Conviviente',                                                   Obligatorio:'Sí',  Ejemplo:'Soltero' },
-    { Campo:'Domicilio',        'Formato / Valores aceptados':'Texto libre (calle, número, ciudad)',                                                                    Obligatorio:'Sí',  Ejemplo:'Av. Principal 123, Curicó' },
-    { Campo:'Correo',           'Formato / Valores aceptados':'correo@dominio.com',                                                                                    Obligatorio:'No',  Ejemplo:'juan@gmail.com' },
-    { Campo:'AFP',              'Formato / Valores aceptados':'Habitat · Provida · Capital · Cuprum · Planvital · Modelo · Uno · No cotiza',                           Obligatorio:'Sí',  Ejemplo:'Habitat' },
-    { Campo:'Salud',            'Formato / Valores aceptados':'Fonasa · Isapre Banmédica · Isapre Cruz Blanca · Isapre Colmena · Isapre Consalud · Isapre Esencial',  Obligatorio:'Sí',  Ejemplo:'Fonasa' },
-    { Campo:'Fecha Ingreso',    'Formato / Valores aceptados':'AAAA-MM-DD  (también se acepta DD-MM-AAAA)',                                                                                            Obligatorio:'Sí',  Ejemplo:'2026-01-10' },
-    { Campo:'Tipo Doc. Migratorio',  'Formato / Valores aceptados':'Residencia Temporal · Residencia Definitiva · Prórroga / Ampliación de Residencia (180 días) · Documento en trámite · Otro', Obligatorio:'Solo si no es chileno', Ejemplo:'Residencia Temporal' },
-    { Campo:'N° Doc. Migratorio',    'Formato / Valores aceptados':'Texto libre',                                                                                      Obligatorio:'Solo si no es chileno', Ejemplo:'123456789' },
-    { Campo:'Fecha Venc. Documento', 'Formato / Valores aceptados':'AAAA-MM-DD  (también se acepta DD-MM-AAAA)',                                                                                       Obligatorio:'Solo si Residencia Temporal o Prórroga/Ampliación', Ejemplo:'2026-12-31' },
-  ];
-  const ws2 = XLSX.utils.json_to_sheet(dict);
-  ws2['!cols'] = [{wch:16},{wch:70},{wch:12},{wch:26}];
-  XLSX.utils.book_append_sheet(wb, ws2, '2. Valores válidos');
-
+  const wv = XLSX.utils.json_to_sheet(valores); wv['!cols'] = [{wch:22},{wch:120}];
+  XLSX.utils.book_append_sheet(wb, wv, 'Valores válidos');
   XLSX.writeFile(wb, 'Plantilla_Trabajadores.xlsx');
-  toast('⬇️ Plantilla descargada — revisa las 3 hojas','exito');
 }
 
 /* ── 2b. PLANTILLA EXCEL PARA CARGA MASIVA DE ASISTENCIA ── */
 function descargarPlantillaAsistencia(){
   const wb = XLSX.utils.book_new();
 
-  const instrucciones = [
-    { ' ':'Esta plantilla es para cargar marcaciones de asistencia cuando no fue posible registrarlas con la App (sin teléfono disponible, corte de luz, etc.).' },
-    { ' ':'El RUT debe corresponder a un trabajador YA registrado en el sistema.' },
-    { ' ':'La Fecha va en formato AAAA-MM-DD o DD-MM-AAAA. La Hora Entrada y Hora Salida en formato HH:MM (24 horas).' },
-    { ' ':'La Hora Salida es opcional — si se deja vacía, la marcación queda como jornada activa (sin cerrar), igual que si se marcara solo la entrada desde la App.' },
-    { ' ':'Si ya existe una marcación para ese RUT y esa Fecha, la carga la sobrescribe — revisá la vista previa antes de confirmar.' },
-  ];
-  const ws0 = XLSX.utils.json_to_sheet(instrucciones, {skipHeader:true});
-  ws0['!cols'] = [{wch:110}];
-  XLSX.utils.book_append_sheet(wb, ws0, '0. Instrucciones');
-
-  const ejemplo = [{
-    'RUT':          '12.345.678-9',
-    'Fecha':        '2026-08-09',
-    'Hora Entrada': '08:00',
-    'Hora Salida':  '17:00',
-  }];
+  // ✅ 19-12-2026 — la hoja de datos va PRIMERO (antes iba la de
+  // instrucciones y el sistema leía esa al subir el archivo).
+  const ejemplo = [{ 'RUT': '', 'Fecha': '', 'Hora Entrada': '', 'Hora Salida': '' }];
   const ws1 = XLSX.utils.json_to_sheet(ejemplo);
   ws1['!cols'] = [{wch:14},{wch:14},{wch:14},{wch:14}];
-  XLSX.utils.book_append_sheet(wb, ws1, '1. Marcaciones');
+  XLSX.utils.book_append_sheet(wb, ws1, 'Marcaciones');
+
+  const instrucciones = [
+    { ' ':'Usa esta plantilla para cargar la asistencia cuando no se marcó con la App (sin teléfono, sin señal, la contratista no usa la App, etc.).' },
+    { ' ':'Llena la hoja "Marcaciones": una fila por trabajador y día. No cambies el nombre de las columnas.' },
+    { ' ':'RUT: debe ser de un trabajador ya registrado en el sistema. Ejemplo: 12.345.678-5' },
+    { ' ':'Fecha: 15-12-2026 (día-mes-año) o 2026-12-15. No se aceptan fechas futuras.' },
+    { ' ':'Hora Entrada y Hora Salida: 8:00, 08:00 o 17:30 (formato 24 horas). La Hora Salida es opcional: si la dejas vacía, la jornada queda abierta.' },
+    { ' ':'Si ese trabajador ya tenía una marcación ese día, se reemplaza y la anterior queda guardada en su historial.' },
+    { ' ':'Al cargar un día que en la Planilla del mes estaba "Sin marcaciones — revisar", ese día se completa solo.' },
+    { ' ':'El trabajador debe tener contrato (empresa mandante asignada) para aparecer en la Planilla del mes.' },
+  ];
+  const ws0 = XLSX.utils.json_to_sheet(instrucciones, {skipHeader:true});
+  ws0['!cols'] = [{wch:120}];
+  XLSX.utils.book_append_sheet(wb, ws0, 'Instrucciones');
 
   XLSX.writeFile(wb, 'Plantilla_Asistencia.xlsx');
-  toast('⬇️ Plantilla descargada','exito');
+  toast('⬇️ Plantilla descargada — llena la hoja "Marcaciones"','exito');
 }
 
 /* ── 3. ASISTENCIA EXCEL ───────────────────────────────── */
