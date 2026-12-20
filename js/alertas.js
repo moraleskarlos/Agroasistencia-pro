@@ -170,6 +170,22 @@ function calcularAlertas(){
       () => irA('prevision')));
   }
 
+  // ✅ 19-12-2026 — días laborales en que NADIE de una empresa mandante marcó
+  // (mes en curso, hasta ayer). No se cuentan como falta hasta resolverlos en
+  // Asistencia → Planilla del mes (faena suspendida / cargar / todos faltaron).
+  if(typeof diasSinMarcacionPendientes === 'function'){
+    const ymHoy = _planHoyISO().slice(0, 7);
+    (empresas || []).filter(e => e.estado !== 'inactivo').forEach(e => {
+      const id = e.id || e.rut;
+      const pend = diasSinMarcacionPendientes(id, ymHoy);
+      if(!pend.length) return;
+      alertas.push(_alerta('importante', 'Asistencia', `dias_sin_marca_${id}_${ymHoy}_${pend.length}`,
+        `${e.nombre}: ${pend.length} día${pend.length > 1 ? 's' : ''} sin marcaciones`,
+        `Nadie marcó asistencia en ${pend.map(f => fmtFecha(f).slice(0, 5)).join(', ')}. Resuélvelos en Asistencia → Planilla del mes (faena suspendida, cargar asistencia o todos faltaron).`,
+        () => { irA('asistencia'); setTimeout(() => { switchTabAsistencia('planilla'); const s = document.getElementById('plan-mandante'); if(s){ s.value = id; renderPlanillaAsistencia(); } }, 150); }));
+    });
+  }
+
   // ✅ Paso 2b — feriados del año no cargados (sin ellos, un feriado se
   // contaría como falta). En diciembre avisa también por el año siguiente.
   if(typeof tieneFeriadosCargados === 'function'){

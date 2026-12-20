@@ -51,11 +51,12 @@ function initAsistencia(){
 }
 
 function switchTabAsistencia(tab){
-  const esDia = tab === 'dia';
-  document.getElementById('tab-asist-dia').classList.toggle('activo', esDia);
-  document.getElementById('tab-asist-manual').classList.toggle('activo', !esDia);
-  document.getElementById('sub-tab-asist-dia').style.display = esDia ? '' : 'none';
-  document.getElementById('sub-tab-asist-manual').style.display = esDia ? 'none' : '';
+  ['dia', 'manual', 'planilla'].forEach(k => {
+    document.getElementById('tab-asist-' + k)?.classList.toggle('activo', k === tab);
+    const sub = document.getElementById('sub-tab-asist-' + k);
+    if(sub) sub.style.display = k === tab ? '' : 'none';
+  });
+  if(tab === 'planilla' && typeof initPlanillaAsistencia === 'function') initPlanillaAsistencia();
 }
 
 function calcularHoras(entrada, salida, colacionMin){

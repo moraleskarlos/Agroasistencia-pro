@@ -560,7 +560,17 @@ function _leerAsistenciaMes(rut, periodo){
 
     let data = [];
     try{ data = Datos.leer('asistencia_' + fecha, []); }catch{ data = []; }
-    if(!data.length) continue; // el módulo no tuvo actividad ese día — no se asume nada
+    // ✅ 19-12-2026 — "nadie marcó" se mira POR EMPRESA MANDANTE (antes: todas
+    // juntas, y una cuadrilla de otra mandante que no usó la app quedaba con
+    // faltas). Un día sin ninguna marca de su mandante no se asume falta,
+    // salvo que en la Planilla del mes se haya resuelto "Todos faltaron".
+    const mandanteT = (trabajadores || []).find(x => x.rut === rut)?.mandante_id || '';
+    const delMandante = (mandanteT && typeof _mandanteDeMarca === 'function')
+      ? data.filter(m => _mandanteDeMarca(m) === mandanteT) : data;
+    if(!delMandante.length){
+      const res = (typeof _resolucionDiaSinMarca === 'function') ? _resolucionDiaSinMarca(mandanteT, fecha) : null;
+      if(res !== 'falta') continue; // sin actividad de su mandante ese día — no se asume nada
+    }
 
     const marcacion = data.find(x => x.rut === rut);
     if(marcacion) continue; // sí tiene marca (QR o manual)

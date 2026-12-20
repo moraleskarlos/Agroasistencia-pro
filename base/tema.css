@@ -260,3 +260,80 @@ input:disabled,select:disabled,textarea:disabled{background:var(--t-fondo-2);col
   font-size:14.5px;font-weight:700;margin-bottom:16px}
 .login-boton{width:100%;justify-content:center;padding:12px;font-size:16px}
 .login-pie{text-align:center;margin-top:18px;font-size:13px;color:var(--t-tinta-3)}
+
+/* ── Planilla del mes (Control de Asistencia) ─── */
+.plan-barra{display:flex;flex-wrap:wrap;gap:12px 14px;align-items:flex-end}
+.plan-barra .f-group{margin:0;min-width:180px}
+.plan-mes{display:flex;align-items:center;gap:8px;padding-bottom:2px}
+.plan-mes b{font-size:18px;min-width:150px;text-align:center}
+.plan-botones{margin-left:auto;display:flex;gap:8px;padding-bottom:2px}
+.plan-wrap{overflow-x:auto;border:1.5px solid var(--t-borde);border-radius:10px}
+.plan-tabla{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:14px}
+.plan-tabla th,.plan-tabla td{border-bottom:1px solid var(--t-linea);padding:6px 3px;text-align:center;background:#fff}
+.plan-tabla thead th{background:var(--t-fondo-2);border-bottom:2px solid var(--t-tinta);position:sticky;top:0;z-index:2}
+.plan-nom{position:sticky;left:0;z-index:1;text-align:left!important;padding:6px 12px!important;min-width:230px;max-width:260px;
+  border-right:1.5px solid var(--t-borde)}
+thead .plan-nom{z-index:3}
+.plan-nom-t{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plan-nom-r{font-size:13px;color:var(--t-tinta-2);font-variant-numeric:tabular-nums}
+.plan-dia{min-width:34px;padding:0!important}
+.plan-dia button{border:0;background:none;cursor:pointer;width:100%;padding:6px 0;display:flex;flex-direction:column;align-items:center;
+  font:inherit;color:var(--t-tinta)}
+.plan-letra{font-size:12.5px;color:var(--t-tinta-2)}
+.plan-num{font-weight:700;font-variant-numeric:tabular-nums}
+.plan-dia.dom .plan-letra,.plan-dia.dom .plan-num{color:var(--t-tinta-3)}
+.plan-tabla th.sel,.plan-tabla td.sel{background:var(--t-acento-sua)!important}
+.plan-tabla th.rev,.plan-tabla td.rev{background:var(--t-aviso-sua)}
+.plan-tabla th.rev .plan-num{color:var(--t-aviso)}
+.plan-tot{min-width:58px;font-weight:700;font-variant-numeric:tabular-nums;border-left:1px solid var(--t-linea)}
+.plan-tot.ok{color:var(--t-ok)} .plan-tot.mal{color:var(--t-peligro)}
+.plan-pie td{font-weight:700;font-size:13.5px;font-variant-numeric:tabular-nums;background:var(--t-fondo-2)!important}
+.plan-pie.ok td{color:var(--t-ok)} .plan-pie.mal td{color:var(--t-peligro)}
+.plan-pie .plan-nom{color:var(--t-tinta)!important}
+.ac{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:24px;padding:0 3px;border-radius:6px;
+  font-weight:700;font-size:13px;line-height:1}
+.ac-ok{background:var(--t-ok-sua);color:var(--t-ok)}
+.ac-mal{background:var(--t-peligro-sua);color:var(--t-peligro)}
+.ac-mal.clic{cursor:pointer;outline:1px solid transparent}
+.ac-mal.clic:hover{outline-color:var(--t-peligro)}
+.ac-vac{background:var(--t-acento-sua);color:var(--t-acento-osc)}
+.ac-per{background:var(--t-aviso-sua);color:var(--t-aviso)}
+.ac-lic{background:#E6E8EB;color:#26323C}
+.ac-neu{color:var(--t-tinta-3);background:none}
+.ac-rev{background:#fff;color:var(--t-aviso);border:1.5px dashed #D9A441}
+.plan-leyenda{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;font-size:13.5px;color:var(--t-tinta-2)}
+.plan-leyenda>span{display:inline-flex;align-items:center;gap:6px}
+.plan-panel{border:1.5px solid var(--t-borde);border-left:5px solid var(--t-acento);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.plan-panel.revisar{border-left-color:var(--t-aviso);background:var(--t-aviso-sua)}
+.plan-panel-tit{font-size:17px;font-weight:700;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.plan-cerrar{border:1.5px solid var(--t-campo);background:#fff;border-radius:8px;width:32px;height:32px;cursor:pointer;font-size:14px}
+.plan-revisar-txt{font-size:15px;margin-bottom:10px}
+.plan-acciones{display:flex;gap:8px;flex-wrap:wrap}
+.plan-resuelto{display:flex;gap:10px;align-items:center;font-size:15px}
+.plan-panel-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.plan-panel-sub{font-size:14px;font-weight:700;margin-bottom:6px}
+.plan-panel-sub.ok{color:var(--t-ok)} .plan-panel-sub.mal{color:var(--t-peligro)}
+.plan-chips{display:flex;flex-wrap:wrap;gap:6px}
+.plan-chip{border:1px solid var(--t-linea);background:var(--t-fondo-2);color:var(--t-tinta);border-radius:99px;padding:3px 10px;font-size:13.5px;font-family:inherit}
+.plan-chip.ok{background:var(--t-ok-sua);border-color:#B7DCC6}
+.plan-chip.mal{background:var(--t-peligro-sua);border-color:#F1B5AE;color:var(--t-peligro);font-weight:700;cursor:pointer}
+.plan-chip.mal:hover{border-color:var(--t-peligro)}
+.plan-chip[disabled]{cursor:default;opacity:1}
+.plan-nadie{color:var(--t-tinta-3);font-size:14px}
+.plan-ayuda{font-size:13px;color:var(--t-tinta-2);margin-top:6px}
+.plan-cifras{display:flex;flex-wrap:wrap;gap:10px}
+.plan-cifra{display:inline-flex;align-items:baseline;gap:8px;border:1.5px solid var(--t-borde);background:#fff;border-radius:10px;
+  padding:8px 14px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;color:var(--t-tinta)}
+.plan-cifra .n{font-size:24px;font-variant-numeric:tabular-nums}
+.plan-cifra .ver{font-size:13px;font-weight:400;color:var(--t-acento);text-decoration:underline}
+.plan-cifra.ok .n{color:var(--t-ok)} .plan-cifra.mal .n{color:var(--t-peligro)} .plan-cifra.neu .n{color:var(--t-tinta-2)}
+.plan-cifra:hover{border-color:var(--t-campo)}
+.plan-modal-caja{background:#fff;border-radius:12px;width:100%;max-width:480px;max-height:80vh;display:flex;flex-direction:column;
+  padding:18px 20px;box-shadow:var(--shadow-md)}
+.plan-modal-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px}
+.plan-modal-tit{font-size:19px;font-weight:700} .plan-modal-tit.ok{color:var(--t-ok)} .plan-modal-tit.mal{color:var(--t-peligro)}
+.plan-modal-sub{font-size:14px;color:var(--t-tinta-2);margin-top:2px}
+.plan-modal-buscar{margin-bottom:10px}
+.plan-modal-lista{overflow-y:auto;border-top:1px solid var(--t-linea)}
+.plan-modal-fila{display:flex;justify-content:space-between;align-items:center;padding:9px 4px;border-bottom:1px solid var(--t-linea)}
+.plan-modal-fila.clic{cursor:pointer} .plan-modal-fila.clic:hover{background:var(--t-peligro-sua)}
