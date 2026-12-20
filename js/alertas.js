@@ -401,9 +401,10 @@ function calcularAlertas(){
   /* ═══ PREVENTIVAS ═══ */
 
   activos.forEach(t => {
-    if(!t.correo_electronico){
+    // ✅ 20-12-2026 — si se marcó "El trabajador no tiene correo", no es un dato pendiente
+    if(!t.correo_electronico && !t.sin_correo){
       alertas.push(_alerta('preventivo','Trabajadores',`sin_correo_${t.rut}`,
-        'Correo electrónico vacío', `${t.nombre} no tiene correo registrado`,
+        'Correo electrónico vacío', `${t.nombre} no tiene correo registrado. Agrégalo, o marca "El trabajador no tiene correo" en su ficha`,
         () => verPerfilTrabajador(t.id)));
     }
     if(typeof calcularSaldoVacaciones === 'function'){
