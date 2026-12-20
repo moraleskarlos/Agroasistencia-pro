@@ -10,20 +10,28 @@
   onerror="console.warn('jsQR no disponible')"></script>
 <style>
   :root{
-    --azul:#0f2942; --verde:#10b981; --verde-dark:#059669;
-    --verde-sel:#D1FAE5; --verde-sel-t:#065F46;
-    --gris-bg:#F1F5F9; --blanco:#FFFFFF; --borde:#E2E8F0;
-    --texto:#1E293B; --texto2:#64748B; --texto3:#94A3B8;
-    --danger:#EF4444; --danger-bg:#FEE2E2;
-    --warn:#F59E0B; --warn-bg:#FEF3C7;
-    --radius:12px; --radius-lg:18px;
-    --shadow:0 2px 8px rgba(0,0,0,0.08);
-    --shadow-md:0 8px 24px rgba(0,0,0,0.12);
+    /* Diseño 2.0 "Alto contraste" — misma paleta que base/tema.css del sistema */
+    --t-tinta:#0B1218; --t-tinta-2:#3A4650; --t-tinta-3:#55626E;
+    --t-acento:#0F5E6E; --t-acento-osc:#0A4651; --t-acento-sua:#E4F0F2;
+    --t-fondo-2:#F0F2F4; --t-linea:#D9DEE3; --t-borde:#C9D0D6; --t-campo:#6B7682;
+    --t-peligro:#B42318; --t-peligro-sua:#FDECEA; --t-ok:#146C43; --t-ok-sua:#E6F4EC;
+    --t-aviso:#8A5300; --t-aviso-sua:#FDF3E1;
+    --azul:var(--t-acento); --verde:var(--t-acento); --verde-dark:var(--t-acento-osc);
+    --verde-sel:var(--t-acento-sua); --verde-sel-t:var(--t-acento-osc);
+    --gris-bg:var(--t-fondo-2); --blanco:#FFFFFF; --borde:var(--t-borde);
+    --texto:var(--t-tinta); --texto2:var(--t-tinta-2); --texto3:var(--t-tinta-3);
+    --danger:var(--t-peligro); --danger-bg:var(--t-peligro-sua);
+    --warn:var(--t-aviso); --warn-bg:var(--t-aviso-sua);
+    --radius:10px; --radius-lg:14px;
+    --shadow:none;
+    --shadow-md:0 6px 20px rgba(11,18,24,.16);
   }
+  @font-face{font-family:'Atkinson Hyperlegible';font-weight:400;font-display:swap;src:url('../fonts/atkinson-hyperlegible-latin-400-normal.woff2') format('woff2')}
+  @font-face{font-family:'Atkinson Hyperlegible';font-weight:700;font-display:swap;src:url('../fonts/atkinson-hyperlegible-latin-700-normal.woff2') format('woff2')}
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
   body{
-    font-family:'Segoe UI',system-ui,sans-serif;background:var(--gris-bg);
-    color:var(--texto);min-height:100vh;font-size:15px;
+    font-family:'Atkinson Hyperlegible','Segoe UI',system-ui,sans-serif;background:var(--gris-bg);
+    color:var(--texto);min-height:100vh;font-size:16px;line-height:1.4;
     -webkit-user-select:none;user-select:none;
   }
   input,button,textarea,select{font-family:inherit;-webkit-user-select:text;user-select:text}
@@ -31,28 +39,27 @@
   .btn{
     display:inline-flex;align-items:center;justify-content:center;gap:7px;
     padding:13px 18px;border-radius:var(--radius);border:none;
-    font-size:14px;font-weight:600;transition:.15s;text-decoration:none;
+    font-size:16px;font-weight:700;transition:.15s;text-decoration:none;
   }
   .btn-primary{background:var(--azul);color:#fff}
-  .btn-primary:active{transform:scale(0.97);background:#1a3a5c}
-  .btn-secondary{background:#fff;color:var(--texto);border:1px solid var(--borde)}
+  .btn-primary:active{transform:scale(0.97);background:var(--t-acento-osc)}
+  .btn-secondary{background:#fff;color:var(--texto);border:1.5px solid var(--t-campo)}
   .btn-secondary:active{background:var(--gris-bg)}
-  .btn-success{background:var(--verde);color:#fff}
-  .btn-danger{background:var(--danger-bg);color:var(--danger);border:1px solid #fca5a5}
+  .btn-success{background:var(--t-ok);color:#fff}
+  .btn-danger{background:#fff;color:var(--danger);border:1.5px solid var(--danger)}
   .btn-full{width:100%}
   .card{
     background:#fff;border-radius:var(--radius-lg);padding:16px;
-    box-shadow:var(--shadow);margin-bottom:12px;
+    border:1.5px solid var(--t-borde);margin-bottom:12px;
   }
   .form-group label{
-    display:block;font-size:11px;font-weight:700;color:var(--texto2);
-    text-transform:uppercase;letter-spacing:0.4px;margin-bottom:6px;
+    display:block;font-size:15px;font-weight:700;color:var(--texto);margin-bottom:6px;
   }
   .form-input{
     width:100%;padding:13px;border-radius:var(--radius);
-    border:1.5px solid var(--borde);font-size:15px;background:#fff;
+    border:1.5px solid var(--t-campo);font-size:16px;background:#fff;color:var(--texto);
   }
-  .form-input:focus{outline:none;border-color:var(--azul)}
+  .form-input:focus{outline:none;border-color:var(--azul);box-shadow:0 0 0 3px rgba(15,94,110,.25)}
   ::-webkit-scrollbar{width:4px}
   ::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:2px}
   .fade-in{animation:fadeIn .2s ease}
@@ -61,33 +68,33 @@
   /* Login */
   #pantalla-login{
     min-height:100vh;display:flex;align-items:center;justify-content:center;
-    padding:24px;background:linear-gradient(160deg,#0f2027,#1a3a4a,#1e5631);
+    padding:24px;background:var(--t-fondo-2);
   }
   .login-box{
     background:#fff;border-radius:20px;padding:30px 24px;width:100%;max-width:380px;
-    box-shadow:0 20px 60px rgba(0,0,0,0.35);
+    border:1.5px solid var(--t-borde);
   }
 
   /* Header */
   .app-header{
-    background:var(--azul);padding:16px 18px;display:flex;
-    justify-content:space-between;align-items:center;color:#fff;
+    background:#fff;padding:14px 16px;display:flex;border-bottom:1.5px solid var(--t-borde);
+    justify-content:space-between;align-items:center;color:var(--texto);
     position:sticky;top:0;z-index:50;
   }
   .app-header-icon{
-    width:38px;height:38px;border-radius:10px;background:rgba(255,255,255,0.15);
+    width:38px;height:38px;border-radius:10px;background:var(--t-acento-sua);
     display:flex;align-items:center;justify-content:center;flex-shrink:0;
   }
   .header-close-btn{
-    background:rgba(255,255,255,0.15);border:none;border-radius:9px;
-    color:#fff;width:38px;height:38px;cursor:pointer;flex-shrink:0;
+    background:#fff;border:1.5px solid var(--t-campo);border-radius:9px;
+    color:var(--texto);width:42px;height:42px;cursor:pointer;flex-shrink:0;
   }
 
   /* Tabs */
   .tabs{display:flex;background:#fff;border-bottom:1px solid var(--borde);
     position:sticky;top:70px;z-index:49;}
   .tab-btn{
-    flex:1;padding:15px 8px;border:none;background:none;font-size:13px;
+    flex:1;padding:15px 8px;border:none;background:none;font-size:15px;
     font-weight:700;cursor:pointer;border-bottom:3px solid transparent;color:var(--texto2);
   }
   .tab-btn.activo{border-bottom-color:var(--azul);color:var(--azul)}
@@ -110,42 +117,42 @@
 
   /* KPIs */
   .kpi-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
-  .kpi-box{background:#fff;border-radius:14px;padding:14px 8px;text-align:center;box-shadow:var(--shadow)}
-  .kpi-num{font-size:24px;font-weight:800}
-  .kpi-label{font-size:10px;color:var(--texto2);text-transform:uppercase;letter-spacing:.3px;margin-top:2px}
+  .kpi-box{background:#fff;border-radius:14px;padding:14px 8px;text-align:center;border:1.5px solid var(--t-borde)}
+  .kpi-num{font-size:26px;font-weight:700}
+  .kpi-label{font-size:13px;font-weight:700;color:var(--texto2);margin-top:2px;line-height:1.25}
 
   /* Filas trabajador */
   .worker-row{
     background:#fff;border-radius:14px;padding:13px 14px;margin-bottom:8px;
-    display:flex;align-items:center;gap:10px;box-shadow:var(--shadow);
+    display:flex;align-items:center;gap:10px;border:1.5px solid var(--t-borde);
   }
   .worker-info{flex:1;min-width:0}
-  .worker-name{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .worker-rut{font-size:11px;color:var(--texto2);font-family:monospace}
+  .worker-name{font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .worker-rut{font-size:14px;color:var(--texto2);font-variant-numeric:tabular-nums}
   .worker-time{text-align:center;min-width:54px}
-  .worker-time-label{font-size:9px;color:var(--texto3);text-transform:uppercase}
-  .worker-time-val{font-size:13px;font-weight:700}
+  .worker-time-label{font-size:12px;color:var(--texto2);font-weight:700}
+  .worker-time-val{font-size:16px;font-weight:700}
   .status-pill{
-    border-radius:99px;padding:5px 10px;font-size:11px;font-weight:700;
+    border-radius:99px;padding:5px 11px;font-size:13.5px;font-weight:700;
     white-space:nowrap;display:flex;align-items:center;gap:4px;flex-shrink:0;
   }
   .result-banner{
-    border-radius:14px;padding:16px;font-size:14px;font-weight:700;
+    border-radius:14px;padding:16px;font-size:16px;font-weight:700;
     display:flex;align-items:center;gap:10px;margin-bottom:12px;
   }
 
   /* Aviso sesión por expirar */
   #aviso-sesion-app{
     position:fixed;bottom:16px;left:50%;transform:translateX(-50%);
-    background:#1e293b;color:#fff;border-radius:12px;padding:12px 16px;
+    background:#fff;color:var(--texto);border-radius:12px;padding:12px 16px;
     z-index:9000;display:none;align-items:center;gap:12px;
-    box-shadow:0 4px 24px rgba(0,0,0,.3);font-size:13px;
-    border:1px solid rgba(255,255,255,.1);min-width:300px;
+    box-shadow:var(--shadow-md);font-size:15px;
+    border:1.5px solid var(--t-borde);border-left:5px solid var(--t-aviso);min-width:300px;
   }
 
   .offline-badge{
     position:fixed;bottom:14px;left:50%;transform:translateX(-50%);
-    background:var(--warn-bg);color:#92400E;font-size:12px;font-weight:700;
+    background:var(--warn-bg);color:var(--t-aviso);font-size:14px;font-weight:700;border:1px solid #F0D29A;
     padding:8px 16px;border-radius:99px;box-shadow:var(--shadow-md);
     display:none;align-items:center;gap:6px;z-index:100;
   }
@@ -154,17 +161,17 @@
   .home-btn{
     width:100%;display:flex;align-items:center;gap:14px;text-align:left;
     background:#fff;border:none;border-radius:var(--radius-lg);
-    padding:18px;margin-bottom:12px;box-shadow:var(--shadow);
+    padding:18px;margin-bottom:12px;border:1.5px solid var(--t-borde);color:var(--texto);
   }
   .home-btn:active{transform:scale(0.98)}
   .home-btn-icon{
     width:48px;height:48px;border-radius:14px;flex-shrink:0;
     display:flex;align-items:center;justify-content:center;font-size:24px;
   }
-  .home-btn-titulo{font-size:15px;font-weight:700}
-  .home-btn-sub{font-size:12px;color:var(--texto2);margin-top:2px}
+  .home-btn-titulo{font-size:17px;font-weight:700}
+  .home-btn-sub{font-size:14px;color:var(--texto2);margin-top:2px}
   .home-btn-badge{
-    font-size:11px;font-weight:700;padding:4px 10px;border-radius:99px;
+    font-size:13px;font-weight:700;padding:4px 10px;border-radius:99px;
     flex-shrink:0;
   }
 
@@ -176,33 +183,33 @@
   }
   .modulo-header button{
     background:var(--gris-bg);border:none;border-radius:10px;
-    height:36px;flex-shrink:0;display:flex;align-items:center;justify-content:center;
-    gap:6px;padding:0 12px;font-size:13px;font-weight:700;color:var(--texto);
+    height:42px;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+    gap:6px;padding:0 14px;font-size:15px;font-weight:700;color:var(--texto);border:1.5px solid var(--t-campo);background:#fff;
   }
-  .modulo-header-titulo{font-size:15px;font-weight:700}
+  .modulo-header-titulo{font-size:17px;font-weight:700}
 
   /* Switch Todos / Individual */
   .switch-row{display:flex;background:var(--gris-bg);border-radius:var(--radius);padding:4px;margin-bottom:12px;}
   .switch-btn{
     flex:1;padding:10px;border:none;background:none;border-radius:9px;
-    font-size:13px;font-weight:700;color:var(--texto2);
+    font-size:15px;font-weight:700;color:var(--texto2);
   }
   .switch-btn.activo{background:var(--azul);color:#fff}
 
   /* Fila con checkbox (Salida individual) */
   .check-row{
     display:flex;align-items:center;gap:12px;background:#fff;border-radius:14px;
-    padding:12px 14px;margin-bottom:8px;box-shadow:var(--shadow);
+    padding:12px 14px;margin-bottom:8px;border:1.5px solid var(--t-borde);
   }
-  .check-row input[type=checkbox]{width:22px;height:22px;accent-color:var(--verde);flex-shrink:0;}
+  .check-row input[type=checkbox]{width:26px;height:26px;accent-color:var(--t-acento);flex-shrink:0;}
 
   /* Mensaje de resultado — colores fuertes, pensados para pleno sol */
   .result-banner-fuerte{
     border-radius:14px;padding:16px;margin-bottom:12px;display:flex;align-items:center;gap:12px;
   }
   .result-banner-fuerte .icono{font-size:28px;flex-shrink:0;}
-  .result-banner-fuerte .titulo{font-size:16px;font-weight:800;line-height:1.2;}
-  .result-banner-fuerte .detalle{font-size:12px;font-weight:600;opacity:0.85;margin-top:2px;}
+  .result-banner-fuerte .titulo{font-size:18px;font-weight:700;line-height:1.2;}
+  .result-banner-fuerte .detalle{font-size:15px;font-weight:400;margin-top:3px;}
 </style>
 </head>
 <body>
@@ -211,12 +218,12 @@
 <div id="pantalla-login">
   <div class="login-box">
     <div style="text-align:center;margin-bottom:26px;">
-      <div style="width:68px;height:68px;border-radius:18px;background:var(--azul);
+      <div style="width:68px;height:68px;border-radius:18px;background:var(--t-acento-sua);
         display:flex;align-items:center;justify-content:center;margin:0 auto 14px;">
-        <i class="ti ti-scan" style="font-size:32px;color:var(--verde);"></i>
+        <i class="ti ti-scan" style="font-size:32px;color:var(--t-acento);"></i>
       </div>
-      <div style="font-size:20px;font-weight:800;">App Asistencia</div>
-      <div style="font-size:12px;color:var(--texto2);margin-top:2px;">AgroContratista · Marcación terreno</div>
+      <div style="font-size:24px;font-weight:700;">App Asistencia</div>
+      <div style="font-size:15px;color:var(--texto2);margin-top:2px;">AgroContratista · Marcación terreno</div>
     </div>
 
     <div class="form-group" style="margin-bottom:12px;">
@@ -237,11 +244,11 @@
       <i class="ti ti-login"></i> Ingresar
     </button>
 
-    <div id="login-error" style="color:var(--danger);font-size:12px;text-align:center;
+    <div id="login-error" style="color:var(--danger);font-size:15px;text-align:center;
       margin-top:12px;min-height:16px;font-weight:600;"></div>
 
-    <div id="sin-config-aviso" style="display:none;background:var(--warn-bg);color:#92400E;
-      border-radius:10px;padding:12px;font-size:12px;margin-top:14px;text-align:center;line-height:1.5;">
+    <div id="sin-config-aviso" style="display:none;background:var(--warn-bg);color:var(--t-aviso);
+      border-radius:10px;padding:12px;font-size:15px;margin-top:14px;text-align:center;line-height:1.5;">
       ⚠️ No hay datos disponibles aún.<br>
       Ingresa primero al sistema principal y registra trabajadores y mandantes.
     </div>
@@ -253,11 +260,11 @@
 
   <div class="app-header">
     <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-      <div class="app-header-icon"><i class="ti ti-scan" style="font-size:18px;color:var(--verde);"></i></div>
+      <div class="app-header-icon"><i class="ti ti-scan" style="font-size:20px;color:var(--t-acento);"></i></div>
       <div style="min-width:0;">
-        <div style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;
+        <div style="font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;
           text-overflow:ellipsis;" id="header-empresa">—</div>
-        <div style="font-size:10px;opacity:0.7;" id="header-fecha">—</div>
+        <div style="font-size:14.5px;color:var(--texto2);" id="header-fecha">—</div>
       </div>
     </div>
     <button class="header-close-btn" onclick="cerrarSesionApp()"><i class="ti ti-logout"></i></button>
@@ -277,7 +284,7 @@
     </button>
 
     <button class="home-btn" onclick="irAModulo('salida')">
-      <div class="home-btn-icon" style="background:var(--warn-bg);color:#92400E;">
+      <div class="home-btn-icon" style="background:var(--warn-bg);color:var(--t-aviso);">
         <i class="ti ti-door-exit"></i>
       </div>
       <div style="flex:1;">
@@ -288,7 +295,7 @@
     </button>
 
     <button class="home-btn" onclick="irAModulo('resumen')">
-      <div class="home-btn-icon" style="background:#DBEAFE;color:#1E40AF;">
+      <div class="home-btn-icon" style="background:var(--t-fondo-2);color:var(--texto);">
         <i class="ti ti-list-check"></i>
       </div>
       <div style="flex:1;">
@@ -308,9 +315,9 @@
 
     <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
       <div>
-        <div style="font-size:11px;color:var(--texto3);text-transform:uppercase;font-weight:700;
-          letter-spacing:.3px;">Hora estándar de entrada</div>
-        <div style="font-size:11px;color:var(--texto2);margin-top:2px;">Se aplica a todos los ingresos del turno</div>
+        <div style="font-size:13px;color:var(--texto3);font-weight:700;
+          ">Hora estándar de entrada</div>
+        <div style="font-size:13px;color:var(--texto2);margin-top:2px;">Se aplica a todos los ingresos del turno</div>
       </div>
       <input type="time" id="hora-estandar" value="08:00" style="width:96px;padding:9px;
         border-radius:10px;border:1.5px solid var(--borde);font-size:15px;font-weight:700;text-align:center;">
@@ -323,7 +330,7 @@
       </div>
       <div id="qr-placeholder" style="padding:20px 10px;">
         <i class="ti ti-qrcode" style="font-size:46px;color:var(--texto3);"></i>
-        <div style="font-size:13px;color:var(--texto2);margin-top:10px;line-height:1.4;">
+        <div style="font-size:14.5px;color:var(--texto2);margin-top:10px;line-height:1.4;">
           Activa la cámara para escanear<br>el código QR del trabajador
         </div>
       </div>
@@ -333,7 +340,7 @@
     </div>
 
     <div class="card">
-      <div style="font-size:12px;font-weight:700;color:var(--texto2);margin-bottom:10px;
+      <div style="font-size:13.5px;font-weight:700;color:var(--texto2);margin-bottom:10px;
         display:flex;align-items:center;gap:6px;">
         <i class="ti ti-keyboard"></i> Ingreso manual por RUT
       </div>
@@ -355,7 +362,7 @@
     </div>
 
     <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-      <div style="font-size:11px;color:var(--texto3);text-transform:uppercase;font-weight:700;letter-spacing:.3px;">
+      <div style="font-size:13px;color:var(--texto3);font-weight:700;">
         Hora de salida
       </div>
       <input type="time" id="hora-salida-elegida" style="width:96px;padding:9px;
@@ -374,7 +381,7 @@
     </div>
 
     <div id="salida-todos-zona">
-      <div style="font-size:12px;color:var(--texto2);text-align:center;margin-bottom:10px;">
+      <div style="font-size:13.5px;color:var(--texto2);text-align:center;margin-bottom:10px;">
         Se va a cerrar la jornada de <strong id="salida-todos-conteo">0</strong> trabajador(es), a la hora elegida arriba:
       </div>
       <div id="lista-salida-todos"></div>
@@ -400,7 +407,7 @@
       <div class="kpi-box"><div class="kpi-num" id="kpi-cerrados" style="color:var(--texto2);">0</div><div class="kpi-label">Cerrados</div></div>
     </div>
     <div class="kpi-row" style="grid-template-columns:1fr;">
-      <div class="kpi-box"><div class="kpi-num" id="kpi-anticipadas" style="color:#92400E;">0</div><div class="kpi-label">Salidas anticipadas (≤5h)</div></div>
+      <div class="kpi-box"><div class="kpi-num" id="kpi-anticipadas" style="color:var(--t-aviso);">0</div><div class="kpi-label">Salidas anticipadas (≤5h)</div></div>
     </div>
 
     <div class="card">
@@ -408,7 +415,7 @@
         placeholder="Buscar nombre o RUT..." oninput="renderResumen()">
     </div>
 
-    <div style="font-size:11px;color:var(--texto3);text-align:center;margin-bottom:8px;">
+    <div style="font-size:13px;color:var(--texto3);text-align:center;margin-bottom:8px;">
       Tocá un trabajador para corregir o borrar su marcación de hoy
     </div>
 
@@ -422,10 +429,9 @@
   <span style="font-size:20px;">⏱️</span>
   <div style="flex:1;">
     <div style="font-weight:600;margin-bottom:2px;">Sesión por expirar</div>
-    <div id="aviso-app-countdown" style="color:#94a3b8;font-size:12px;">en 5:00 minutos</div>
+    <div id="aviso-app-countdown" style="color:var(--texto2);font-size:14px;">en 5:00 minutos</div>
   </div>
-  <button onclick="renovarSesionApp()" style="background:#16a34a;border:none;color:#fff;
-    border-radius:8px;padding:7px 12px;cursor:pointer;font-size:12px;font-weight:600;">
+  <button class="btn btn-primary" style="padding:10px 16px;" onclick="renovarSesionApp()">
     Continuar
   </button>
 </div>
@@ -989,10 +995,10 @@ function mostrarResultado(tipo, titulo, detalle, contenedorId, conBotonForzar){
   const el = document.getElementById(contenedorId || 'resultado-marcacion');
   if(!el) return;
   const estilos = {
-    exito:{ bg:'#059669', icon:'circle-check' },
-    error:{ bg:'#DC2626', icon:'circle-x' },
-    warn: { bg:'#D97706', icon:'alert-triangle' },
-    info: { bg:'#2563EB', icon:'user-question' },
+    exito:{ bg:'#146C43', icon:'circle-check' },
+    error:{ bg:'#B42318', icon:'circle-x' },
+    warn: { bg:'#8A5300', icon:'alert-triangle' },
+    info: { bg:'#0F5E6E', icon:'user-question' },
   };
   const c = estilos[tipo] || estilos.exito;
   el.innerHTML = `<div class="result-banner-fuerte fade-in" style="background:${c.bg};color:#fff;">
@@ -1000,7 +1006,7 @@ function mostrarResultado(tipo, titulo, detalle, contenedorId, conBotonForzar){
     <div style="flex:1;">
       <div class="titulo">${titulo}</div>
       ${detalle ? `<div class="detalle">${detalle}</div>` : ''}
-      ${conBotonForzar ? `<button onclick="registrarIgualPendiente()" style="margin-top:8px;background:#fff;color:#B91C1C;border:none;border-radius:8px;padding:7px 12px;font-weight:700;font-size:13px;cursor:pointer;">Registrar igual</button>` : ''}
+      ${conBotonForzar ? `<button onclick="registrarIgualPendiente()" style="margin-top:8px;background:#fff;color:#B42318;border:none;border-radius:8px;padding:10px 14px;font-weight:700;font-size:15px;cursor:pointer;">Registrar igual</button>` : ''}
     </div>
   </div>`;
   clearTimeout(_timerResultado);
@@ -1052,12 +1058,12 @@ function renderResumen(){
   cont.innerHTML = filas.map(({t,r}) => {
     const esAnticipada = r?.hora_salida && r.horas_trabajadas > 0 && r.horas_trabajadas <= 5;
     const estado = !r
-      ? { txt:'Sin marcar', bg:'#F1F5F9', col:'var(--texto3)', icon:'clock' }
+      ? { txt:'Sin marcar', bg:'var(--t-fondo-2)', col:'var(--texto2)', icon:'clock' }
       : !r.hora_salida
-        ? { txt:'Activo', bg:'#D1FAE5', col:'#065F46', icon:'circle-check' }
+        ? { txt:'Activo', bg:'var(--t-acento-sua)', col:'var(--t-acento-osc)', icon:'clock-play' }
         : esAnticipada
-          ? { txt:'Salida anticipada', bg:'#FEF3C7', col:'#92400E', icon:'alert-triangle' }
-          : { txt:'Cerrado', bg:'#FEE2E2', col:'#991B1B', icon:'door-exit' };
+          ? { txt:'Salida anticipada', bg:'var(--t-aviso-sua)', col:'var(--t-aviso)', icon:'alert-triangle' }
+          : { txt:'Cerrado', bg:'var(--t-ok-sua)', col:'var(--t-ok)', icon:'circle-check' };
 
     return `<div class="worker-row" ${r ? `onclick="_confirmarBorrarMarcacion('${t.rut}','${t.nombre.replace(/'/g,"\\'")}')" style="cursor:pointer;"` : ''}>
       <div class="worker-info">
@@ -1073,7 +1079,7 @@ function renderResumen(){
         <div class="worker-time-val">${r?.hora_salida || (r ? 'Activo' : '—')}</div>
       </div>
       <span class="status-pill" style="background:${estado.bg};color:${estado.col};">
-        <i class="ti ti-${estado.icon}" style="font-size:12px;"></i>
+        <i class="ti ti-${estado.icon}" style="font-size:13.5px;"></i>
       </span>
     </div>`;
   }).join('');
