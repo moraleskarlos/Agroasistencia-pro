@@ -255,24 +255,24 @@ function renderCentralizacion(){
   const ep = _empresaCentralizacion(empresaId);
   const avisos = _avisosCentralizacion(periodo, empresaId);
   const fila = (l, lado) => `<tr>
-      <td style="font-size:12px;color:var(--texto2);white-space:nowrap;">${_codigoCuenta(l.key) || '—'}</td>
-      <td class="wrap-ok" style="font-size:13px;">${l.cuenta}<div style="font-size:11px;color:var(--texto3);">${l.glosa}</div></td>
-      <td style="text-align:right;font-size:13px;">${lado==='d' ? fmtM(l.monto) : ''}</td>
-      <td style="text-align:right;font-size:13px;">${lado==='h' ? fmtM(l.monto) : ''}</td>
+      <td style="font-size:13.5px;color:var(--texto2);white-space:nowrap;">${_codigoCuenta(l.key) || '—'}</td>
+      <td class="wrap-ok" style="font-size:14.5px;">${l.cuenta}<div style="font-size:13px;color:var(--texto3);">${l.glosa}</div></td>
+      <td style="text-align:right;font-size:14.5px;">${lado==='d' ? fmtM(l.monto) : ''}</td>
+      <td style="text-align:right;font-size:14.5px;">${lado==='h' ? fmtM(l.monto) : ''}</td>
     </tr>`;
 
   cont.innerHTML = `
     ${avisos.length ? `
-    <div class="card" style="margin-bottom:14px;border:1px solid #FDE68A;background:#FFFBEB;">
-      <div class="card-title" style="color:#92400E;"><i class="ti ti-alert-triangle"></i> Revisa antes de contabilizar</div>
-      ${avisos.map(a => `<div style="font-size:13px;color:#78350F;margin-bottom:4px;">• ${a}</div>`).join('')}
+    <div class="card" style="margin-bottom:14px;border:1px solid #F0D29A;background:var(--t-aviso-sua);">
+      <div class="card-title" style="color:var(--t-aviso);"><i class="ti ti-alert-triangle"></i> Revisa antes de contabilizar</div>
+      ${avisos.map(a => `<div style="font-size:14.5px;color:var(--t-aviso);margin-bottom:4px;">• ${a}</div>`).join('')}
     </div>` : ''}
 
     <div class="card" style="margin-bottom:14px;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
         <div>
           <div style="font-size:14px;font-weight:700;">Asiento de remuneraciones — ${getNombreMes(periodo)}</div>
-          <div style="font-size:12px;color:var(--texto2);">
+          <div style="font-size:13.5px;color:var(--texto2);">
             ${ep.razon_social || ep.nombre || ''}${ep.rut ? ' · RUT ' + ep.rut : ''} · Fecha del asiento ${_fechaAsiento(periodo)} ·
             ${asiento.trabajadores} liquidaci${asiento.trabajadores===1?'ón':'ones'}${asiento.finiquitos?` · ${asiento.finiquitos} finiquito${asiento.finiquitos>1?'s':''}`:''}
           </div>
@@ -298,16 +298,16 @@ function renderCentralizacion(){
           </tbody>
           <tfoot>
             <tr>
-              <td style="background:#1e293b;color:#fff;"></td>
-              <td style="background:#1e293b;color:#fff;font-weight:700;">TOTALES</td>
-              <td style="background:#1e293b;color:#fff;font-weight:700;text-align:right;">${fmtM(asiento.total_debe)}</td>
-              <td style="background:#1e293b;color:#fff;font-weight:700;text-align:right;">${fmtM(asiento.total_haber)}</td>
+              <td style="background:var(--t-tinta);color:#fff;"></td>
+              <td style="background:var(--t-tinta);color:#fff;font-weight:700;">TOTALES</td>
+              <td style="background:var(--t-tinta);color:#fff;font-weight:700;text-align:right;">${fmtM(asiento.total_debe)}</td>
+              <td style="background:var(--t-tinta);color:#fff;font-weight:700;text-align:right;">${fmtM(asiento.total_haber)}</td>
             </tr>
           </tfoot>
         </table>
       </div>
 
-      <div style="margin-top:10px;font-size:13px;font-weight:600;${asiento.cuadrado ? 'color:#065f46;' : 'color:#dc2626;'}">
+      <div style="margin-top:10px;font-size:14.5px;font-weight:600;${asiento.cuadrado ? 'color:var(--t-ok);' : 'color:var(--t-peligro);'}">
         ${asiento.cuadrado ? '✅ Asiento cuadrado' : `⚠️ Asiento descuadrado — diferencia de ${fmtM(Math.abs(asiento.diferencia))}`}
       </div>
     </div>
@@ -326,17 +326,17 @@ function _abrirEdicionPlanCuentas(){
   wrap.innerHTML = `
     <div class="card" style="margin-top:14px;">
       <div class="card-title card-title-oscuro"><i class="ti ti-list-details"></i> Plan de cuentas</div>
-      <div style="font-size:12px;color:var(--texto2);margin-bottom:12px;">
+      <div style="font-size:13.5px;color:var(--texto2);margin-bottom:12px;">
         Ajusta el código (opcional) y el nombre para que calcen con el plan de cuentas de tu contador. Se guardan y se usan en todos los períodos.
       </div>
       <div class="tabla-wrap">
         <table class="tabla">
-          <thead><tr><th style="width:120px;">Código</th><th>Nombre de la cuenta</th><th style="font-size:11px;">Cuenta del sistema</th></tr></thead>
+          <thead><tr><th style="width:120px;">Código</th><th>Nombre de la cuenta</th><th style="font-size:13px;">Cuenta del sistema</th></tr></thead>
           <tbody>
             ${Object.keys(PLAN_CUENTAS_DEFAULT).map(key => `<tr>
               <td><input type="text" id="cent-codigo-${key}" value="${_codigoCuenta(key)}" placeholder="Ej: 2101" style="width:100px;"></td>
               <td><input type="text" id="cent-cuenta-${key}" value="${plan_cuentas[key]||PLAN_CUENTAS_DEFAULT[key]}" style="width:100%;min-width:260px;"></td>
-              <td style="font-size:11px;color:var(--texto3);">${PLAN_CUENTAS_DEFAULT[key]}</td>
+              <td style="font-size:13px;color:var(--texto3);">${PLAN_CUENTAS_DEFAULT[key]}</td>
             </tr>`).join('')}
           </tbody>
         </table>

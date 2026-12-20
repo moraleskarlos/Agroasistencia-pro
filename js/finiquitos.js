@@ -489,11 +489,11 @@ function renderListaFiniquitos(){
 
   const ordenados = [...finiquitos_guardados].sort((a,b) => new Date(b.fecha_termino) - new Date(a.fecha_termino));
   tbody.innerHTML = ordenados.map(f => `<tr id="fila-finiquito-${f.folio}">
-    <td style="font-size:12px;">${f.folio}</td>
-    <td style="font-size:13px;font-weight:500;">${f.nombre}</td>
-    <td style="font-size:12px;">${fmtFecha(f.fecha_termino)}</td>
-    <td style="font-size:12px;">${f.causal_label}</td>
-    <td style="font-size:12px;text-align:right;font-weight:600;">$${f.total_a_pagar.toLocaleString('es-CL')}</td>
+    <td style="font-size:13.5px;">${f.folio}</td>
+    <td style="font-size:14.5px;font-weight:500;">${f.nombre}</td>
+    <td style="font-size:13.5px;">${fmtFecha(f.fecha_termino)}</td>
+    <td style="font-size:13.5px;">${f.causal_label}</td>
+    <td style="font-size:13.5px;text-align:right;font-weight:600;">$${f.total_a_pagar.toLocaleString('es-CL')}</td>
     <td>
       <span class="badge ${f.estado==='ratificado'?'badge-verde':'badge-amarillo'}">
         ${f.estado==='ratificado' ? '✅ Ratificado' : '⏳ Pendiente ratificar'}

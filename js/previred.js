@@ -100,7 +100,7 @@ function renderPrevired(){
   cont.innerHTML = `
     <div class="card" style="margin-bottom:14px;">
       <div class="card-title card-title-oscuro"><i class="ti ti-settings"></i> Configuración de la empresa (Mutual / CCAF)</div>
-      <div style="font-size:12px;color:var(--texto2);margin-bottom:10px;">
+      <div style="font-size:13.5px;color:var(--texto2);margin-bottom:10px;">
         Estos códigos son por empresa y se piden una sola vez. Si no tienes Mutual o CCAF, deja "Sin Mutual" / "Sin CCAF".
       </div>
       <div class="form-grid">
@@ -116,7 +116,7 @@ function renderPrevired(){
         <div class="form-group">
           <label>Tasa cotización accidentes del trabajo (%)</label>
           <input type="text" id="prev-cfg-tasa-mutual" placeholder="0,93" value="${cfgEmp.tasa_mutual||''}">
-          <div style="font-size:11px;color:var(--texto3);margin-top:3px;">Básica 0,93% + adicional de tu empresa. Sin Mutual, se paga al ISL con esta misma tasa (0,93% si la dejas vacía).</div>
+          <div style="font-size:13px;color:var(--texto3);margin-top:3px;">Básica 0,93% + adicional de tu empresa. Sin Mutual, se paga al ISL con esta misma tasa (0,93% si la dejas vacía).</div>
         </div>
         <div class="form-group">
           <label>Sucursal de pago Mutual</label>
@@ -139,16 +139,16 @@ function renderPrevired(){
     </div>
 
     ${errGen.length ? `
-    <div class="card" style="margin-bottom:14px;border:1px solid #FCA5A5;background:#FEF2F2;">
-      <div class="card-title" style="color:#991B1B;"><i class="ti ti-alert-triangle"></i> No se puede generar el archivo</div>
-      ${errGen.map(e => `<div style="font-size:13px;color:#7F1D1D;margin-bottom:4px;">• ${e}</div>`).join('')}
+    <div class="card" style="margin-bottom:14px;border:1px solid #F1B5AE;background:var(--t-peligro-sua);">
+      <div class="card-title" style="color:var(--t-peligro);"><i class="ti ti-alert-triangle"></i> No se puede generar el archivo</div>
+      ${errGen.map(e => `<div style="font-size:14.5px;color:var(--t-peligro);margin-bottom:4px;">• ${e}</div>`).join('')}
     </div>` : ''}
 
     ${faltantes.length ? `
-    <div class="card" style="margin-bottom:14px;border:1px solid #FCA5A5;background:#FEF2F2;">
-      <div class="card-title" style="color:#991B1B;"><i class="ti ti-alert-triangle"></i>
+    <div class="card" style="margin-bottom:14px;border:1px solid #F1B5AE;background:var(--t-peligro-sua);">
+      <div class="card-title" style="color:var(--t-peligro);"><i class="ti ti-alert-triangle"></i>
         Datos obligatorios faltantes (${faltantes.length} trabajador${faltantes.length>1?'es':''})</div>
-      <div style="font-size:12px;color:#7F1D1D;margin-bottom:10px;">
+      <div style="font-size:13.5px;color:var(--t-peligro);margin-bottom:10px;">
         PreviRed exige sexo, apellidos por separado y el nombre de la Isapre. Los apellidos vienen sugeridos desde el nombre
         completo — revísalos y confirma. Se guardan en la ficha del trabajador.
       </div>
@@ -159,7 +159,7 @@ function renderPrevired(){
             ${faltantes.map(x => { const sug = _apellidosSugeridos(x.t); const sx = _sexoPrevired(x.t.sexo);
               const necesitaIsapre = _codSaludTrabajador(x.t, x.liq) === null;
               return `<tr>
-              <td style="font-size:12px;">${x.t.nombre}</td>
+              <td style="font-size:13.5px;">${x.t.nombre}</td>
               <td><input type="text" id="prev-ap-${x.t.rut}" value="${sug.paterno}" style="width:120px;"></td>
               <td><input type="text" id="prev-am-${x.t.rut}" value="${sug.materno}" style="width:120px;"></td>
               <td>
@@ -172,7 +172,7 @@ function renderPrevired(){
               <td>${necesitaIsapre ? `<select id="prev-is-${x.t.rut}" style="width:150px;">
                   <option value="">— Elegir —</option>
                   ${PREVIRED_ISAPRES.map(n => `<option value="${n}">${n}</option>`).join('')}
-                </select>` : '<span style="font-size:12px;color:var(--texto3);">—</span>'}</td>
+                </select>` : '<span style="font-size:13.5px;color:var(--texto3);">—</span>'}</td>
               <td><button class="btn btn-secondary btn-sm" onclick="_guardarDatoFaltante('${x.t.rut}')"><i class="ti ti-check"></i></button></td>
             </tr>`; }).join('')}
           </tbody>
@@ -184,20 +184,20 @@ function renderPrevired(){
     </div>` : ''}
 
     ${multiMov.length ? `
-    <div class="card" style="margin-bottom:14px;border:1px solid #FDE68A;background:#FFFBEB;">
-      <div class="card-title" style="color:#92400E;"><i class="ti ti-info-circle"></i>
+    <div class="card" style="margin-bottom:14px;border:1px solid #F0D29A;background:var(--t-aviso-sua);">
+      <div class="card-title" style="color:var(--t-aviso);"><i class="ti ti-info-circle"></i>
         Trabajadores con más de un movimiento en el mes (${multiMov.length})</div>
-      <div style="font-size:12px;color:#92400E;margin-bottom:8px;">
+      <div style="font-size:13.5px;color:var(--t-aviso);margin-bottom:8px;">
         El archivo los informa en líneas adicionales (tipo de línea 01), justo después de la línea principal. Revisa en la validación de PreviRed que los acepte.
       </div>
-      ${multiMov.map(m => `<div style="font-size:12px;color:#78350F;margin-bottom:3px;">• <strong>${m.x.t.nombre}</strong>: ${m.movs.map(_textoMovimiento).join(' · ')}</div>`).join('')}
+      ${multiMov.map(m => `<div style="font-size:13.5px;color:var(--t-aviso);margin-bottom:3px;">• <strong>${m.x.t.nombre}</strong>: ${m.movs.map(_textoMovimiento).join(' · ')}</div>`).join('')}
     </div>` : ''}
 
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
         <div>
           <div style="font-size:14px;font-weight:700;">Archivo Previred — ${getNombreMes(periodo)}</div>
-          <div style="font-size:12px;color:var(--texto2);">${lista.length} trabajador${lista.length>1?'es':''}</div>
+          <div style="font-size:13.5px;color:var(--texto2);">${lista.length} trabajador${lista.length>1?'es':''}</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn btn-secondary btn-sm" onclick="exportarPreviredExcel()">
@@ -208,7 +208,7 @@ function renderPrevired(){
           </button>
         </div>
       </div>
-      <div style="font-size:11px;color:var(--texto3);line-height:1.5;">
+      <div style="font-size:13px;color:var(--texto3);line-height:1.5;">
         <i class="ti ti-info-circle"></i> Formato "Estándar por Separador — 105 campos" versión 82 (vigente desde remuneración
         de agosto 2025). Antes de usarlo en la carga real, sube el archivo a PreviRed y verifica que no arroje errores —
         si tu empresa tiene convenios especiales (APV, segundos contratos, trabajo pesado) no cubiertos aquí, coordina con tu contador.

@@ -277,8 +277,8 @@ function _renderLRE(periodo){
   const nombreMes = new Date(a, m-1, 1).toLocaleDateString('es-CL', { month:'long', year:'numeric' });
   const plazo = `15 de ${new Date(a, m, 1).toLocaleDateString('es-CL', { month:'long', year:'numeric' })}`;
   const cab = `<div style="font-size:15px;font-weight:700;">LRE — Archivo para la Dirección del Trabajo</div>
-    <div style="font-size:12px;color:var(--texto2);margin-top:2px;">Libro de Remuneraciones Electrónico (Art. 62 bis CT) · obligatorio con 5 o más trabajadores · se sube en mi.dt.gob.cl hasta el ${plazo}</div>`;
-  if(!empresa) return `<div class="card">${cab}<div style="margin-top:14px;padding:14px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;font-size:13px;color:#1e3a8a;">
+    <div style="font-size:13.5px;color:var(--texto2);margin-top:2px;">Libro de Remuneraciones Electrónico (Art. 62 bis CT) · obligatorio con 5 o más trabajadores · se sube en mi.dt.gob.cl hasta el ${plazo}</div>`;
+  if(!empresa) return `<div class="card">${cab}<div style="margin-top:14px;padding:14px;background:var(--t-acento-sua);border:1px solid var(--t-linea);border-radius:8px;font-size:14.5px;color:var(--t-acento-osc);">
     Elige la <strong>empresa empleadora</strong> arriba: el LRE se sube por separado para cada RUT de empleador.</div></div>`;
   const r = _lreConstruir(periodo, empresa);
   const ep = getEmpresaEmpleadora(empresa) || {};
@@ -288,10 +288,10 @@ function _renderLRE(periodo){
   r.filas.forEach(f => { f.errores.forEach(e => errs.push(`${f.nombre}: ${e}`)); f.avisos.forEach(e => avis.push(`${f.nombre}: ${e}`)); });
   const T = k => r.filas.reduce((s, f) => s + (+f.fila[k] || 0), 0);
   const estado = errs.length
-    ? `<div style="padding:10px 12px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;color:#991b1b;font-size:13px;"><strong>❌ ${errs.length} error${errs.length!==1?'es':''} por corregir antes de subir:</strong><ul style="margin:6px 0 0 18px;">${errs.map(e => `<li>${e}</li>`).join('')}</ul></div>`
-    : `<div style="padding:10px 12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;color:#166534;font-size:13px;"><strong>✅ Listo para subir.</strong> Las cuadraturas de la DT (haberes, descuentos y líquido) calzan en todos los trabajadores.</div>`;
-  const avisos = avis.length ? `<div style="margin-top:8px;padding:10px 12px;background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;color:#92400e;font-size:12.5px;"><strong>⚠️ Revisar:</strong><ul style="margin:6px 0 0 18px;">${avis.map(e => `<li>${e}</li>`).join('')}</ul></div>` : '';
-  const filas = r.filas.map((f, i) => `<tr style="${i%2?'background:#F8FAFC':''}">
+    ? `<div style="padding:10px 12px;background:var(--t-peligro-sua);border:1px solid #F1B5AE;border-radius:8px;color:var(--t-peligro);font-size:14.5px;"><strong>❌ ${errs.length} error${errs.length!==1?'es':''} por corregir antes de subir:</strong><ul style="margin:6px 0 0 18px;">${errs.map(e => `<li>${e}</li>`).join('')}</ul></div>`
+    : `<div style="padding:10px 12px;background:var(--t-ok-sua);border:1px solid #B7DCC6;border-radius:8px;color:var(--t-ok);font-size:14.5px;"><strong>✅ Listo para subir.</strong> Las cuadraturas de la DT (haberes, descuentos y líquido) calzan en todos los trabajadores.</div>`;
+  const avisos = avis.length ? `<div style="margin-top:8px;padding:10px 12px;background:var(--t-aviso-sua);border:1px solid #F0D29A;border-radius:8px;color:var(--t-aviso);font-size:12.5px;"><strong>⚠️ Revisar:</strong><ul style="margin:6px 0 0 18px;">${avis.map(e => `<li>${e}</li>`).join('')}</ul></div>` : '';
+  const filas = r.filas.map((f, i) => `<tr style="${i%2?'background:#F5F8F9':''}">
       <td>${f.fila[1101]}</td><td>${f.nombre}</td><td style="text-align:center;">${f.fila[1115]}</td><td style="text-align:center;">${f.fila[1116]}</td>
       <td style="text-align:center;">${f.fila[1106] || '—'}</td><td style="text-align:center;">${f.fila[1104] || ''}</td>
       <td style="text-align:right;">${fmtM(f.fila[5201])}</td><td style="text-align:right;">${fmtM(f.fila[5301])}</td>
@@ -299,17 +299,17 @@ function _renderLRE(periodo){
       <td style="text-align:center;">${f.errores.length ? '❌' : (f.avisos.length ? '⚠️' : '✅')}</td></tr>`).join('');
   return `<div class="card">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
-      <div>${cab}<div style="font-size:12px;color:var(--texto2);margin-top:4px;">${ep.razon_social || ep.nombre || ''} · RUT ${ep.rut || '—'} · ${_capitalizar(nombreMes)} · ${r.lista.length} trabajador${r.lista.length!==1?'es':''}</div></div>
+      <div>${cab}<div style="font-size:13.5px;color:var(--texto2);margin-top:4px;">${ep.razon_social || ep.nombre || ''} · RUT ${ep.rut || '—'} · ${_capitalizar(nombreMes)} · ${r.lista.length} trabajador${r.lista.length!==1?'es':''}</div></div>
       <button class="btn btn-primary btn-sm" onclick="descargarLRE()"><i class="ti ti-file-download"></i> Descargar archivo LRE (${_lreNombreArchivo(periodo, empresa)})</button>
     </div>
     ${estado}${avisos}
-    <div class="tabla-wrap" style="margin-top:12px;"><table class="tabla" style="font-size:12px;">
+    <div class="tabla-wrap" style="margin-top:12px;"><table class="tabla" style="font-size:13.5px;">
       <thead><tr><th>RUT (1101)</th><th>Nombre</th><th>Días trab. (1115)</th><th>Días lic. (1116)</th><th>Comuna (1106)</th><th>Causal (1104)</th>
         <th style="text-align:right;">Total haberes (5201)</th><th style="text-align:right;">Total desc. (5301)</th><th style="text-align:right;">Líquido (5501)</th><th style="text-align:right;">Aportes emp. (5410)</th><th>Estado</th></tr></thead>
       <tbody>${filas}</tbody>
       <tfoot><tr style="font-weight:700;background:var(--gris-bg);"><td colspan="6">TOTALES</td><td style="text-align:right;">${fmtM(T(5201))}</td><td style="text-align:right;">${fmtM(T(5301))}</td><td style="text-align:right;">${fmtM(T(5501))}</td><td style="text-align:right;">${fmtM(T(5410))}</td><td></td></tr></tfoot>
     </table></div>
-    <div style="margin-top:12px;font-size:12px;color:var(--texto2);line-height:1.6;">
+    <div style="margin-top:12px;font-size:13.5px;color:var(--texto2);line-height:1.6;">
       <strong>Cómo subirlo:</strong> entra a mi.dt.gob.cl con la Clave Única o Clave DT del representante → Libro de Remuneraciones Electrónico → elige año y mes → "Archivo CSV" → selecciona el archivo descargado → "Enviar declaración". La DT valida la forma en segundos y el fondo en hasta 48 horas; si hay observaciones, corrige y vuelve a subirlo (el último archivo es el que vale).
       Incluye los finiquitos del mes (indemnizaciones en 2313–2315). Los aportes de la reforma de pensiones se informan en 4155 junto al SIS hasta que la DT publique códigos propios.
     </div>

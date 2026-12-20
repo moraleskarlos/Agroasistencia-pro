@@ -1709,18 +1709,13 @@
         </div>
 
         <!-- SUB-PESTAÑAS -->
-        <div style="display:flex;gap:4px;border-bottom:1px solid var(--borde);margin-bottom:16px;">
-          <button id="tab-rem-generar" onclick="switchTabRemuneraciones('generar')"
-            style="padding:10px 20px;border:none;background:none;font-size:13px;font-weight:600;
-            cursor:pointer;border-bottom:2px solid var(--azul);margin-bottom:-1px;color:var(--azul);border-radius:6px 6px 0 0;">
+        <div class="tabs">
+          <button id="tab-rem-generar" class="tab activo" onclick="switchTabRemuneraciones('generar')">
             <i class="ti ti-calculator"></i> Generar Liquidaciones
           </button>
-          <button id="tab-rem-emitidas" onclick="switchTabRemuneraciones('emitidas')"
-            style="padding:10px 20px;border:none;background:none;font-size:13px;font-weight:600;
-            cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;color:var(--texto2);border-radius:6px 6px 0 0;">
+          <button id="tab-rem-emitidas" class="tab" onclick="switchTabRemuneraciones('emitidas')">
             <i class="ti ti-list"></i> Liquidaciones Emitidas
-            <span id="badge-tab-liq-emitidas" style="background:var(--gris-bg);color:var(--texto2);border-radius:99px;
-              padding:1px 7px;font-size:11px;margin-left:6px;">0</span>
+            <span id="badge-tab-liq-emitidas" class="tab-badge">0</span>
           </button>
         </div>
 
@@ -1731,11 +1726,11 @@
             <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
               <div class="form-group" style="margin:0;">
                 <label>Período</label>
-                <input type="month" id="rep-liq-periodo" onchange="renderReporteLiquidaciones()" style="padding:7px 10px;font-size:13px;">
+                <input type="month" id="rep-liq-periodo" onchange="renderReporteLiquidaciones()" style="padding:7px 10px;font-size:14.5px;">
               </div>
               <div class="form-group" style="margin:0;">
                 <label>Empresa</label>
-                <select id="rep-liq-empresa" onchange="renderReporteLiquidaciones()" style="padding:7px 10px;font-size:13px;">
+                <select id="rep-liq-empresa" onchange="renderReporteLiquidaciones()" style="padding:7px 10px;font-size:14.5px;">
                   <option value="">— Selecciona una empresa —</option>
                 </select>
               </div>
@@ -1796,19 +1791,19 @@
           <div class="card" style="margin-bottom:14px;">
             <div class="form-grid" style="grid-template-columns:160px 1fr 1fr;">
               <div class="form-group"><label>Período</label>
-                <input type="month" id="liq-periodo-selector" onchange="renderListaLiquidaciones()" style="padding:7px 10px;font-size:13px;"></div>
+                <input type="month" id="liq-periodo-selector" onchange="renderListaLiquidaciones()" style="padding:7px 10px;font-size:14.5px;"></div>
               <div class="form-group"><label>Empresa</label>
                 <div style="display:flex;gap:4px;">
-                  <select id="liq-filtro-mandante" onchange="renderListaLiquidaciones()" style="flex:1;padding:7px 10px;font-size:13px;">
+                  <select id="liq-filtro-mandante" onchange="renderListaLiquidaciones()" style="flex:1;padding:7px 10px;font-size:14.5px;">
                     <option value="">Todas las empresas</option>
                   </select>
-                  <button type="button" class="btn btn-sm" onclick="limpiarFiltroEmpresaLiq()" title="Limpiar empresa" style="background:#D1FAE5;color:#065F46;border:1px solid #A7F3D0;">✕</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="limpiarFiltroEmpresaLiq()" title="Limpiar empresa">✕</button>
                 </div>
               </div>
               <div class="form-group"><label>Buscar trabajador</label>
                 <div style="display:flex;gap:4px;">
-                  <input type="text" id="liq-filtro-trabajador" oninput="renderListaLiquidaciones()" placeholder="Nombre o RUT" style="flex:1;padding:7px 10px;font-size:13px;">
-                  <button type="button" class="btn btn-sm" onclick="limpiarFiltroTrabajadorLiq()" title="Limpiar" style="background:#D1FAE5;color:#065F46;border:1px solid #A7F3D0;">✕</button>
+                  <input type="text" id="liq-filtro-trabajador" oninput="renderListaLiquidaciones()" placeholder="Nombre o RUT" style="flex:1;padding:7px 10px;font-size:14.5px;">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="limpiarFiltroTrabajadorLiq()" title="Limpiar">✕</button>
                 </div>
               </div>
             </div>
@@ -1847,7 +1842,7 @@
             <div style="position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;z-index:10;">
               <div id="liq-modal-nav" style="display:none;gap:6px;align-items:center;" class="ld-no-print">
                 <button class="btn btn-secondary btn-sm" onclick="_navModalLiquidacion(-1)">◀</button>
-                <span id="liq-modal-nav-contador" style="font-size:12px;color:var(--texto3);white-space:nowrap;background:#fff;padding:4px 8px;border-radius:6px;"></span>
+                <span id="liq-modal-nav-contador" style="font-size:13.5px;color:var(--texto3);white-space:nowrap;background:#fff;padding:4px 8px;border-radius:6px;"></span>
                 <button class="btn btn-secondary btn-sm" onclick="_navModalLiquidacion(1)">▶</button>
               </div>
               <div style="flex:1;"></div>
@@ -1886,11 +1881,11 @@
             <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;">
               <div class="form-group" style="margin:0;">
                 <label>Período</label>
-                <input type="month" id="libro-periodo-selector" onchange="renderLibro()" style="padding:7px 10px;font-size:13px;">
+                <input type="month" id="libro-periodo-selector" onchange="renderLibro()" style="padding:7px 10px;font-size:14.5px;">
               </div>
               <div class="form-group" style="margin:0;">
                 <label>Empresa empleadora</label>
-                <select id="libro-filtro-empresa" onchange="renderLibro()" style="padding:7px 10px;font-size:13px;">
+                <select id="libro-filtro-empresa" onchange="renderLibro()" style="padding:7px 10px;font-size:14.5px;">
                   <option value="">Todas las empresas</option>
                 </select>
               </div>
@@ -1907,15 +1902,15 @@
             <div id="libro-tabs" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;border-top:1px solid var(--borde);padding-top:12px;">
               <button class="btn btn-sm libro-tab" data-vista="dt" onclick="cambiarVistaLibro('dt')" style="flex:1;min-width:220px;text-align:left;flex-direction:column;align-items:flex-start;padding:9px 12px;">
                 <span style="font-weight:700;"><i class="ti ti-book"></i> 1 · Libro de Remuneraciones</span>
-                <span style="font-size:11px;font-weight:400;opacity:.85;">Detalle por trabajador · revisar, imprimir y exportar a Excel</span>
+                <span style="font-size:13px;font-weight:400;opacity:.85;">Detalle por trabajador · revisar, imprimir y exportar a Excel</span>
               </button>
               <button class="btn btn-sm libro-tab" data-vista="contador" onclick="cambiarVistaLibro('contador')" style="flex:1;min-width:220px;text-align:left;flex-direction:column;align-items:flex-start;padding:9px 12px;">
                 <span style="font-weight:700;"><i class="ti ti-calculator"></i> 2 · Resumen para el Contador</span>
-                <span style="font-size:11px;font-weight:400;opacity:.85;">Totales por AFP, salud, seguro de cesantía y costo empresa</span>
+                <span style="font-size:13px;font-weight:400;opacity:.85;">Totales por AFP, salud, seguro de cesantía y costo empresa</span>
               </button>
               <button class="btn btn-sm libro-tab" data-vista="lre" onclick="cambiarVistaLibro('lre')" style="flex:1;min-width:220px;text-align:left;flex-direction:column;align-items:flex-start;padding:9px 12px;">
                 <span style="font-weight:700;"><i class="ti ti-file-upload"></i> 3 · LRE — Archivo para la DT</span>
-                <span style="font-size:11px;font-weight:400;opacity:.85;">Libro electrónico para subir al portal de la Dirección del Trabajo</span>
+                <span style="font-size:13px;font-weight:400;opacity:.85;">Libro electrónico para subir al portal de la Dirección del Trabajo</span>
               </button>
             </div>
           </div>
@@ -1942,19 +1937,17 @@
         <!-- Tabs internos: Indicadores y Previred comparten página porque
              ambos son "valores/documentos previsionales del período" —
              el usuario los busca juntos, pero son pantallas distintas. -->
-        <div style="display:flex;gap:6px;margin-bottom:16px;border-bottom:2px solid var(--borde);padding-bottom:0;">
-          <button id="tab-rem-indicadores" onclick="switchTabPrevision('rem-indicadores')"
-            style="padding:9px 18px;border:none;background:none;font-size:13px;font-weight:700;cursor:pointer;color:var(--verde-dark);border-bottom:2px solid var(--verde-dark);margin-bottom:-2px;border-radius:6px 6px 0 0;">
+        <div class="tabs">
+          <button id="tab-rem-indicadores" class="tab activo" onclick="switchTabPrevision('rem-indicadores')">
             📊 Indicadores Previsionales</button>
-          <button id="tab-rem-previred" onclick="switchTabPrevision('rem-previred')"
-            style="padding:9px 18px;border:none;background:none;font-size:13px;font-weight:600;cursor:pointer;color:var(--texto2);border-bottom:2px solid transparent;margin-bottom:-2px;border-radius:6px 6px 0 0;">
+          <button id="tab-rem-previred" class="tab" onclick="switchTabPrevision('rem-previred')">
             🏛️ Previred</button>
         </div>
 
         <div id="panel-rem-indicadores">
 
           <!-- Alerta de período pendiente -->
-          <div id="rem-alerta-indicadores" style="display:none;background:#FEF3C7;border:1px solid #FDE68A;
+          <div id="rem-alerta-indicadores" style="display:none;background:var(--t-aviso-sua);border:1px solid #F0D29A;
             border-radius:var(--radius);padding:12px 16px;margin-bottom:14px;gap:10px;align-items:flex-start;">
           </div>
 
@@ -1973,7 +1966,7 @@
                 </button>
               </div>
               <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
-                <span style="font-size:11px;font-weight:700;color:var(--texto3);text-transform:uppercase;letter-spacing:.4px;">Fuentes oficiales</span>
+                <span style="font-size:13px;font-weight:700;color:var(--texto3);">Fuentes oficiales</span>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
                   <a href="https://www.previred.com/web/previred/indicadores-previsionales" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="text-decoration:none;">
                     <i class="ti ti-external-link"></i> Previred
@@ -1984,8 +1977,8 @@
                 </div>
               </div>
             </div>
-            <div style="display:flex;gap:8px;align-items:flex-start;margin-top:14px;padding-top:12px;border-top:1px solid var(--borde);font-size:12px;color:var(--texto2);line-height:1.6;">
-              <i class="ti ti-info-circle" style="font-size:15px;flex-shrink:0;margin-top:2px;color:#2563EB;"></i>
+            <div style="display:flex;gap:8px;align-items:flex-start;margin-top:14px;padding-top:12px;border-top:1px solid var(--borde);font-size:13.5px;color:var(--texto2);line-height:1.6;">
+              <i class="ti ti-info-circle" style="font-size:15px;flex-shrink:0;margin-top:2px;color:var(--t-acento);"></i>
               <div><strong>Estos valores cambian cada mes.</strong> Previred los publica entre el día 1 y 5; cópialos del PDF del mes antes de liquidar.</div>
             </div>
           </div>
@@ -2006,7 +1999,7 @@
               <div class="form-section">
                 A — Valores Generales
               </div>
-              <div style="font-size:11px;color:var(--texto2);margin:-8px 0 12px;line-height:1.5;">
+              <div style="font-size:13px;color:var(--texto2);margin:-8px 0 12px;line-height:1.5;">
                 Valores base del mes publicados por el INE y el SII. La UF se actualiza diariamente — usa el valor del último día del mes de remuneración.
               </div>
               <div class="form-grid" style="margin-bottom:16px;">
@@ -2032,7 +2025,7 @@
               <div class="form-section">
                 B — Topes y Rentas Imponibles
               </div>
-              <div style="font-size:11px;color:var(--texto2);margin:-8px 0 12px;line-height:1.5;">
+              <div style="font-size:13px;color:var(--texto2);margin:-8px 0 12px;line-height:1.5;">
                 El tope imponible limita la base de cálculo de AFP y AFC. La renta mínima es el piso para cotizaciones de trabajadores dependientes.
               </div>
               <div class="form-grid" style="margin-bottom:16px;">
@@ -2062,17 +2055,17 @@
               <div class="form-section">
                 C — Tasas de Cotización AFP (%)
               </div>
-              <div style="font-size:11px;color:var(--texto2);margin:-8px 0 12px;line-height:1.5;">
+              <div style="font-size:13px;color:var(--texto2);margin:-8px 0 12px;line-height:1.5;">
                 Cargo del trabajador varía por AFP. El cargo del empleador (0,1% a la cuenta individual, Reforma de Pensiones) es fijo para todas. El total es la suma de ambos.
               </div>
               <div style="overflow-x:auto;margin-bottom:16px;">
-                <table style="width:100%;border-collapse:collapse;font-size:13px;min-width:500px;">
+                <table style="width:100%;border-collapse:collapse;font-size:14.5px;min-width:500px;">
                   <thead>
                     <tr style="background:var(--gris-bg);">
-                      <th style="padding:8px 10px;text-align:left;font-size:11px;font-weight:700;color:var(--texto3);text-transform:uppercase;letter-spacing:.4px;">AFP</th>
-                      <th style="padding:8px 10px;text-align:center;font-size:11px;font-weight:700;color:var(--texto3);text-transform:uppercase;letter-spacing:.4px;">Trabajador %</th>
-                      <th style="padding:8px 10px;text-align:center;font-size:11px;font-weight:700;color:var(--texto3);text-transform:uppercase;letter-spacing:.4px;">Empleador %</th>
-                      <th style="padding:8px 10px;text-align:center;font-size:11px;font-weight:700;color:var(--texto3);text-transform:uppercase;letter-spacing:.4px;">Total %</th>
+                      <th style="padding:8px 10px;text-align:left;font-size:13px;font-weight:700;color:var(--texto3);">AFP</th>
+                      <th style="padding:8px 10px;text-align:center;font-size:13px;font-weight:700;color:var(--texto3);">Trabajador %</th>
+                      <th style="padding:8px 10px;text-align:center;font-size:13px;font-weight:700;color:var(--texto3);">Empleador %</th>
+                      <th style="padding:8px 10px;text-align:center;font-size:13px;font-weight:700;color:var(--texto3);">Total %</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -2091,7 +2084,7 @@
               <div class="form-section">
                 D — Seguro Social Previsional (Reforma Previsional)
               </div>
-              <div style="font-size:11px;color:var(--texto2);margin:-8px 0 12px;line-height:1.5;">
+              <div style="font-size:13px;color:var(--texto2);margin:-8px 0 12px;line-height:1.5;">
                 De cargo exclusivo del empleador. Se aplica sobre la renta imponible con tope AFP. El SIS no aplica a trabajadores Pensionados por Invalidez Parcial — Rentabilidad Protegida y Expectativa de Vida sí les aplica.
                 <br><strong>Copia estas tasas del PDF "Indicadores Previsionales" que Previred publica cada mes</strong> — cambian en el tiempo
                 (desde agosto 2026, SIS + Expectativa de Vida suman 2,5% y Rentabilidad Protegida es 0,9%).
@@ -2115,7 +2108,7 @@
               <div class="form-section">
                 E — Seguro de Cesantía AFC (%)
               </div>
-              <div style="font-size:11px;color:var(--texto2);margin:-8px 0 12px;line-height:1.5;">
+              <div style="font-size:13px;color:var(--texto2);margin:-8px 0 12px;line-height:1.5;">
                 La tasa varía según el tipo de contrato. Para contratos a Plazo Fijo, Casa Particular e Indefinido 11+ años, el trabajador no cotiza.
               </div>
               <div class="form-grid" style="margin-bottom:16px;">
@@ -2145,7 +2138,7 @@
               <div class="form-section">
                 G — Salud: distribución del 7% (solo empresas afiliadas a una CCAF)
               </div>
-              <div style="font-size:11px;color:var(--texto2);margin:-8px 0 12px;line-height:1.5;">
+              <div style="font-size:13px;color:var(--texto2);margin:-8px 0 12px;line-height:1.5;">
                 Para trabajadores en Fonasa, si la empresa está afiliada a una Caja de Compensación, el 7% de salud se reparte entre la CCAF y Fonasa.
                 Copia los porcentajes de la tabla "Distribución del 7% Salud" del PDF de Previred del mes. Deben sumar 7%. Si tu empresa no tiene CCAF, déjalo vacío.
               </div>
@@ -2164,23 +2157,23 @@
               <div class="form-section">
                 F — Asignación Familiar
               </div>
-              <div style="font-size:11px;color:var(--texto2);margin:-8px 0 12px;line-height:1.5;">
+              <div style="font-size:13px;color:var(--texto2);margin:-8px 0 12px;line-height:1.5;">
                 Beneficio para trabajadores con cargas familiares reconocidas. El tramo depende de la renta del trabajador. Tramo D no tiene monto ($0).
               </div>
               <div style="overflow-x:auto;margin-bottom:16px;">
-                <table style="width:100%;border-collapse:collapse;font-size:13px;min-width:400px;">
+                <table style="width:100%;border-collapse:collapse;font-size:14.5px;min-width:400px;">
                   <thead>
                     <tr style="background:var(--gris-bg);">
-                      <th style="padding:8px 10px;text-align:left;font-size:11px;font-weight:700;color:var(--texto3);text-transform:uppercase;">Tramo</th>
-                      <th style="padding:8px 10px;text-align:center;font-size:11px;font-weight:700;color:var(--texto3);text-transform:uppercase;">Monto por carga ($)</th>
-                      <th style="padding:8px 10px;text-align:center;font-size:11px;font-weight:700;color:var(--texto3);text-transform:uppercase;">Renta hasta ($)</th>
+                      <th style="padding:8px 10px;text-align:left;font-size:13px;font-weight:700;color:var(--texto3);">Tramo</th>
+                      <th style="padding:8px 10px;text-align:center;font-size:13px;font-weight:700;color:var(--texto3);">Monto por carga ($)</th>
+                      <th style="padding:8px 10px;text-align:center;font-size:13px;font-weight:700;color:var(--texto3);">Renta hasta ($)</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr style="border-bottom:1px solid var(--borde);"><td style="padding:8px 10px;font-weight:600;">A</td><td style="padding:6px;"><input type="text" id="ind-f-af-A-monto" placeholder="22.007" oninput="formatearMiles(this)" style="width:130px;text-align:right;"></td><td style="padding:6px;"><input type="text" id="ind-f-af-A-hasta" placeholder="620.251" oninput="formatearMiles(this)" style="width:130px;text-align:right;"></td></tr>
                     <tr style="border-bottom:1px solid var(--borde);"><td style="padding:8px 10px;font-weight:600;">B</td><td style="padding:6px;"><input type="text" id="ind-f-af-B-monto" placeholder="13.505" oninput="formatearMiles(this)" style="width:130px;text-align:right;"></td><td style="padding:6px;"><input type="text" id="ind-f-af-B-hasta" placeholder="905.941" oninput="formatearMiles(this)" style="width:130px;text-align:right;"></td></tr>
                     <tr style="border-bottom:1px solid var(--borde);"><td style="padding:8px 10px;font-weight:600;">C</td><td style="padding:6px;"><input type="text" id="ind-f-af-C-monto" placeholder="4.267" oninput="formatearMiles(this)" style="width:130px;text-align:right;"></td><td style="padding:6px;"><input type="text" id="ind-f-af-C-hasta" placeholder="1.412.957" oninput="formatearMiles(this)" style="width:130px;text-align:right;"></td></tr>
-                    <tr><td style="padding:8px 10px;font-weight:600;">D</td><td style="padding:6px;"><input type="text" id="ind-f-af-D-monto" value="0" disabled style="width:130px;text-align:right;background:var(--gris-bg);"></td><td style="padding:8px 10px;font-size:12px;color:var(--texto3);">Sin tope — renta sobre tramo C</td></tr>
+                    <tr><td style="padding:8px 10px;font-weight:600;">D</td><td style="padding:6px;"><input type="text" id="ind-f-af-D-monto" value="0" disabled style="width:130px;text-align:right;background:var(--gris-bg);"></td><td style="padding:8px 10px;font-size:13.5px;color:var(--texto3);">Sin tope — renta sobre tramo C</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -2215,20 +2208,20 @@
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:10px;">
               <div class="card-title card-title-oscuro" style="margin:0;"><i class="ti ti-calendar-event"></i> Feriados legales</div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                <label style="font-size:12px;color:var(--texto2);">Año</label>
-                <select id="fer-anio" onchange="cancelarEdicionFeriado(); renderFeriados()" style="padding:6px 10px;font-size:13px;"></select>
+                <label style="font-size:13.5px;color:var(--texto2);">Año</label>
+                <select id="fer-anio" onchange="cancelarEdicionFeriado(); renderFeriados()" style="padding:6px 10px;font-size:14.5px;"></select>
                 <button id="fer-btn-precarga" type="button" class="btn btn-secondary btn-sm" onclick="precargarFeriados()" style="display:none;"></button>
               </div>
             </div>
-            <div id="fer-aviso" style="display:none;gap:10px;align-items:flex-start;padding:10px 14px;background:#FEF3C7;border:1px solid #FDE68A;border-radius:var(--radius);margin-bottom:12px;font-size:12px;color:#92400E;"></div>
-            <div style="font-size:12px;color:var(--texto2);margin-bottom:10px;">
+            <div id="fer-aviso" style="display:none;gap:10px;align-items:flex-start;padding:10px 14px;background:var(--t-aviso-sua);border:1px solid #F0D29A;border-radius:var(--radius);margin-bottom:12px;font-size:13.5px;color:var(--t-aviso);"></div>
+            <div style="font-size:13.5px;color:var(--texto2);margin-bottom:10px;">
               Un feriado no se cuenta como falta ni como día de vacaciones. Los regionales (ej. 07-06 Arica, 20-08 Chillán) se agregan a mano solo si tus faenas están en esa zona.
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px;">
-              <div><label style="display:block;font-size:12px;color:var(--texto2);">Fecha</label><input type="date" id="fer-fecha" style="padding:6px 10px;font-size:13px;"></div>
-              <div style="flex:1;min-width:180px;"><label style="display:block;font-size:12px;color:var(--texto2);">Nombre</label><input type="text" id="fer-nombre" placeholder="Ej: Fiestas Patrias" style="width:100%;padding:6px 10px;font-size:13px;"></div>
-              <div><label style="display:block;font-size:12px;color:var(--texto2);">Ámbito</label>
-                <select id="fer-ambito" style="padding:6px 10px;font-size:13px;"><option value="nacional">Nacional</option><option value="regional">Regional</option></select></div>
+              <div><label style="display:block;font-size:13.5px;color:var(--texto2);">Fecha</label><input type="date" id="fer-fecha" style="padding:6px 10px;font-size:14.5px;"></div>
+              <div style="flex:1;min-width:180px;"><label style="display:block;font-size:13.5px;color:var(--texto2);">Nombre</label><input type="text" id="fer-nombre" placeholder="Ej: Fiestas Patrias" style="width:100%;padding:6px 10px;font-size:14.5px;"></div>
+              <div><label style="display:block;font-size:13.5px;color:var(--texto2);">Ámbito</label>
+                <select id="fer-ambito" style="padding:6px 10px;font-size:14.5px;"><option value="nacional">Nacional</option><option value="regional">Regional</option></select></div>
               <button id="fer-btn-guardar" type="button" class="btn btn-primary btn-sm" onclick="guardarFeriado()"><i class="ti ti-plus"></i> Agregar</button>
               <button id="fer-btn-cancelar" type="button" class="btn btn-secondary btn-sm" onclick="cancelarEdicionFeriado()" style="display:none;">Cancelar</button>
             </div>
@@ -2263,14 +2256,14 @@
                 </button>
               </div>
               <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
-                <span style="font-size:11px;font-weight:700;color:var(--texto3);text-transform:uppercase;letter-spacing:.4px;">Portal de pago</span>
+                <span style="font-size:13px;font-weight:700;color:var(--texto3);">Portal de pago</span>
                 <a href="https://www.previred.com" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="text-decoration:none;">
                   <i class="ti ti-external-link"></i> Previred
                 </a>
               </div>
             </div>
-            <div style="display:flex;gap:8px;align-items:flex-start;margin-top:14px;padding-top:12px;border-top:1px solid var(--borde);font-size:12px;color:var(--texto2);line-height:1.6;">
-              <i class="ti ti-info-circle" style="font-size:15px;flex-shrink:0;margin-top:2px;color:#2563EB;"></i>
+            <div style="display:flex;gap:8px;align-items:flex-start;margin-top:14px;padding-top:12px;border-top:1px solid var(--borde);font-size:13.5px;color:var(--texto2);line-height:1.6;">
+              <i class="ti ti-info-circle" style="font-size:15px;flex-shrink:0;margin-top:2px;color:var(--t-acento);"></i>
               <div>El archivo se arma con las <strong>liquidaciones generadas</strong> del período. Las cotizaciones se pagan hasta el día 13 del mes siguiente (o el día 10 si pagas en papel).</div>
             </div>
           </div>
@@ -2310,8 +2303,8 @@
                 <i class="ti ti-refresh"></i> Actualizar
               </button>
             </div>
-            <div style="display:flex;gap:8px;align-items:flex-start;margin-top:14px;padding-top:12px;border-top:1px solid var(--borde);font-size:12px;color:var(--texto2);line-height:1.6;">
-              <i class="ti ti-info-circle" style="font-size:15px;flex-shrink:0;margin-top:2px;color:#2563EB;"></i>
+            <div style="display:flex;gap:8px;align-items:flex-start;margin-top:14px;padding-top:12px;border-top:1px solid var(--borde);font-size:13.5px;color:var(--texto2);line-height:1.6;">
+              <i class="ti ti-info-circle" style="font-size:15px;flex-shrink:0;margin-top:2px;color:var(--t-acento);"></i>
               <div>El asiento se arma con las <strong>liquidaciones generadas</strong> y los <strong>finiquitos</strong> del mes. Ajusta los nombres y códigos de cuenta en "Plan de cuentas" para que calcen con los de tu contador.</div>
             </div>
           </div>
@@ -2362,20 +2355,20 @@
               <div class="form-group">
                 <label>Fecha de aviso al trabajador</label>
                 <input type="date" id="fin-fecha-aviso">
-                <div style="font-size:11px;color:var(--texto3);margin-top:3px;">Día en que se entregó la carta de aviso. En necesidades de la empresa, con 30 días o más de anticipación no se paga aviso previo.</div>
+                <div style="font-size:13px;color:var(--texto3);margin-top:3px;">Día en que se entregó la carta de aviso. En necesidades de la empresa, con 30 días o más de anticipación no se paga aviso previo.</div>
               </div>
               <div class="form-group" id="fin-grupo-afc" style="display:none;">
                 <label>Aporte del empleador a la cuenta individual AFC</label>
                 <input type="number" id="fin-afc-cuenta" min="0" step="1" placeholder="Según certificado de la AFC">
-                <div id="fin-afc-sugerencia" style="font-size:11px;color:var(--texto3);margin-top:3px;">Art. 13 Ley 19.728: se descuenta de la indemnización por años de servicio. Vacío = no se descuenta.</div>
+                <div id="fin-afc-sugerencia" style="font-size:13px;color:var(--texto3);margin-top:3px;">Art. 13 Ley 19.728: se descuenta de la indemnización por años de servicio. Vacío = no se descuenta.</div>
               </div>
               <div class="form-group">
                 <label>Retención por pensión de alimentos ($)</label>
                 <input type="number" id="fin-alimentos" min="0" step="1" placeholder="0 si no corresponde">
-                <label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-weight:400;font-size:12px;">
+                <label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-weight:400;font-size:13.5px;">
                   <input type="checkbox" id="fin-alimentos-consultado" style="width:auto;"> Consulté el Registro Nacional de Deudores de Pensiones de Alimentos
                 </label>
-                <div style="font-size:11px;color:var(--texto3);margin-top:3px;">Ley 21.389: si el trabajador está en el Registro, se retiene y se paga en la cuenta que ordenó el tribunal. No retener se multa con el doble.</div>
+                <div style="font-size:13px;color:var(--texto3);margin-top:3px;">Ley 21.389: si el trabajador está en el Registro, se retiene y se paga en la cuenta que ordenó el tribunal. No retener se multa con el doble.</div>
               </div>
               <div class="form-group">
                 <label>Forma de pago del finiquito</label>
@@ -2407,7 +2400,7 @@
               <button class="btn btn-secondary btn-sm" onclick="previsualizarFiniquito()"><i class="ti ti-eye"></i> Vista previa</button>
               <button class="btn btn-primary btn-sm" onclick="generarFiniquito()"><i class="ti ti-file-check"></i> Generar finiquito</button>
             </div>
-            <div style="font-size:11px;color:var(--texto3);margin-top:8px;">
+            <div style="font-size:13px;color:var(--texto3);margin-top:8px;">
               <i class="ti ti-info-circle"></i> Cubre las causales más frecuentes. Un despido por Art. 160 debe
               poder probarse (los hechos deben constar en la carta); casos con fuero laboral o pactos especiales
               deben revisarse con un abogado laboral antes de firmar.

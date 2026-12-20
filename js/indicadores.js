@@ -17,10 +17,7 @@ function switchTabPrevision(tab){
     const panel = document.getElementById('panel-' + id);
     const activo = id === tab;
     if(btn){
-      btn.style.color            = activo ? '#fff' : 'var(--texto2)';
-      btn.style.borderBottomColor= activo ? 'var(--verde-dark)' : 'transparent';
-      btn.style.background       = activo ? 'var(--verde-dark)' : 'none';
-      btn.style.fontWeight       = activo ? '700' : '600';
+      btn.classList.toggle('activo', activo);
     }
     if(panel) panel.style.display = activo ? 'block' : 'none';
   });
@@ -117,8 +114,8 @@ function verificarAlertaIndicadores(){
     if(!existe){
       elRem.style.display = 'flex';
       elRem.innerHTML = `
-        <i class="ti ti-alert-triangle" style="font-size:16px;flex-shrink:0;color:#D97706;"></i>
-        <div style="flex:1;font-size:13px;color:#92400E;">
+        <i class="ti ti-alert-triangle" style="font-size:16px;flex-shrink:0;color:var(--t-aviso);"></i>
+        <div style="flex:1;font-size:14.5px;color:var(--t-aviso);">
           <strong>Faltan los indicadores de ${nombre} (mes a liquidar).</strong>
           Los indicadores previsionales cambian cada mes. Ingresa los valores antes de calcular liquidaciones.
         </div>`;
@@ -192,12 +189,12 @@ function renderListaIndicadores(){
     const nombre = getNombreMes(ind.periodo);
     const actual = ind.periodo === getPeriodoCerrado();
     return `<tr style="cursor:pointer;" onclick="seleccionarPeriodoIndicador('${ind.periodo}')">
-      <td style="font-size:13px;font-weight:600;text-transform:capitalize;">
+      <td style="font-size:14.5px;font-weight:600;text-transform:capitalize;">
         ${nombre}${actual ? ' <span class="badge badge-verde" style="margin-left:6px;">Mes a liquidar</span>' : ''}
       </td>
-      <td style="font-size:12px;">$${ind.uf?.toLocaleString('es-CL')||'—'}</td>
-      <td style="font-size:12px;">$${ind.utm?.toLocaleString('es-CL')||'—'}</td>
-      <td style="font-size:12px;">$${ind.tope_imponible_afp?.toLocaleString('es-CL')||'—'}</td>
+      <td style="font-size:13.5px;">$${ind.uf?.toLocaleString('es-CL')||'—'}</td>
+      <td style="font-size:13.5px;">$${ind.utm?.toLocaleString('es-CL')||'—'}</td>
+      <td style="font-size:13.5px;">$${ind.tope_imponible_afp?.toLocaleString('es-CL')||'—'}</td>
       <td>
         <button class="btn btn-secondary btn-sm"
           onclick="event.stopPropagation();editarIndicadorExistente('${ind.periodo}')">
@@ -461,8 +458,8 @@ function _validarIndicador(ind){
 
 function _marcarCamposIndicador(ids){
   document.querySelectorAll('#ind-form-wrap input').forEach(el => {
-    el.style.borderColor = ids.includes(el.id) ? '#DC2626' : '';
-    el.style.background  = ids.includes(el.id) ? '#FEF2F2' : '';
+    el.style.borderColor = ids.includes(el.id) ? 'var(--t-peligro)' : '';
+    el.style.background  = ids.includes(el.id) ? 'var(--t-peligro-sua)' : '';
   });
 }
 
@@ -513,7 +510,7 @@ function renderDetalleIndicador(periodo){
           <thead><tr><th>AFP</th><th style="text-align:center;">Trabajador</th><th style="text-align:center;">Empleador</th><th style="text-align:center;">Total</th></tr></thead>
           <tbody>
             ${Object.entries(ind.afp||{}).map(([key,v])=>`<tr>
-              <td style="font-size:13px;font-weight:500;">${afpNombres[key]||key}</td>
+              <td style="font-size:14.5px;font-weight:500;">${afpNombres[key]||key}</td>
               <td style="text-align:center;">${fmtP(v.trabajador)}</td>
               <td style="text-align:center;">${fmtP(v.empleador)}</td>
               <td style="text-align:center;font-weight:600;">${fmtP(v.total)}</td>
@@ -526,7 +523,7 @@ function renderDetalleIndicador(periodo){
     <div class="g2" style="margin-bottom:14px;">
       <div class="card">
         <div class="card-title card-title-oscuro"><i class="ti ti-briefcase"></i> E — Seguro de Cesantía (AFC)</div>
-        <div style="font-size:13px;line-height:2;">
+        <div style="font-size:14.5px;line-height:2;">
           <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--borde);padding-bottom:4px;"><span>Plazo Indefinido</span><strong>${fmtP(ind.afc?.indefinido?.empleador)} emp · ${fmtP(ind.afc?.indefinido?.trabajador)} trab</strong></div>
           <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--borde);padding-bottom:4px;"><span>Plazo Fijo</span><strong>${fmtP(ind.afc?.fijo?.empleador)} emp</strong></div>
           <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--borde);padding-bottom:4px;"><span>Indefinido 11+ años</span><strong>${fmtP(ind.afc?.indefinido_11anios?.empleador)} emp</strong></div>
@@ -535,7 +532,7 @@ function renderDetalleIndicador(periodo){
       </div>
       <div class="card">
         <div class="card-title card-title-oscuro"><i class="ti ti-users"></i> F — Asignación Familiar</div>
-        <div style="font-size:13px;line-height:2;">
+        <div style="font-size:14.5px;line-height:2;">
           ${(ind.asignacion_familiar||[]).map(a=>`
             <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--borde);padding-bottom:4px;">
               <span>Tramo ${a.tramo}</span>

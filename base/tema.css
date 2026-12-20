@@ -232,3 +232,10 @@ input:disabled,select:disabled,textarea:disabled{background:var(--t-fondo-2);col
 .pill-mal{background:var(--t-peligro-sua);color:var(--t-peligro)}
 .pill-cero{background:var(--t-fondo-2);color:var(--t-tinta-3)}
 .pill-aviso{background:var(--t-aviso-sua);color:var(--t-aviso)}
+
+/* ── Paso 2 · grupo 4 ─────────────────────────── */
+/* Valores de referencia (UF, UTM, totales del libro): tinta neutra, no son estados */
+#p-prevision .kpi .kpi-value,#p-libro .kpi .kpi-value{color:var(--t-tinta)}
+/* Selector de vista del Libro: que el texto largo haga salto de línea dentro de la tarjeta */
+.libro-tab{white-space:normal;height:auto;line-height:1.35}
+.libro-tab *{white-space:normal}

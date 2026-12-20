@@ -235,10 +235,7 @@ function switchTabRemuneraciones(tab){
     const panel = document.getElementById(id);
     const btn   = document.getElementById('tab-rem-' + key);
     if(panel) panel.style.display = key === tab ? '' : 'none';
-    if(btn){
-      btn.style.borderBottomColor = key === tab ? 'var(--azul)' : 'transparent';
-      btn.style.color = key === tab ? 'var(--azul)' : 'var(--texto2)';
-    }
+    if(btn) btn.classList.toggle('activo', key === tab);
   });
   if(tab === 'generar') renderReporteLiquidaciones();
   else renderListaLiquidaciones();
@@ -410,7 +407,7 @@ function renderReporteLiquidaciones(){
     if(vars.error){
       return `<tr>
         <td></td><td>${t.nombre}</td>
-        <td colspan="6" style="color:var(--texto3);font-size:12px;">⚠️ ${vars.error}</td>
+        <td colspan="6" style="color:var(--texto3);font-size:13.5px;">⚠️ ${vars.error}</td>
         <td></td>
       </tr>`;
     }
@@ -488,14 +485,14 @@ function renderReporteLiquidaciones(){
     const botonAccion = mesCerrado
       ? `<span class="badge badge-gris" title="Mes cerrado — no se puede generar ni recalcular"><i class="ti ti-lock"></i></span>`
       : est.estado === 'desactualizada'
-      ? `<button class="btn btn-sm" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;" onclick="reabrirLiquidacion('${t.rut}','${periodo}')" title="Reabrir para corregir (pide motivo y guarda historial)"><i class="ti ti-lock-open"></i> Reabrir</button>`
+      ? `<button class="btn btn-sm" style="background:var(--t-aviso-sua);color:var(--t-aviso);border:1px solid #F0D29A;" onclick="reabrirLiquidacion('${t.rut}','${periodo}')" title="Reabrir para corregir (pide motivo y guarda historial)"><i class="ti ti-lock-open"></i> Reabrir</button>`
       : yaGenerada
       ? `<button class="btn btn-secondary btn-sm" onclick="verLiquidacion('${t.rut}','${periodo}')" title="Ver la liquidación generada"><i class="ti ti-file-text"></i></button>`
       : `<button class="btn btn-secondary btn-sm" onclick="generarLiquidacionIndividualFila('${t.rut}')" title="Generar solo esta"><i class="ti ti-file-invoice"></i></button>`;
 
     return `<tr>
       <td><input type="checkbox" class="chk-rep-liq" data-rut="${t.rut}" ${yaGenerada || mesCerrado ? 'disabled title="Ya generada — no se vuelve a generar"' : ''} onchange="toggleCheckRepLiq('${t.rut}', this.checked)" style="accent-color:var(--verde);width:16px;height:16px;"></td>
-      <td style="font-weight:500;">${t.nombre}${semaforo}${avisoSueldoMinimo}${avisoVac71}<div style="font-size:11px;color:var(--texto3);">${t.rut}</div></td>
+      <td style="font-weight:500;">${t.nombre}${semaforo}${avisoSueldoMinimo}${avisoVac71}<div style="font-size:13px;color:var(--texto3);">${t.rut}</div></td>
       <td style="text-align:right;">$${liq.sueldo_base.toLocaleString('es-CL')}</td>
       <td style="text-align:right;">${bonos>0 ? '$'+bonos.toLocaleString('es-CL') : '—'}</td>
       <td style="text-align:right;">${horasExtra>0 ? '$'+horasExtra.toLocaleString('es-CL') : '—'}</td>
@@ -637,8 +634,8 @@ function reabrirLiquidacion(rut, periodo){
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:3000;';
   ov.innerHTML = `<div style="background:#fff;border-radius:10px;max-width:460px;width:92%;padding:20px 22px;box-shadow:0 10px 30px rgba(0,0,0,.25);">
     <div style="font-size:16px;font-weight:700;margin-bottom:4px;">Reabrir liquidación para corregir</div>
-    <div style="font-size:13px;color:var(--texto2);margin-bottom:12px;">${nombre} · ${getNombreMes(periodo)} · folio ${est.guardada.folio || '—'}${est.guardada.version > 1 ? ' v' + est.guardada.version : ''}</div>
-    ${est.estado === 'desactualizada' ? `<div style="font-size:13px;background:#fef3c7;border:1px solid #fcd34d;border-radius:6px;padding:8px 10px;margin-bottom:12px;">Generada: <b>${_fmtPesos(est.guardada.liquido)}</b> → con los datos actuales: <b>${_fmtPesos(est.actual.liquido)}</b></div>` : ''}
+    <div style="font-size:14.5px;color:var(--texto2);margin-bottom:12px;">${nombre} · ${getNombreMes(periodo)} · folio ${est.guardada.folio || '—'}${est.guardada.version > 1 ? ' v' + est.guardada.version : ''}</div>
+    ${est.estado === 'desactualizada' ? `<div style="font-size:14.5px;background:var(--t-aviso-sua);border:1px solid #F0D29A;border-radius:6px;padding:8px 10px;margin-bottom:12px;">Generada: <b>${_fmtPesos(est.guardada.liquido)}</b> → con los datos actuales: <b>${_fmtPesos(est.actual.liquido)}</b></div>` : ''}
     <div class="form-group"><label>Motivo</label>
       <select id="reabrir-motivo-tipo"><option value="">— Selecciona —</option>${Object.entries(MOTIVOS_REAPERTURA).map(([k,v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
     <div class="form-group"><label>Detalle</label>
@@ -887,12 +884,12 @@ function renderListaLiquidaciones(){
     const empresaLiq = _getContratoVigente(l.rut, l.periodo)?.empresa_propia_id;
     const cerrado = (typeof esMesCerrado === 'function') && esMesCerrado(l.periodo, empresaLiq);
     return `<tr>
-    <td style="font-size:13px;font-weight:500;">${l.nombre}</td>
+    <td style="font-size:14.5px;font-weight:500;">${l.nombre}</td>
     <td class="rut-mono">${l.rut}</td>
-    <td style="font-size:12px;text-align:right;">$${l.total_haberes?.toLocaleString('es-CL')||'—'}</td>
-    <td style="font-size:12px;text-align:right;color:var(--danger);">-$${l.total_descuentos?.toLocaleString('es-CL')||'—'}</td>
-    <td style="font-size:13px;font-weight:600;text-align:right;color:var(--verde-dark);">$${l.liquido?.toLocaleString('es-CL')||'—'}</td>
-    <td style="font-size:11px;color:var(--texto2);">${l.folio||'—'}${cerrado ? ` <span class="badge badge-gris" title="Mes cerrado" style="margin-left:4px;"><i class="ti ti-lock"></i></span>` : ''}</td>
+    <td style="font-size:13.5px;text-align:right;">$${l.total_haberes?.toLocaleString('es-CL')||'—'}</td>
+    <td style="font-size:13.5px;text-align:right;color:var(--danger);">-$${l.total_descuentos?.toLocaleString('es-CL')||'—'}</td>
+    <td style="font-size:14.5px;font-weight:600;text-align:right;color:var(--verde-dark);">$${l.liquido?.toLocaleString('es-CL')||'—'}</td>
+    <td style="font-size:13px;color:var(--texto2);">${l.folio||'—'}${cerrado ? ` <span class="badge badge-gris" title="Mes cerrado" style="margin-left:4px;"><i class="ti ti-lock"></i></span>` : ''}</td>
     <td>
       <div style="display:flex;gap:4px;">
         <button class="btn btn-secondary btn-sm" onclick="verLiquidacion('${l.rut}','${l.periodo}')" title="Ver">

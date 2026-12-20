@@ -103,7 +103,7 @@ function _avisoLiquidacionesDesactualizadas(lista, periodo){
     return _estadoLiquidacion(l.rut, periodo).estado === 'desactualizada';
   });
   if(!pend.length) return '';
-  return `<div class="card" style="margin-bottom:12px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;font-size:13px;">
+  return `<div class="card" style="margin-bottom:12px;background:var(--t-aviso-sua);border:1px solid #F0D29A;color:var(--t-aviso);font-size:14.5px;">
     <strong>🟡 ${pend.length} liquidación${pend.length!==1?'es':''} con datos cambiados después de generarla${pend.length!==1?'s':''}:</strong>
     ${pend.map(l => l.nombre).join(', ')}.
     El libro muestra lo generado. Para corregir, ve a Remuneraciones → "Reabrir"; el mes no se puede cerrar mientras haya alguna en 🟡.
