@@ -1113,7 +1113,7 @@ function construirDocumentoContrato(t, emp, mandante, datos){
   <meta charset="UTF-8">
   <title>Contrato — ${t?.nombre}</title>
   <style>
-    :root{ --verde-doc:#0F4C3A; }
+    :root{ --verde-doc:#111111; }  /* Diseño 2.0: títulos de cláusula en negro (antes verde #0F4C3A) */
     @page{ size:letter; margin:2.2cm 2.4cm; }
     *{ box-sizing:border-box; }
     body{ font-family:'Times New Roman',serif; font-size:11pt; line-height:1.75;
@@ -1168,12 +1168,12 @@ function construirDocumentoContrato(t, emp, mandante, datos){
 
 <!-- BOTONES IMPRIMIR -->
 <div class="no-print" style="display:flex;gap:10px;align-items:center;">
-  <button onclick="window.print()" style="padding:10px 24px;background:#0f2942;color:#fff;
-    border:none;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;">
+  <button onclick="window.print()" style="padding:10px 24px;background:#0F5E6E;color:#fff;white-space:nowrap;
+    border:none;border-radius:6px;cursor:pointer;font-size:14px;font-weight:700;">
     🖨️ Imprimir / Guardar PDF
   </button>
-  <button onclick="window.close()" style="padding:10px 16px;background:#f1f5f9;
-    border:1px solid #ddd;border-radius:6px;cursor:pointer;font-size:13px;">
+  <button onclick="window.close()" style="padding:10px 16px;background:#fff;white-space:nowrap;flex-shrink:0;
+    border:1.5px solid #6B7682;border-radius:6px;cursor:pointer;font-size:14px;font-weight:700;color:#0B1218;">
     Cerrar
   </button>
   <span style="font-size:12px;color:#666;margin-left:8px;">
@@ -2389,7 +2389,7 @@ function _abrirVentanaContratosMasivo(contenidos){
   <meta charset="UTF-8">
   <title>Contratos masivos (${contenidos.length})</title>
   <style>
-    :root{ --verde-doc:#0F4C3A; }
+    :root{ --verde-doc:#111111; }  /* Diseño 2.0: títulos de cláusula en negro (antes verde #0F4C3A) */
     @page{ size:letter; margin:2.2cm 2.4cm; }
     *{ box-sizing:border-box; }
     body{ font-family:'Times New Roman',serif; font-size:11pt; line-height:1.75;
@@ -2442,12 +2442,12 @@ function _abrirVentanaContratosMasivo(contenidos){
   </style>
 </head><body>
 <div class="no-print" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:16px;">
-  <button onclick="window.print()" style="padding:10px 24px;background:#0f2942;color:#fff;
-    border:none;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;">
+  <button onclick="window.print()" style="padding:10px 24px;background:#0F5E6E;color:#fff;white-space:nowrap;
+    border:none;border-radius:6px;cursor:pointer;font-size:14px;font-weight:700;">
     🖨️ Imprimir / Guardar PDF (${contenidos.length} contratos)
   </button>
-  <button onclick="window.close()" style="padding:10px 16px;background:#f1f5f9;
-    border:1px solid #ddd;border-radius:6px;cursor:pointer;font-size:13px;">
+  <button onclick="window.close()" style="padding:10px 16px;background:#fff;white-space:nowrap;flex-shrink:0;
+    border:1.5px solid #6B7682;border-radius:6px;cursor:pointer;font-size:14px;font-weight:700;color:#0B1218;">
     Cerrar
   </button>
   ${nav.toolbar}

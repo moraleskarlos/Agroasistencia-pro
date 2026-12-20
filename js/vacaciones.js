@@ -414,8 +414,8 @@ function imprimirCertificadoVacaciones(rut){
       td{padding:8px 10px;border-bottom:1px solid #f1f5f9;font-size:13px;}
       td:first-child{color:#64748b;width:55%;}
       td:last-child{font-weight:600;text-align:right;}
-      .destacado{background:#f0fdf4;border-radius:8px;}
-      .destacado td{font-size:15px;color:#065f46;font-weight:700;}
+      .destacado{background:#f1f2f4;border-radius:8px;}
+      .destacado td{font-size:15px;color:#111;font-weight:700;}
       .firma{margin-top:60px;border-top:1px dashed #cbd5e1;padding-top:8px;width:280px;text-align:center;font-size:12px;color:#475569;}
       @media print{@page{margin:15mm;}}
     </style>

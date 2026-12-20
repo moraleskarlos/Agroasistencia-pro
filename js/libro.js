@@ -232,7 +232,7 @@ function _renderLibroDT(lista, periodo, opciones = {}){
         <div style="font-size:15px;font-weight:700;">Libro de Remuneraciones</div>
         <div style="font-size:12px;color:var(--texto2);margin-top:2px;">
           ${ep ? `${ep.razon_social || ep.nombre} · RUT ${ep.rut || '—'} · ` : ''}${_capitalizar(nombreMes)} · ${lista.length} trabajador${lista.length>1?'es':''}
-          <span style="background:#dbeafe;color:#1e40af;font-size:10px;font-weight:600;padding:2px 8px;border-radius:99px;margin-left:8px;">Art. 62 CT</span>
+          <span style="border:1px solid #9aa3ab;color:#333;font-size:10px;font-weight:600;padding:1px 8px;border-radius:99px;margin-left:8px;">Art. 62 CT</span>
         </div>
       </div>
       ${opciones.imprimir ? '' : `<div style="display:flex;gap:8px;">
@@ -277,8 +277,8 @@ function _renderLibroDT(lista, periodo, opciones = {}){
         <span>SIS: <strong>${fmtM(tot.sis)}</strong></span>
         <span>AFC empleador: <strong>${fmtM(tot.afc_emp)}</strong></span>
         <span>Reforma de pensiones: <strong>${fmtM(tot.reforma)}</strong></span>
-        <span>Mutual / ISL: <strong>${fmtM(tot.mutual)}</strong>${sinTasaMutual2 ? ' <span style="color:#b45309;" title="Configura la tasa de tu Mutual en Previsión → Configuración de la empresa">(tasa básica 0,93% — configúrala en Previsión)</span>' : ''}</span>
-        <span style="background:#f0fdf4;color:#065f46;padding:4px 12px;border-radius:6px;font-weight:700;">
+        <span>Mutual / ISL: <strong>${fmtM(tot.mutual)}</strong>${sinTasaMutual2 && !opciones.imprimir ? ' <span style="color:#b45309;" title="Configura la tasa de tu Mutual en Previsión → Configuración de la empresa">(tasa básica 0,93% — configúrala en Previsión)</span>' : ''}</span>
+        <span style="background:#f1f2f4;color:#111;border:1px solid #c9ced4;padding:4px 12px;border-radius:6px;font-weight:700;">
           Costo total empresa: ${fmtM(tot.costo_empresa)}
         </span>
       </div>

@@ -1085,9 +1085,9 @@ function _generarHTMLLiquidacion(liq, guardada){
     .lq-m{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
     .lq-vacio{color:#9ca3af;font-style:italic;}
     .lq-tot{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:4px;}
-    .lq-bar{background:#f1f4fb;border:1px solid #d5dcef;text-align:center;font-weight:700;font-size:14px;padding:12px;}
+    .lq-bar{background:#f1f2f4;border:1px solid #c9ced4;text-align:center;font-weight:700;font-size:14px;padding:12px;}
     .lq-bases{display:grid;grid-template-columns:1fr 1fr 1fr;background:#f3f4f6;text-align:center;font-size:11px;font-weight:700;padding:10px;margin-top:10px;text-transform:uppercase;}
-    .lq-liq{background:#f1f4fb;border:1px solid #c3cde8;text-align:center;font-weight:700;font-size:16px;padding:15px;margin-top:10px;}
+    .lq-liq{background:#f1f2f4;border:1.5px solid #6b7682;text-align:center;font-weight:700;font-size:16px;padding:15px;margin-top:10px;}
     .lq-cert{margin:34px 8px 0;font-size:12.5px;}
     .lq-firma{width:250px;margin:58px 0 0 60px;border-top:1px solid #374151;text-align:center;padding-top:6px;font-size:11px;text-transform:uppercase;}
     .lq-pie{margin-top:36px;text-align:center;font-size:10px;color:#9ca3af;}
