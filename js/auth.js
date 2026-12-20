@@ -216,9 +216,9 @@ function iniciarSesion(){
   _mostrarErrorLogin(bloqueo.hasta
     ? `🔒 Demasiados intentos. El ingreso queda bloqueado ${BLOQUEO_SEGUNDOS} segundos.`
     : `❌ Usuario o contraseña incorrectos (intento ${intentos} de ${MAX_INTENTOS})`);
-  btnEl.style.background = 'linear-gradient(135deg,#dc2626,#b91c1c)';
+  btnEl.style.background = 'var(--t-peligro)';
   setTimeout(() => {
-    btnEl.style.background = 'linear-gradient(135deg,#16a34a,#15803d)';
+    btnEl.style.background = '';
   }, 1200);
   document.getElementById('login-password').value = '';
   document.getElementById('login-password').focus();
@@ -311,27 +311,19 @@ function _mostrarAvisoSesion(expira){
     aviso.id = 'aviso-sesion';
     aviso.style.cssText = `
       position:fixed; bottom:24px; left:50%; transform:translateX(-50%);
-      background:#1e293b; color:#fff; border-radius:12px;
+      background:#fff; color:var(--t-tinta); border-radius:12px;
       padding:14px 20px; z-index:9000; display:flex; align-items:center;
-      gap:14px; box-shadow:0 4px 24px rgba(0,0,0,.3); font-size:13px;
-      border:1px solid rgba(255,255,255,.1); min-width:320px;
+      gap:14px; box-shadow:0 6px 24px rgba(11,18,24,.18); font-size:15px;
+      border:1.5px solid var(--t-borde); border-left:5px solid var(--t-aviso); min-width:340px;
     `;
     aviso.innerHTML = `
-      <span style="font-size:20px;">⏱️</span>
+      <span style="font-size:22px;">⏱️</span>
       <div style="flex:1;">
-        <div style="font-weight:600;margin-bottom:2px;">Sesión por expirar</div>
-        <div id="aviso-sesion-countdown" style="color:#94a3b8;font-size:12px;">en 5:00 minutos</div>
+        <div style="font-weight:700;margin-bottom:2px;">Sesión por expirar</div>
+        <div id="aviso-sesion-countdown" style="color:var(--t-tinta-2);font-size:14px;">en 5:00 minutos</div>
       </div>
-      <button onclick="renovarSesion()" style="
-        background:#16a34a;border:none;color:#fff;border-radius:8px;
-        padding:7px 14px;cursor:pointer;font-size:12px;font-weight:600;">
-        Continuar
-      </button>
-      <button onclick="cerrarSesion()" style="
-        background:rgba(239,68,68,.2);border:none;color:#fca5a5;border-radius:8px;
-        padding:7px 14px;cursor:pointer;font-size:12px;">
-        Salir
-      </button>
+      <button class="btn btn-primary btn-sm" onclick="renovarSesion()">Continuar</button>
+      <button class="btn btn-secondary btn-sm" onclick="cerrarSesion()">Salir</button>
     `;
     document.body.appendChild(aviso);
   }

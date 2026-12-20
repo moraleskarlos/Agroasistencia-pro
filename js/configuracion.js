@@ -45,7 +45,7 @@ function renderOperadores(){
   const lista = document.getElementById('cfg-operadores-lista');
   if(!lista) return;
   if(!_operadoresEdit.length){
-    lista.innerHTML = '<div style="font-size:12px;color:var(--texto3);text-align:center;padding:8px;">Sin operadores — usa "Agregar operador"</div>';
+    lista.innerHTML = '<div style="font-size:13.5px;color:var(--texto3);text-align:center;padding:8px;">Sin operadores — usa "Agregar operador"</div>';
     return;
   }
   const esc = v => String(v||'').replace(/"/g,'&quot;');
@@ -53,13 +53,13 @@ function renderOperadores(){
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:6px;align-items:center;margin-bottom:8px;">
       <input type="text" value="${esc(op.usuario)}" placeholder="Usuario"
         onchange="editarOperador(${i},'usuario',this.value)"
-        style="padding:7px 9px;border-radius:7px;border:1px solid var(--borde);font-size:12px;">
+        style="padding:7px 9px;border-radius:7px;border:1px solid var(--borde);font-size:13.5px;">
       <input type="password" value="" autocomplete="new-password"
         placeholder="${op.hash ? '•••••• (vacío = sin cambios)' : 'Contraseña (mín. 6)'}"
         onchange="editarOperador(${i},'password',this.value)"
-        style="padding:7px 9px;border-radius:7px;border:1px solid var(--borde);font-size:12px;">
+        style="padding:7px 9px;border-radius:7px;border:1px solid var(--borde);font-size:13.5px;">
       <select onchange="editarOperador(${i},'mandante_id',this.value)"
-        style="padding:7px 9px;border-radius:7px;border:1px solid var(--borde);font-size:12px;">
+        style="padding:7px 9px;border-radius:7px;border:1px solid var(--borde);font-size:13.5px;">
         <option value="">— Mandante —</option>
         ${empresas.map(e => { const id = e.id || e.rut; return `<option value="${id}" ${op.mandante_id===id?'selected':''}>${e.nombre}</option>`; }).join('')}
       </select>
@@ -245,9 +245,9 @@ function renderEstadoRespaldo(){
   const texto = dias === null ? 'Nunca se ha descargado un respaldo en este navegador.'
     : `Último respaldo: ${new Date(f).toLocaleDateString('es-CL')} (${dias === 0 ? 'hoy' : dias === 1 ? 'hace 1 día' : `hace ${dias} días`}).`;
   el.innerHTML = `<i class="ti ${atrasado ? 'ti-alert-triangle' : 'ti-circle-check'}" style="font-size:16px;flex-shrink:0;"></i><span>${texto}${atrasado ? ' Te recomendamos respaldar al menos una vez por semana.' : ''}</span>`;
-  el.style.background = atrasado ? '#FEF3C7' : '#ECFDF5';
-  el.style.borderColor = atrasado ? '#FDE68A' : '#A7F3D0';
-  el.style.color = atrasado ? '#92400E' : '#065F46';
+  el.style.background = atrasado ? 'var(--t-aviso-sua)' : 'var(--t-ok-sua)';
+  el.style.borderColor = atrasado ? '#F0D29A' : '#B7DCC6';
+  el.style.color = atrasado ? 'var(--t-aviso)' : 'var(--t-ok)';
 }
 
 /* Aviso al ingresar (solo admin y si hay datos): más de 7 días sin respaldo. */

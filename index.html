@@ -2598,31 +2598,31 @@
           <!-- USUARIOS -->
           <div class="card" style="margin-bottom:14px;">
             <div class="card-title card-title-oscuro"><i class="ti ti-users"></i> Usuarios del sistema</div>
-            <div style="font-size:12px;color:var(--texto2);margin-bottom:14px;">
+            <div style="font-size:13.5px;color:var(--texto2);margin-bottom:14px;">
               Quién puede entrar al sistema. Las contraseñas se guardan cifradas y nunca se muestran: deja el campo vacío para mantener la actual.
             </div>
 
             <!-- Usuario Admin (contratista) -->
             <div style="background:var(--gris-bg);border:1px solid var(--borde);border-radius:10px;padding:14px;margin-bottom:10px;">
               <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
-                <span style="background:#1d4ed8;color:#fff;font-size:10px;font-weight:700;padding:2px 8px;border-radius:99px;">ADMIN</span>
-                <span style="font-size:13px;font-weight:600;">Contratista (dueño del sistema)</span>
+                <span style="background:var(--t-acento-osc);color:#fff;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;">ADMIN</span>
+                <span style="font-size:14.5px;font-weight:600;">Contratista (dueño del sistema)</span>
               </div>
               <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
                 <div>
-                  <label style="font-size:11px;font-weight:600;color:var(--texto3);">Usuario</label>
+                  <label style="font-size:13px;font-weight:600;color:var(--texto3);">Usuario</label>
                   <input type="text" id="cfg-admin-user" placeholder="Ej: contratista" autocomplete="username"
-                    style="width:100%;padding:8px 10px;border-radius:7px;border:1px solid var(--borde);font-size:13px;box-sizing:border-box;">
+                    style="width:100%;padding:8px 10px;border-radius:7px;border:1px solid var(--borde);font-size:14.5px;box-sizing:border-box;">
                 </div>
                 <div>
-                  <label style="font-size:11px;font-weight:600;color:var(--texto3);">Nueva contraseña</label>
+                  <label style="font-size:13px;font-weight:600;color:var(--texto3);">Nueva contraseña</label>
                   <input type="password" id="cfg-admin-pass" placeholder="•••••• (vacío = sin cambios)" autocomplete="new-password"
-                    style="width:100%;padding:8px 10px;border-radius:7px;border:1px solid var(--borde);font-size:13px;box-sizing:border-box;">
+                    style="width:100%;padding:8px 10px;border-radius:7px;border:1px solid var(--borde);font-size:14.5px;box-sizing:border-box;">
                 </div>
                 <div>
-                  <label style="font-size:11px;font-weight:600;color:var(--texto3);">Repetir contraseña</label>
+                  <label style="font-size:13px;font-weight:600;color:var(--texto3);">Repetir contraseña</label>
                   <input type="password" id="cfg-admin-pass2" placeholder="Repite la nueva" autocomplete="new-password"
-                    style="width:100%;padding:8px 10px;border-radius:7px;border:1px solid var(--borde);font-size:13px;box-sizing:border-box;">
+                    style="width:100%;padding:8px 10px;border-radius:7px;border:1px solid var(--borde);font-size:14.5px;box-sizing:border-box;">
                 </div>
               </div>
             </div>
@@ -2630,11 +2630,11 @@
             <!-- Usuarios Operador por mandante -->
             <div style="background:var(--gris-bg);border:1px solid var(--borde);border-radius:10px;padding:14px;margin-bottom:14px;">
               <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
-                <span style="background:#d97706;color:#fff;font-size:10px;font-weight:700;padding:2px 8px;border-radius:99px;">OPERADOR</span>
-                <span style="font-size:13px;font-weight:600;">Por empresa mandante (solo asistencia)</span>
+                <span style="background:var(--t-aviso);color:#fff;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;">OPERADOR</span>
+                <span style="font-size:14.5px;font-weight:600;">Por empresa mandante (solo asistencia)</span>
               </div>
               <div id="cfg-operadores-lista">
-                <div style="font-size:12px;color:var(--texto3);text-align:center;padding:8px;">
+                <div style="font-size:13.5px;color:var(--texto3);text-align:center;padding:8px;">
                   Agrega mandantes primero para crear operadores
                 </div>
               </div>
@@ -2652,18 +2652,18 @@
           <!-- RESPALDO DE DATOS (Paso 2 Seguridad, 23-11-2026) -->
           <div class="card">
             <div class="card-title card-title-oscuro"><i class="ti ti-database-export"></i> Respaldo de datos</div>
-            <div style="font-size:12px;color:var(--texto2);margin-bottom:12px;line-height:1.6;">
+            <div style="font-size:13.5px;color:var(--texto2);margin-bottom:12px;line-height:1.6;">
               Todos los datos del sistema están guardados <strong>en este navegador</strong>. Si se borra el historial,
               cambias de computador o el equipo falla, se pierden. Descarga un respaldo cada semana y guárdalo fuera del computador
               (pendrive, Google Drive o correo).
             </div>
-            <div id="respaldo-estado" style="display:flex;gap:8px;align-items:center;padding:10px 12px;border:1px solid var(--borde);border-radius:var(--radius);font-size:12px;margin-bottom:14px;"></div>
+            <div id="respaldo-estado" style="display:flex;gap:8px;align-items:center;padding:10px 12px;border:1px solid var(--borde);border-radius:var(--radius);font-size:13.5px;margin-bottom:14px;"></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button class="btn btn-primary" onclick="descargarRespaldo()"><i class="ti ti-download"></i> Descargar respaldo</button>
               <button class="btn btn-secondary" onclick="elegirArchivoRespaldo()"><i class="ti ti-upload"></i> Restaurar respaldo…</button>
               <input type="file" id="respaldo-archivo" accept=".json,application/json" style="display:none;" onchange="restaurarRespaldo(this)">
             </div>
-            <div style="font-size:11px;color:var(--texto3);margin-top:10px;line-height:1.5;">
+            <div style="font-size:13px;color:var(--texto3);margin-top:10px;line-height:1.5;">
               Restaurar reemplaza todos los datos actuales por los del archivo. Antes de hacerlo, el sistema descarga
               automáticamente un respaldo de lo que hay ahora.
             </div>
@@ -2672,13 +2672,13 @@
           <!-- DATOS DEL ADMINISTRADOR -->
           <div class="card">
             <div class="card-title card-title-oscuro"><i class="ti ti-id-badge"></i> Datos del administrador</div>
-            <div style="font-size:12px;color:var(--texto2);margin-bottom:12px;line-height:1.6;">
+            <div style="font-size:13.5px;color:var(--texto2);margin-bottom:12px;line-height:1.6;">
               Tu nombre aparece en la bienvenida y en los registros que haces (asistencia, novedades).
             </div>
             <div class="form-group" style="margin-bottom:12px;"><label>Tu nombre</label><input type="text" id="config-admin-nombre" placeholder="Tu nombre completo"></div>
             <button class="btn btn-secondary btn-sm" onclick="guardarDatosAdmin()"><i class="ti ti-check"></i> Guardar</button>
-            <div style="display:flex;gap:10px;align-items:center;margin-top:16px;padding-top:12px;border-top:1px solid var(--borde);font-size:12px;color:var(--texto2);line-height:1.5;">
-              <i class="ti ti-info-circle" style="font-size:15px;flex-shrink:0;color:#2563EB;"></i>
+            <div style="display:flex;gap:10px;align-items:center;margin-top:16px;padding-top:12px;border-top:1px solid var(--borde);font-size:13.5px;color:var(--texto2);line-height:1.5;">
+              <i class="ti ti-info-circle" style="font-size:15px;flex-shrink:0;color:var(--t-acento);"></i>
               <div style="flex:1;">Los datos de tu empresa (razón social, RUT, representante) se editan en <strong>Empresas → Mis Empresas</strong>.</div>
               <button class="btn btn-secondary btn-sm" onclick="irA('contratistas')">Ir</button>
             </div>
@@ -2746,9 +2746,9 @@
       <div style="font-size:16px;font-weight:700;"><i class="ti ti-door-exit" style="margin-right:8px;color:var(--azul);"></i>Cerrar turno</div>
       <button class="btn btn-secondary btn-sm" onclick="cancelarCierreTurno()"><i class="ti ti-x"></i></button>
     </div>
-    <div id="cierre-turno-resumen" style="font-size:12px;color:var(--texto3);margin-bottom:14px;"></div>
+    <div id="cierre-turno-resumen" style="font-size:13.5px;color:var(--texto3);margin-bottom:14px;"></div>
     <div class="form-group"><label>Hora de salida</label><input type="time" id="cierre-turno-hora" class="f-input"></div>
-    <div style="font-size:12px;color:var(--texto3);margin:8px 0 14px;">Se registrará esta hora de salida a todos los trabajadores seleccionados. Si algún caso es distinto, usa "Corregir" en su fila.</div>
+    <div style="font-size:13.5px;color:var(--texto3);margin:8px 0 14px;">Se registrará esta hora de salida a todos los trabajadores seleccionados. Si algún caso es distinto, usa "Corregir" en su fila.</div>
     <div style="display:flex;gap:8px;justify-content:flex-end;">
       <button class="btn btn-secondary" onclick="cancelarCierreTurno()">Cancelar</button>
       <button class="btn btn-primary" onclick="confirmarCierreTurno()"><i class="ti ti-check"></i> Cerrar turno</button>
@@ -2762,10 +2762,10 @@
       <div style="font-size:16px;font-weight:700;"><i class="ti ti-edit" style="margin-right:8px;color:var(--azul);"></i>Rectificación Administrativa</div>
       <button class="btn btn-secondary btn-sm" onclick="cerrarModalRectificacion()"><i class="ti ti-x"></i></button>
     </div>
-    <div style="font-size:12px;color:var(--texto3);margin-bottom:14px;">
+    <div style="font-size:13.5px;color:var(--texto3);margin-bottom:14px;">
       Solo para corregir errores materiales de digitación (sueldo, cargo, fechas). Si necesitas cambiar una condición laboral pactada, usa un <strong>Anexo</strong> en su lugar.
     </div>
-    <div id="rect-trabajador-nombre" style="font-size:13px;font-weight:600;margin-bottom:12px;"></div>
+    <div id="rect-trabajador-nombre" style="font-size:14.5px;font-weight:600;margin-bottom:12px;"></div>
     <div class="form-group">
       <label>Campo a modificar</label>
       <select id="rect-campo" onchange="_cargarValorAnteriorRectificacion()">
@@ -2808,7 +2808,7 @@
       <div style="font-size:16px;font-weight:700;"><i class="ti ti-tool" style="margin-right:8px;color:var(--azul);"></i>Corrección de emergencia</div>
       <button class="btn btn-secondary btn-sm" onclick="cerrarModalCorreccion()"><i class="ti ti-x"></i></button>
     </div>
-    <div style="font-size:12px;color:var(--texto3);margin-bottom:14px;">
+    <div style="font-size:13.5px;color:var(--texto3);margin-bottom:14px;">
       El mes cerrado <strong id="cor-periodo-nombre"></strong> no se modifica. Este ajuste se va a aplicar como una línea aparte en la próxima liquidación abierta del trabajador (<strong id="cor-periodo-aplicado"></strong>).
     </div>
     <div class="form-group">
@@ -2879,7 +2879,7 @@
       </select></div>
     </div>
     <div style="margin-top:16px;">
-      <label style="font-size:12px;font-weight:600;color:var(--texto2);display:block;margin-bottom:8px;">
+      <label style="font-size:13.5px;font-weight:600;color:var(--texto2);display:block;margin-bottom:8px;">
         <i class="ti ti-plant" style="color:var(--verde-dark);"></i> Faenas
       </label>
       <div id="e-faenas-lista" style="margin-bottom:8px;"></div>
@@ -2902,57 +2902,32 @@
 <!-- ══════════════════════════════════════
      PANTALLA DE LOGIN
 ══════════════════════════════════════ -->
-<div id="pantalla-login" style="
-  display:none;position:fixed;inset:0;z-index:9999;
-  background:linear-gradient(135deg,#0f2027,#1a3a4a,#1e5631);
-  align-items:center;justify-content:center;padding:20px;">
-
-  <div style="width:100%;max-width:400px;">
+<div id="pantalla-login" style="display:none;">
+  <div class="login-caja">
 
     <!-- Logo / Marca -->
-    <div style="text-align:center;margin-bottom:32px;">
-      <div style="width:96px;height:96px;display:inline-flex;align-items:center;
-        justify-content:center;margin-bottom:16px;">
-        <img src="img/logo-icon.png" alt="AgroContratista" style="width:100%;height:100%;object-fit:contain;">
-      </div>
-      <div style="font-size:24px;font-weight:800;color:#fff;letter-spacing:-0.5px;">AgroContratista</div>
-      <div style="font-size:13px;color:rgba(255,255,255,0.5);margin-top:4px;">Sistema de gestión agrícola</div>
+    <div class="login-marca">
+      <img src="img/logo-icon.png" alt="AgroContratista">
+      <div class="login-nombre">AgroContratista</div>
+      <div class="login-sub">Sistema de gestión agrícola</div>
     </div>
 
     <!-- Tarjeta formulario -->
-    <div style="background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);
-      border-radius:16px;padding:28px;backdrop-filter:blur(10px);">
+    <div class="login-tarjeta">
+      <div id="login-titulo" class="login-titulo">Iniciar sesión</div>
 
-      <div id="login-titulo" style="font-size:15px;font-weight:600;color:#fff;margin-bottom:20px;">Iniciar sesión</div>
-
-      <!-- Usuario -->
       <div style="margin-bottom:14px;">
-        <label style="font-size:12px;font-weight:600;color:rgba(255,255,255,0.6);
-          text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:6px;">
-          Usuario
-        </label>
-        <input type="text" id="login-usuario" placeholder="Ingresa tu usuario"
-          autocomplete="username"
-          style="width:100%;padding:11px 14px;border-radius:9px;border:1px solid rgba(255,255,255,0.15);
-            background:rgba(255,255,255,0.08);color:#fff;font-size:14px;outline:none;box-sizing:border-box;"
+        <label for="login-usuario">Usuario</label>
+        <input type="text" id="login-usuario" placeholder="Ingresa tu usuario" autocomplete="username"
           onkeydown="if(event.key==='Enter') document.getElementById('login-password').focus()">
       </div>
 
-      <!-- Contraseña -->
       <div style="margin-bottom:20px;">
-        <label style="font-size:12px;font-weight:600;color:rgba(255,255,255,0.6);
-          text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:6px;">
-          Contraseña
-        </label>
+        <label for="login-password">Contraseña</label>
         <div style="position:relative;">
-          <input type="password" id="login-password" placeholder="Ingresa tu contraseña"
-            autocomplete="current-password"
-            style="width:100%;padding:11px 40px 11px 14px;border-radius:9px;border:1px solid rgba(255,255,255,0.15);
-              background:rgba(255,255,255,0.08);color:#fff;font-size:14px;outline:none;box-sizing:border-box;"
-            onkeydown="if(event.key==='Enter') iniciarSesion()">
-          <button onclick="togglePasswordLogin()" style="position:absolute;right:12px;top:50%;
-            transform:translateY(-50%);background:none;border:none;cursor:pointer;
-            color:rgba(255,255,255,0.5);font-size:16px;" title="Mostrar/ocultar">
+          <input type="password" id="login-password" placeholder="Ingresa tu contraseña" autocomplete="current-password"
+            style="padding-right:44px;" onkeydown="if(event.key==='Enter') iniciarSesion()">
+          <button type="button" class="login-ojo" onclick="togglePasswordLogin()" title="Mostrar/ocultar">
             <i class="ti ti-eye" id="login-eye-icon"></i>
           </button>
         </div>
@@ -2961,51 +2936,30 @@
       <!-- Primer ingreso: crear administrador (Seguridad S1) -->
       <div id="login-crear-extra" style="display:none;margin:-6px 0 18px;">
         <div style="margin-bottom:14px;">
-          <label style="font-size:12px;font-weight:600;color:rgba(255,255,255,0.6);
-            text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:6px;">
-            Repetir contraseña
-          </label>
-          <input type="password" id="login-password2" placeholder="Repite la contraseña" autocomplete="new-password"
-            style="width:100%;padding:11px 14px;border-radius:9px;border:1px solid rgba(255,255,255,0.15);
-              background:rgba(255,255,255,0.08);color:#fff;font-size:14px;outline:none;box-sizing:border-box;">
+          <label for="login-password2">Repetir contraseña</label>
+          <input type="password" id="login-password2" placeholder="Repite la contraseña" autocomplete="new-password">
         </div>
         <div style="margin-bottom:12px;">
-          <label style="font-size:12px;font-weight:600;color:rgba(255,255,255,0.6);
-            text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:6px;">
-            Tu nombre
-          </label>
-          <input type="text" id="login-nombre" placeholder="Nombre del administrador"
-            style="width:100%;padding:11px 14px;border-radius:9px;border:1px solid rgba(255,255,255,0.15);
-              background:rgba(255,255,255,0.08);color:#fff;font-size:14px;outline:none;box-sizing:border-box;">
+          <label for="login-nombre">Tu nombre</label>
+          <input type="text" id="login-nombre" placeholder="Nombre del administrador">
         </div>
-        <div style="font-size:12px;color:rgba(255,255,255,0.6);line-height:1.5;">
-          Es el primer ingreso: crea el usuario <strong style="color:#fff;">administrador</strong> del sistema.
+        <div class="login-nota">
+          Es el primer ingreso: crea el usuario <strong>administrador</strong> del sistema.
           Guarda bien la contraseña — se guarda cifrada y nadie puede verla.
         </div>
       </div>
 
       <!-- Error -->
-      <div id="login-error" style="display:none;background:rgba(239,68,68,0.15);
-        border:1px solid rgba(239,68,68,0.3);border-radius:8px;padding:10px 14px;
-        color:#fca5a5;font-size:13px;margin-bottom:16px;">
+      <div id="login-error" class="login-error" style="display:none;">
         ❌ Usuario o contraseña incorrectos
       </div>
 
-      <!-- Botón -->
-      <button onclick="iniciarSesion()" id="btn-login"
-        style="width:100%;padding:12px;border-radius:9px;border:none;cursor:pointer;
-          background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;font-size:14px;
-          font-weight:600;transition:.2s;letter-spacing:0.2px;">
+      <button onclick="iniciarSesion()" id="btn-login" class="btn btn-primary login-boton">
         <i class="ti ti-login"></i> Entrar al sistema
       </button>
-
     </div>
 
-    <!-- Footer -->
-    <div style="text-align:center;margin-top:20px;font-size:11px;color:rgba(255,255,255,0.25);">
-      AgroContratista · Versión 4.0
-    </div>
-
+    <div class="login-pie">AgroContratista · Versión 4.0</div>
   </div>
 </div>
 </script>

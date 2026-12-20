@@ -239,3 +239,22 @@ input:disabled,select:disabled,textarea:disabled{background:var(--t-fondo-2);col
 /* Selector de vista del Libro: que el texto largo haga salto de línea dentro de la tarjeta */
 .libro-tab{white-space:normal;height:auto;line-height:1.35}
 .libro-tab *{white-space:normal}
+
+/* ── Paso 2 · grupo 5: pantalla de ingreso ────── */
+#pantalla-login{position:fixed;inset:0;z-index:9999;background:var(--t-fondo-2);align-items:center;justify-content:center;padding:20px}
+.login-caja{width:100%;max-width:420px}
+.login-marca{text-align:center;margin-bottom:24px}
+.login-marca img{width:84px;height:84px;object-fit:contain;margin-bottom:10px}
+.login-nombre{font-size:26px;font-weight:700;color:var(--t-tinta)}
+.login-sub{font-size:15px;color:var(--t-tinta-2);margin-top:2px}
+.login-tarjeta{background:#fff;border:1.5px solid var(--t-borde);border-radius:12px;padding:28px}
+.login-titulo{font-size:19px;font-weight:700;color:var(--t-tinta);margin-bottom:18px}
+.login-tarjeta label{display:block;margin-bottom:6px}
+.login-tarjeta input{width:100%;box-sizing:border-box;font-size:16px;padding:11px 14px}
+.login-ojo{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;cursor:pointer;
+  color:var(--t-tinta-2);font-size:18px;padding:6px 8px}
+.login-nota{font-size:14px;color:var(--t-tinta-2);line-height:1.5}
+.login-error{background:var(--t-peligro-sua);border:1px solid #F1B5AE;border-radius:8px;padding:10px 14px;color:var(--t-peligro);
+  font-size:14.5px;font-weight:700;margin-bottom:16px}
+.login-boton{width:100%;justify-content:center;padding:12px;font-size:16px}
+.login-pie{text-align:center;margin-top:18px;font-size:13px;color:var(--t-tinta-3)}
