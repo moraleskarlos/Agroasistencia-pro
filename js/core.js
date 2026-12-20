@@ -868,6 +868,24 @@ function _avisoComuna(input, mostrar){
   }
   av.textContent = 'No reconozco esta comuna; revisa cómo está escrita.';
 }
+/* ✅ 20-12-2026 — Región según la comuna. El código oficial de la comuna
+   (LRE) trae la región en sus primeros dígitos: 7401 Linares → 7 → "VII ...". */
+const _ROMANOS_REGION = ['','I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI'];
+function regionDeComuna(txt){
+  if(typeof LRE_COMUNAS === 'undefined') return null;
+  const n = _normTextoComuna(txt);
+  const hit = n && LRE_COMUNAS.find(([, c]) => _normTextoComuna(c) === n);
+  return hit ? _ROMANOS_REGION[Math.floor(hit[0] / 1000)] || null : null;
+}
+function _ponerRegionDeComuna(input){
+  const sel = input?.dataset?.region && document.getElementById(input.dataset.region);
+  const rom = sel && regionDeComuna(input.value);
+  if(!rom) return;
+  const op = [...sel.options].find(o => o.text.startsWith(rom + ' '));
+  if(op && sel.value !== op.value){ sel.value = op.value; sel.dispatchEvent(new Event('change', { bubbles:true })); }
+}
+document.addEventListener('input', e => { if(e.target?.dataset?.fmt === 'comuna') _ponerRegionDeComuna(e.target); });
+
 /* Aplica el formato a un campo. Devuelve true si cambió el valor. */
 function formatearCampoTexto(input){
   const tipo = input?.dataset?.fmt;
@@ -881,6 +899,7 @@ function formatearCampoTexto(input){
     const of = comunaOficial(v);
     if(of) v = of;
     if(tipo === 'comuna') _avisoComuna(input, !!v && !of);
+    if(tipo === 'comuna' && of){ input.value = v; _ponerRegionDeComuna(input); }
   }
   if(v !== antes){
     input.value = v;
