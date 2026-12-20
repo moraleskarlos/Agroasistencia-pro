@@ -2010,7 +2010,7 @@
 
           <!-- Formulario ingreso manual -->
           <div id="ind-form-wrap" style="display:none;">
-            <div class="card card-formulario" style="margin-bottom:14px;max-width:900px;">
+            <div class="card card-formulario" style="margin-bottom:14px;">
               <div class="card-title card-title-oscuro" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
                 <span><i class="ti ti-pencil"></i> Ingreso de Indicadores Previsionales
                   <span id="ind-form-titulo-periodo" style="font-weight:400;color:var(--texto2);margin-left:8px;"></span>
@@ -2020,189 +2020,20 @@
                 </button>
               </div>
 
-              <!-- A — Valores Generales -->
-              <div class="form-section">
-                A — Valores Generales
+              <!-- Formulario con la misma distribución del PDF "Indicadores Previsionales" de Previred (20-12-2026) -->
+              <div class="prv-periodo"><label for="ind-f-periodo">Período</label><input type="text" id="ind-f-periodo" placeholder="2026-11" maxlength="7" oninput="_textoPeriodoIndicador()"><span id="ind-f-periodo-texto" class="prv-periodo-texto"></span></div>
+              <div class="prv-grid">
+                <div class="prv-col"><div class="prv-caja"><div class="prv-cab">Valor UF</div><div class="prv-cuerpo"><div class="prv-fila"><label for="ind-f-uf" id="ind-f-uf-lbl">Al último día del mes</label><input type="text" id="ind-f-uf" class="prv-in" placeholder="41.439,89" inputmode="decimal" oninput="formatearUFIndicador(this)" onblur="ordenarUFIndicador(this)"></div><div class="prv-fila"><label for="ind-f-uf-ant" id="ind-f-uf-ant-lbl">Al último día del mes anterior</label><input type="text" id="ind-f-uf-ant" class="prv-in" placeholder="41.247,63" inputmode="decimal" oninput="formatearUFIndicador(this)" onblur="ordenarUFIndicador(this)"></div></div><div class="prv-nota">El cálculo usa la UF del último día del mes (la primera línea).</div></div></div>
+                <div class="prv-col"><div class="prv-caja"><div class="prv-cab">UTM · UTA</div><div class="prv-cuerpo"><table class="prv-tabla"><thead><tr><th>Valor</th><th>UTM</th><th>UTA</th></tr></thead><tbody><tr><td id="ind-f-mes-utm">—</td><td><input type="text" id="ind-f-utm" class="prv-in" placeholder="72.440" oninput="formatearMiles(this)"></td><td><input type="text" id="ind-f-uta" class="prv-in" placeholder="869.280" oninput="formatearMiles(this)"></td></tr></tbody></table></div></div></div>
+                <div class="prv-col"><div class="prv-caja"><div class="prv-cab">Rentas Topes Imponibles</div><div class="prv-cuerpo"><div class="prv-fila"><label for="ind-f-tope-afp">Para afiliados a una AFP (90 UF)</label><input type="text" id="ind-f-tope-afp" class="prv-in" placeholder="3.729.590" oninput="formatearMiles(this)"></div><div class="prv-fila"><label for="ind-f-tope-inp">Para afiliados al INP (60 UF) <span class="prv-ref">Referencia</span></label><input type="text" id="ind-f-tope-inp" class="prv-in" placeholder="2.474.858" oninput="formatearMiles(this)"></div><div class="prv-fila"><label for="ind-f-tope-afc">Para Seguro de Cesantía (135,2 UF)</label><input type="text" id="ind-f-tope-afc" class="prv-in" placeholder="5.602.673" oninput="formatearMiles(this)"></div></div></div></div>
+                <div class="prv-col"><div class="prv-caja"><div class="prv-cab">Rentas Mínimas Imponibles</div><div class="prv-cuerpo"><div class="prv-fila"><label for="ind-f-renta-min">Trab. Dependientes e Independientes</label><input type="text" id="ind-f-renta-min" class="prv-in" placeholder="553.553" oninput="formatearMiles(this)"></div><div class="prv-fila"><label for="ind-f-renta-menor18">Menores de 18 y Mayores de 65</label><input type="text" id="ind-f-renta-menor18" class="prv-in" placeholder="412.938" oninput="formatearMiles(this)"></div><div class="prv-fila"><label for="ind-f-renta-casa">Trabajadores de Casa Particular</label><input type="text" id="ind-f-renta-casa" class="prv-in" placeholder="553.553" oninput="formatearMiles(this)"></div><div class="prv-fila"><label for="ind-f-renta-no-remun">Para fines no remuneracionales <span class="prv-ref">Referencia</span></label><input type="text" id="ind-f-renta-no-remun" class="prv-in" placeholder="356.815" oninput="formatearMiles(this)"></div></div></div></div>
+                <div class="prv-col"><div class="prv-caja"><div class="prv-cab">Tasa Cotización AFP</div><div class="prv-cuerpo"><table class="prv-tabla"><thead><tr><th>AFP</th><th>Cargo del Trabajador</th><th>Cargo del Empleador</th><th>Total a Pagar</th></tr></thead><tbody><tr><td>Capital</td><td><input type="text" id="ind-f-afp-capital-trab" class="prv-in" placeholder="11,44" oninput="formatearDecimal(this)"></td><td><input type="text" id="ind-f-afp-capital-emp" class="prv-in" placeholder="0,1" oninput="formatearDecimal(this)"></td><td><input type="text" id="ind-f-afp-capital-tot" class="prv-in" placeholder="11,54" oninput="formatearDecimal(this)"></td></tr><tr><td>Cuprum</td><td><input type="text" id="ind-f-afp-cuprum-trab" class="prv-in" placeholder="11,44" oninput="formatearDecimal(this)"></td><td><input type="text" id="ind-f-afp-cuprum-emp" class="prv-in" placeholder="0,1" oninput="formatearDecimal(this)"></td><td><input type="text" id="ind-f-afp-cuprum-tot" class="prv-in" placeholder="11,54" oninput="formatearDecimal(this)"></td></tr><tr><td>Habitat</td><td><input type="text" id="ind-f-afp-habitat-trab" class="prv-in" placeholder="11,27" oninput="formatearDecimal(this)"></td><td><input type="text" id="ind-f-afp-habitat-emp" class="prv-in" placeholder="0,1" oninput="formatearDecimal(this)"></td><td><input type="text" id="ind-f-afp-habitat-tot" class="prv-in" placeholder="11,37" oninput="formatearDecimal(this)"></td></tr><tr><td>PlanVital</td><td><input type="text" id="ind-f-afp-planvital-trab" class="prv-in" placeholder="11,16" oninput="formatearDecimal(this)"></td><td><input type="text" id="ind-f-afp-planvital-emp" class="prv-in" placeholder="0,1" oninput="formatearDecimal(this)"></td><td><input type="text" id="ind-f-afp-planvital-tot" class="prv-in" placeholder="11,26" oninput="formatearDecimal(this)"></td></tr><tr><td>Provida</td><td><input type="text" id="ind-f-afp-provida-trab" class="prv-in" placeholder="11,45" oninput="formatearDecimal(this)"></td><td><input type="text" id="ind-f-afp-provida-emp" class="prv-in" placeholder="0,1" oninput="formatearDecimal(this)"></td><td><input type="text" id="ind-f-afp-provida-tot" class="prv-in" placeholder="11,55" oninput="formatearDecimal(this)"></td></tr><tr><td>Modelo</td><td><input type="text" id="ind-f-afp-modelo-trab" class="prv-in" placeholder="10,58" oninput="formatearDecimal(this)"></td><td><input type="text" id="ind-f-afp-modelo-emp" class="prv-in" placeholder="0,1" oninput="formatearDecimal(this)"></td><td><input type="text" id="ind-f-afp-modelo-tot" class="prv-in" placeholder="10,68" oninput="formatearDecimal(this)"></td></tr><tr><td>Uno</td><td><input type="text" id="ind-f-afp-uno-trab" class="prv-in" placeholder="10,46" oninput="formatearDecimal(this)"></td><td><input type="text" id="ind-f-afp-uno-emp" class="prv-in" placeholder="0,1" oninput="formatearDecimal(this)"></td><td><input type="text" id="ind-f-afp-uno-tot" class="prv-in" placeholder="10,56" oninput="formatearDecimal(this)"></td></tr></tbody></table></div><div class="prv-nota">Escribe solo los números: al salir del campo se pone la coma (1144 → 11,44).</div></div></div>
+                <div class="prv-col"><div class="prv-caja"><div class="prv-cab">Seguro Social</div><div class="prv-cuerpo"><div class="prv-fila"><label for="ind-f-rentabilidad-protegida">Rentabilidad Protegida</label><input type="text" id="ind-f-rentabilidad-protegida" class="prv-in" placeholder="0,9" oninput="formatearDecimal(this)"></div><div class="prv-fila"><label for="ind-f-exp-vida">Expectativa de Vida</label><input type="text" id="ind-f-exp-vida" class="prv-in" placeholder="0,71" oninput="formatearDecimal(this)"></div><div class="prv-fila"><label for="ind-f-sis">Seguro de Invalidez y Sobrevivencia (SIS)</label><input type="text" id="ind-f-sis" class="prv-in" placeholder="1,79" oninput="formatearDecimal(this)"></div></div><div class="prv-nota">Las tres son de cargo del empleador. El SIS no se cobra a pensionados por invalidez parcial.</div></div><div class="prv-caja"><div class="prv-cab">Distribución del 7% Salud, para empleadores afiliados a CCAF</div><div class="prv-cuerpo"><div class="prv-fila"><label for="ind-f-salud-ccaf">CCAF</label><input type="text" id="ind-f-salud-ccaf" class="prv-in" placeholder="4,2" oninput="formatearDecimal(this)"></div><div class="prv-fila"><label for="ind-f-salud-fonasa">FONASA</label><input type="text" id="ind-f-salud-fonasa" class="prv-in" placeholder="2,8" oninput="formatearDecimal(this)"></div></div><div class="prv-nota">Solo si la empresa está afiliada a una Caja de Compensación; si no, déjalo vacío. Deben sumar 7%.</div></div></div>
+                <div class="prv-col"><div class="prv-caja"><div class="prv-cab">Seguro de Cesantía (AFC)</div><div class="prv-cuerpo"><table class="prv-tabla"><thead><tr><th>Contrato</th><th>Empleador</th><th>Trabajador</th></tr></thead><tbody><tr><td>Plazo Indefinido</td><td><input type="text" id="ind-f-afc-indef-emp" class="prv-in" placeholder="2,4" oninput="formatearDecimal(this)"></td><td><input type="text" id="ind-f-afc-indef-trab" class="prv-in" placeholder="0,6" oninput="formatearDecimal(this)"></td></tr><tr><td>Plazo Fijo</td><td><input type="text" id="ind-f-afc-fijo-emp" class="prv-in" placeholder="3,0" oninput="formatearDecimal(this)"></td><td class="prv-guion">—</td></tr><tr><td>Plazo Indefinido 11 años o más</td><td><input type="text" id="ind-f-afc-11-emp" class="prv-in" placeholder="0,8" oninput="formatearDecimal(this)"></td><td class="prv-guion">—</td></tr><tr><td>Trabajador de Casa Particular</td><td><input type="text" id="ind-f-afc-casa-emp" class="prv-in" placeholder="3,0" oninput="formatearDecimal(this)"></td><td class="prv-guion">—</td></tr></tbody></table></div><div class="prv-nota">Todos los valores son % de la renta imponible (R.I.).</div></div></div>
+                <div class="prv-col"><div class="prv-caja"><div class="prv-cab">Cotización para Trabajos Pesados <span class="prv-ref">Referencia</span></div><div class="prv-cuerpo"><table class="prv-tabla"><thead><tr><th>Calificación</th><th>Empleador</th><th>Trabajador</th></tr></thead><tbody><tr><td>Trabajo Pesado</td><td><input type="text" id="ind-f-pesado-emp" class="prv-in" placeholder="2" oninput="formatearDecimal(this)"></td><td><input type="text" id="ind-f-pesado-trab" class="prv-in" placeholder="2" oninput="formatearDecimal(this)"></td></tr><tr><td>Trabajo Menos Pesado</td><td><input type="text" id="ind-f-menos-pesado-emp" class="prv-in" placeholder="1" oninput="formatearDecimal(this)"></td><td><input type="text" id="ind-f-menos-pesado-trab" class="prv-in" placeholder="1" oninput="formatearDecimal(this)"></td></tr></tbody></table></div><div class="prv-nota">El sistema no calcula trabajo pesado; queda como consulta.</div></div></div>
+                <div class="prv-col"><div class="prv-caja"><div class="prv-cab">Ahorro Previsional Voluntario (APV) <span class="prv-ref">Referencia</span></div><div class="prv-cuerpo"><div class="prv-fila"><label for="ind-f-apv-mensual">Tope Mensual (50 UF)</label><input type="text" id="ind-f-apv-mensual" class="prv-in" placeholder="2.071.995" oninput="formatearMiles(this)"></div><div class="prv-fila"><label for="ind-f-apv-anual">Tope Anual (600 UF)</label><input type="text" id="ind-f-apv-anual" class="prv-in" placeholder="24.863.934" oninput="formatearMiles(this)"></div><div class="prv-subcab">Depósito Convenido</div><div class="prv-fila"><label for="ind-f-dep-convenido">Tope Anual (900 UF)</label><input type="text" id="ind-f-dep-convenido" class="prv-in" placeholder="37.295.901" oninput="formatearMiles(this)"></div></div><div class="prv-nota">El sistema no gestiona APV; queda como consulta.</div></div></div>
+                <div class="prv-col"><div class="prv-caja"><div class="prv-cab">Asignación Familiar</div><div class="prv-cuerpo"><table class="prv-tabla"><thead><tr><th>Tramo</th><th>Monto</th><th>Requisito de Renta</th></tr></thead><tbody><tr><td>1 (A)</td><td><input type="text" id="ind-f-af-A-monto" class="prv-in" placeholder="22.601" oninput="formatearMiles(this)"></td><td class="prv-renta">Renta ≤ <input type="text" id="ind-f-af-A-hasta" class="prv-in" placeholder="649.039" oninput="formatearMiles(this); _rangosAsigFamiliar()"></td></tr><tr><td>2 (B)</td><td><input type="text" id="ind-f-af-B-monto" class="prv-in" placeholder="13.870" oninput="formatearMiles(this)"></td><td class="prv-renta">Renta &gt; <span id="ind-f-af-B-desde">—</span> ≤ <input type="text" id="ind-f-af-B-hasta" class="prv-in" placeholder="947.990" oninput="formatearMiles(this); _rangosAsigFamiliar()"></td></tr><tr><td>3 (C)</td><td><input type="text" id="ind-f-af-C-monto" class="prv-in" placeholder="4.382" oninput="formatearMiles(this)"></td><td class="prv-renta">Renta &gt; <span id="ind-f-af-C-desde">—</span> ≤ <input type="text" id="ind-f-af-C-hasta" class="prv-in" placeholder="1.478.539" oninput="formatearMiles(this); _rangosAsigFamiliar()"></td></tr><tr><td>4 (D)</td><td><input type="text" id="ind-f-af-D-monto" class="prv-in" value="0" disabled></td><td class="prv-renta">Renta &gt; <span id="ind-f-af-D-desde">—</span></td></tr></tbody></table></div><div class="prv-nota">El "desde" de cada tramo se completa solo con el "hasta" del tramo anterior.</div></div></div>
               </div>
-              <div style="font-size:13px;color:var(--texto2);margin:-8px 0 12px;line-height:1.5;">
-                Valores base del mes publicados por el INE y el SII. La UF se actualiza diariamente — usa el valor del último día del mes de remuneración.
-              </div>
-              <div class="form-grid" style="margin-bottom:16px;">
-                <div class="form-group">
-                  <label>Valor UF ($)</label>
-                  <input type="text" id="ind-f-uf" placeholder="41.439,89" inputmode="decimal" oninput="formatearUFIndicador(this)" onblur="ordenarUFIndicador(this)">
-                </div>
-                <div class="form-group">
-                  <label>UTM ($)</label>
-                  <input type="text" id="ind-f-utm" placeholder="71.649" oninput="formatearMiles(this)">
-                </div>
-                <div class="form-group">
-                  <label>UTA ($)</label>
-                  <input type="text" id="ind-f-uta" placeholder="859.788" oninput="formatearMiles(this)">
-                </div>
-                <div class="form-group">
-                  <label>Período (AAAA-MM)</label>
-                  <input type="text" id="ind-f-periodo" placeholder="2025-09" maxlength="7">
-                </div>
-              </div>
-
-              <!-- B — Topes y Rentas -->
-              <div class="form-section">
-                B — Topes y Rentas Imponibles
-              </div>
-              <div style="font-size:13px;color:var(--texto2);margin:-8px 0 12px;line-height:1.5;">
-                El tope imponible limita la base de cálculo de AFP y AFC. La renta mínima es el piso para cotizaciones de trabajadores dependientes.
-              </div>
-              <div class="form-grid" style="margin-bottom:16px;">
-                <div class="form-group">
-                  <label>Tope imponible AFP — 90 UF ($)</label>
-                  <input type="text" id="ind-f-tope-afp" placeholder="3.678.639" oninput="formatearMiles(this)">
-                </div>
-                <div class="form-group">
-                  <label>Tope imponible AFC — 135,2 UF ($)</label>
-                  <input type="text" id="ind-f-tope-afc" placeholder="5.526.134" oninput="formatearMiles(this)">
-                </div>
-                <div class="form-group">
-                  <label>Renta mínima — Dependientes ($)</label>
-                  <input type="text" id="ind-f-renta-min" placeholder="553.553" oninput="formatearMiles(this)">
-                </div>
-                <div class="form-group">
-                  <label>Renta mínima — Menores 18 / Mayores 65 ($)</label>
-                  <input type="text" id="ind-f-renta-menor18" placeholder="412.938" oninput="formatearMiles(this)">
-                </div>
-                <div class="form-group">
-                  <label>Renta mínima — Casa Particular ($)</label>
-                  <input type="text" id="ind-f-renta-casa" placeholder="553.553" oninput="formatearMiles(this)">
-                </div>
-              </div>
-
-              <!-- C — Tasas AFP -->
-              <div class="form-section">
-                C — Tasas de Cotización AFP (%)
-              </div>
-              <div style="font-size:13px;color:var(--texto2);margin:-8px 0 12px;line-height:1.5;">
-                Cargo del trabajador varía por AFP. El cargo del empleador (0,1% a la cuenta individual, Reforma de Pensiones) es fijo para todas. El total es la suma de ambos.
-              </div>
-              <div style="overflow-x:auto;margin-bottom:16px;">
-                <table style="width:100%;border-collapse:collapse;font-size:14.5px;min-width:500px;">
-                  <thead>
-                    <tr style="background:var(--gris-bg);">
-                      <th style="padding:8px 10px;text-align:left;font-size:13px;font-weight:700;color:var(--texto3);">AFP</th>
-                      <th style="padding:8px 10px;text-align:center;font-size:13px;font-weight:700;color:var(--texto3);">Trabajador %</th>
-                      <th style="padding:8px 10px;text-align:center;font-size:13px;font-weight:700;color:var(--texto3);">Empleador %</th>
-                      <th style="padding:8px 10px;text-align:center;font-size:13px;font-weight:700;color:var(--texto3);">Total %</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr style="border-bottom:1px solid var(--borde);"><td style="padding:8px 10px;font-weight:600;">Capital</td><td style="padding:6px;"><input type="text" id="ind-f-afp-capital-trab" placeholder="11,44" oninput="formatearDecimal(this)" style="width:90px;text-align:center;"></td><td style="padding:6px;"><input type="text" id="ind-f-afp-capital-emp" placeholder="0,10" oninput="formatearDecimal(this)" style="width:90px;text-align:center;"></td><td style="padding:6px;"><input type="text" id="ind-f-afp-capital-tot" placeholder="11,54" oninput="formatearDecimal(this)" style="width:90px;text-align:center;"></td></tr>
-                    <tr style="border-bottom:1px solid var(--borde);"><td style="padding:8px 10px;font-weight:600;">Cuprum</td><td style="padding:6px;"><input type="text" id="ind-f-afp-cuprum-trab" placeholder="11,44" oninput="formatearDecimal(this)" style="width:90px;text-align:center;"></td><td style="padding:6px;"><input type="text" id="ind-f-afp-cuprum-emp" placeholder="0,10" oninput="formatearDecimal(this)" style="width:90px;text-align:center;"></td><td style="padding:6px;"><input type="text" id="ind-f-afp-cuprum-tot" placeholder="11,54" oninput="formatearDecimal(this)" style="width:90px;text-align:center;"></td></tr>
-                    <tr style="border-bottom:1px solid var(--borde);"><td style="padding:8px 10px;font-weight:600;">Habitat</td><td style="padding:6px;"><input type="text" id="ind-f-afp-habitat-trab" placeholder="11,27" oninput="formatearDecimal(this)" style="width:90px;text-align:center;"></td><td style="padding:6px;"><input type="text" id="ind-f-afp-habitat-emp" placeholder="0,10" oninput="formatearDecimal(this)" style="width:90px;text-align:center;"></td><td style="padding:6px;"><input type="text" id="ind-f-afp-habitat-tot" placeholder="11,37" oninput="formatearDecimal(this)" style="width:90px;text-align:center;"></td></tr>
-                    <tr style="border-bottom:1px solid var(--borde);"><td style="padding:8px 10px;font-weight:600;">PlanVital</td><td style="padding:6px;"><input type="text" id="ind-f-afp-planvital-trab" placeholder="11,16" oninput="formatearDecimal(this)" style="width:90px;text-align:center;"></td><td style="padding:6px;"><input type="text" id="ind-f-afp-planvital-emp" placeholder="0,10" oninput="formatearDecimal(this)" style="width:90px;text-align:center;"></td><td style="padding:6px;"><input type="text" id="ind-f-afp-planvital-tot" placeholder="11,26" oninput="formatearDecimal(this)" style="width:90px;text-align:center;"></td></tr>
-                    <tr style="border-bottom:1px solid var(--borde);"><td style="padding:8px 10px;font-weight:600;">Provida</td><td style="padding:6px;"><input type="text" id="ind-f-afp-provida-trab" placeholder="11,45" oninput="formatearDecimal(this)" style="width:90px;text-align:center;"></td><td style="padding:6px;"><input type="text" id="ind-f-afp-provida-emp" placeholder="0,10" oninput="formatearDecimal(this)" style="width:90px;text-align:center;"></td><td style="padding:6px;"><input type="text" id="ind-f-afp-provida-tot" placeholder="11,55" oninput="formatearDecimal(this)" style="width:90px;text-align:center;"></td></tr>
-                    <tr style="border-bottom:1px solid var(--borde);"><td style="padding:8px 10px;font-weight:600;">Modelo</td><td style="padding:6px;"><input type="text" id="ind-f-afp-modelo-trab" placeholder="10,58" oninput="formatearDecimal(this)" style="width:90px;text-align:center;"></td><td style="padding:6px;"><input type="text" id="ind-f-afp-modelo-emp" placeholder="0,10" oninput="formatearDecimal(this)" style="width:90px;text-align:center;"></td><td style="padding:6px;"><input type="text" id="ind-f-afp-modelo-tot" placeholder="10,68" oninput="formatearDecimal(this)" style="width:90px;text-align:center;"></td></tr>
-                    <tr><td style="padding:8px 10px;font-weight:600;">Uno</td><td style="padding:6px;"><input type="text" id="ind-f-afp-uno-trab" placeholder="10,49" oninput="formatearDecimal(this)" style="width:90px;text-align:center;"></td><td style="padding:6px;"><input type="text" id="ind-f-afp-uno-emp" placeholder="0,10" oninput="formatearDecimal(this)" style="width:90px;text-align:center;"></td><td style="padding:6px;"><input type="text" id="ind-f-afp-uno-tot" placeholder="10,59" oninput="formatearDecimal(this)" style="width:90px;text-align:center;"></td></tr>
-                  </tbody>
-                </table>
-              </div>
-
-              <!-- D — SIS -->
-              <div class="form-section">
-                D — Seguro Social Previsional (Reforma Previsional)
-              </div>
-              <div style="font-size:13px;color:var(--texto2);margin:-8px 0 12px;line-height:1.5;">
-                De cargo exclusivo del empleador. Se aplica sobre la renta imponible con tope AFP. El SIS no aplica a trabajadores Pensionados por Invalidez Parcial — Rentabilidad Protegida y Expectativa de Vida sí les aplica.
-                <br><strong>Copia estas tasas del PDF "Indicadores Previsionales" que Previred publica cada mes</strong> — cambian en el tiempo
-                (desde agosto 2026, SIS + Expectativa de Vida suman 2,5% y Rentabilidad Protegida es 0,9%).
-              </div>
-              <div class="form-grid" style="margin-bottom:16px;">
-                <div class="form-group">
-                  <label>Tasa SIS — Empleador (%)</label>
-                  <input type="text" id="ind-f-sis" placeholder="Según Previred" oninput="formatearDecimal(this)">
-                </div>
-                <div class="form-group">
-                  <label>Cotización Expectativa de Vida — Empleador (%)</label>
-                  <input type="text" id="ind-f-exp-vida" placeholder="Según Previred" oninput="formatearDecimal(this)">
-                </div>
-                <div class="form-group">
-                  <label>Cotización Rentabilidad Protegida — Empleador (%)</label>
-                  <input type="text" id="ind-f-rentabilidad-protegida" placeholder="0,9" oninput="formatearDecimal(this)">
-                </div>
-              </div>
-
-              <!-- E — AFC -->
-              <div class="form-section">
-                E — Seguro de Cesantía AFC (%)
-              </div>
-              <div style="font-size:13px;color:var(--texto2);margin:-8px 0 12px;line-height:1.5;">
-                La tasa varía según el tipo de contrato. Para contratos a Plazo Fijo, Casa Particular e Indefinido 11+ años, el trabajador no cotiza.
-              </div>
-              <div class="form-grid" style="margin-bottom:16px;">
-                <div class="form-group">
-                  <label>Plazo Indefinido — Empleador (%)</label>
-                  <input type="text" id="ind-f-afc-indef-emp" placeholder="2,4" oninput="formatearDecimal(this)">
-                </div>
-                <div class="form-group">
-                  <label>Plazo Indefinido — Trabajador (%)</label>
-                  <input type="text" id="ind-f-afc-indef-trab" placeholder="0,6" oninput="formatearDecimal(this)">
-                </div>
-                <div class="form-group">
-                  <label>Plazo Fijo — Empleador (%)</label>
-                  <input type="text" id="ind-f-afc-fijo-emp" placeholder="3,0" oninput="formatearDecimal(this)">
-                </div>
-                <div class="form-group">
-                  <label>Indefinido 11+ años — Empleador (%)</label>
-                  <input type="text" id="ind-f-afc-11-emp" placeholder="0,8" oninput="formatearDecimal(this)">
-                </div>
-                <div class="form-group">
-                  <label>Casa Particular — Empleador (%)</label>
-                  <input type="text" id="ind-f-afc-casa-emp" placeholder="3,0" oninput="formatearDecimal(this)">
-                </div>
-              </div>
-
-              <!-- G — Distribución 7% salud con CCAF (Paso 1 auditoría Previsión) -->
-              <div class="form-section">
-                G — Salud: distribución del 7% (solo empresas afiliadas a una CCAF)
-              </div>
-              <div style="font-size:13px;color:var(--texto2);margin:-8px 0 12px;line-height:1.5;">
-                Para trabajadores en Fonasa, si la empresa está afiliada a una Caja de Compensación, el 7% de salud se reparte entre la CCAF y Fonasa.
-                Copia los porcentajes de la tabla "Distribución del 7% Salud" del PDF de Previred del mes. Deben sumar 7%. Si tu empresa no tiene CCAF, déjalo vacío.
-              </div>
-              <div class="form-grid" style="margin-bottom:16px;">
-                <div class="form-group">
-                  <label>CCAF (%)</label>
-                  <input type="text" id="ind-f-salud-ccaf" placeholder="Según Previred" oninput="formatearDecimal(this)">
-                </div>
-                <div class="form-group">
-                  <label>Fonasa (%)</label>
-                  <input type="text" id="ind-f-salud-fonasa" placeholder="Según Previred" oninput="formatearDecimal(this)">
-                </div>
-              </div>
-
-              <!-- F — Asignación Familiar -->
-              <div class="form-section">
-                F — Asignación Familiar
-              </div>
-              <div style="font-size:13px;color:var(--texto2);margin:-8px 0 12px;line-height:1.5;">
-                Beneficio para trabajadores con cargas familiares reconocidas. El tramo depende de la renta del trabajador. Tramo D no tiene monto ($0).
-              </div>
-              <div style="overflow-x:auto;margin-bottom:16px;">
-                <table style="width:100%;border-collapse:collapse;font-size:14.5px;min-width:400px;">
-                  <thead>
-                    <tr style="background:var(--gris-bg);">
-                      <th style="padding:8px 10px;text-align:left;font-size:13px;font-weight:700;color:var(--texto3);">Tramo</th>
-                      <th style="padding:8px 10px;text-align:center;font-size:13px;font-weight:700;color:var(--texto3);">Monto por carga ($)</th>
-                      <th style="padding:8px 10px;text-align:center;font-size:13px;font-weight:700;color:var(--texto3);">Renta hasta ($)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr style="border-bottom:1px solid var(--borde);"><td style="padding:8px 10px;font-weight:600;">A</td><td style="padding:6px;"><input type="text" id="ind-f-af-A-monto" placeholder="22.007" oninput="formatearMiles(this)" style="width:130px;text-align:right;"></td><td style="padding:6px;"><input type="text" id="ind-f-af-A-hasta" placeholder="620.251" oninput="formatearMiles(this)" style="width:130px;text-align:right;"></td></tr>
-                    <tr style="border-bottom:1px solid var(--borde);"><td style="padding:8px 10px;font-weight:600;">B</td><td style="padding:6px;"><input type="text" id="ind-f-af-B-monto" placeholder="13.505" oninput="formatearMiles(this)" style="width:130px;text-align:right;"></td><td style="padding:6px;"><input type="text" id="ind-f-af-B-hasta" placeholder="905.941" oninput="formatearMiles(this)" style="width:130px;text-align:right;"></td></tr>
-                    <tr style="border-bottom:1px solid var(--borde);"><td style="padding:8px 10px;font-weight:600;">C</td><td style="padding:6px;"><input type="text" id="ind-f-af-C-monto" placeholder="4.267" oninput="formatearMiles(this)" style="width:130px;text-align:right;"></td><td style="padding:6px;"><input type="text" id="ind-f-af-C-hasta" placeholder="1.412.957" oninput="formatearMiles(this)" style="width:130px;text-align:right;"></td></tr>
-                    <tr><td style="padding:8px 10px;font-weight:600;">D</td><td style="padding:6px;"><input type="text" id="ind-f-af-D-monto" value="0" disabled style="width:130px;text-align:right;background:var(--gris-bg);"></td><td style="padding:8px 10px;font-size:13.5px;color:var(--texto3);">Sin tope — renta sobre tramo C</td></tr>
-                  </tbody>
-                </table>
-              </div>
-
               <div style="display:flex;gap:8px;padding-top:8px;border-top:1px solid var(--borde);">
                 <button class="btn btn-primary" onclick="guardarIndicadorPeriodo()">
                   <i class="ti ti-check"></i> Guardar indicadores

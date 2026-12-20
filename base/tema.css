@@ -337,3 +337,33 @@ thead .plan-nom{z-index:3}
 .plan-modal-lista{overflow-y:auto;border-top:1px solid var(--t-linea)}
 .plan-modal-fila{display:flex;justify-content:space-between;align-items:center;padding:9px 4px;border-bottom:1px solid var(--t-linea)}
 .plan-modal-fila.clic{cursor:pointer} .plan-modal-fila.clic:hover{background:var(--t-peligro-sua)}
+
+/* ── Indicadores con la distribución del PDF de Previred (20-12-2026) ── */
+.prv-periodo{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;margin-bottom:14px;background:var(--t-acento-sua);border-radius:8px}
+.prv-periodo label{font-weight:700;color:var(--t-tinta)}
+.prv-periodo input{width:110px}
+.prv-periodo-texto{font-size:14.5px;color:var(--t-tinta-2)}
+.prv-periodo-texto b{color:var(--t-tinta)}
+.prv-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px;margin-bottom:16px;align-items:start}
+.prv-col{display:flex;flex-direction:column;gap:14px;min-width:0}
+@media (max-width:900px){.prv-grid{grid-template-columns:1fr}}
+.prv-caja{border:1px solid var(--t-borde);border-radius:8px;overflow:hidden;background:#fff}
+.prv-cab{background:var(--t-fondo-2);border-bottom:2px solid var(--t-acento);padding:8px 12px;font-weight:700;font-size:15px;color:var(--t-tinta);text-align:center}
+.prv-subcab{background:var(--t-fondo-2);border-top:1px solid var(--t-linea);border-bottom:1px solid var(--t-linea);margin:6px -12px;padding:6px 12px;font-weight:700;text-align:center;color:var(--t-tinta)}
+.prv-cuerpo{padding:6px 12px}
+.prv-fila{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid var(--t-linea)}
+.prv-fila:last-child{border-bottom:0}
+.prv-fila label{margin:0;font-size:14.5px;font-weight:400;color:var(--t-tinta)}
+.prv-in{width:130px;flex-shrink:0;text-align:right;font-variant-numeric:tabular-nums}
+.prv-tabla{width:100%;border-collapse:collapse;font-size:14.5px}
+.prv-tabla th{font-size:13px;font-weight:700;color:var(--t-tinta-2);padding:6px 4px;text-align:center;border-bottom:1px solid var(--t-linea)}
+.prv-tabla th:first-child,.prv-tabla td:first-child{text-align:left}
+.prv-tabla td{padding:4px;text-align:center;border-bottom:1px solid var(--t-linea)}
+.prv-tabla tr:last-child td{border-bottom:0}
+.prv-tabla .prv-in{width:84px;text-align:center}
+.prv-renta{white-space:nowrap;font-size:13.5px}
+.prv-renta .prv-in{width:104px!important;text-align:right!important}
+.prv-guion{color:var(--t-tinta-3)}
+.prv-nota{font-size:13px;color:var(--t-tinta-2);line-height:1.5;padding:7px 12px;border-top:1px solid var(--t-linea);background:var(--t-fondo-2)}
+.prv-ref{display:inline-block;font-size:11.5px;font-weight:700;color:var(--t-tinta-2);background:#fff;border:1px solid var(--t-borde);border-radius:999px;padding:0 7px;margin-left:6px;vertical-align:middle}
+.prv-det{font-weight:700;font-variant-numeric:tabular-nums}

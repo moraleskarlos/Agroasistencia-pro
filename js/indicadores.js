@@ -272,8 +272,8 @@ function copiarIndicadorMesAnterior(){
     return;
   }
 
-  _llenarFormulario({ ...indAnterior, periodo: periodoDestino });
-  toast(`✅ Copiado desde ${getNombreMes(periodoAnterior)} — revisa UF, UTM y UTA antes de guardar, suelen cambiar cada mes`, 'exito');
+  _llenarFormulario({ ...indAnterior, periodo: periodoDestino, uf: null, uf_mes_anterior: indAnterior.uf });
+  toast(`✅ Copiado desde ${getNombreMes(periodoAnterior)} — la UF del mes anterior ya quedó puesta; ingresa la UF de este mes y revisa UTM, UTA y topes`, 'exito');
 }
 
 function editarIndicadorExistente(periodo){
@@ -310,12 +310,24 @@ function _llenarFormulario(ind){
   // UF tiene decimales
   const elUF = document.getElementById('ind-f-uf');
   if(elUF && ind.uf) elUF.value = ind.uf.toLocaleString('es-CL', {minimumFractionDigits:2, maximumFractionDigits:2});
+  const elUFa = document.getElementById('ind-f-uf-ant');
+  if(elUFa) elUFa.value = ind.uf_mes_anterior ? ind.uf_mes_anterior.toLocaleString('es-CL', {minimumFractionDigits:2, maximumFractionDigits:2}) : '';
   setM('ind-f-utm', ind.utm);
   setM('ind-f-uta', ind.uta);
 
   // B — Topes y Rentas
   setM('ind-f-tope-afp', ind.tope_imponible_afp);
   setM('ind-f-tope-afc', ind.tope_imponible_afc);
+  setM('ind-f-tope-inp', ind.tope_imponible_inp);
+  setM('ind-f-renta-no-remun', ind.renta_no_remuneracional);
+  // Referencias (no entran al cálculo)
+  setD('ind-f-pesado-emp',        ind.trabajo_pesado?.pesado?.empleador);
+  setD('ind-f-pesado-trab',       ind.trabajo_pesado?.pesado?.trabajador);
+  setD('ind-f-menos-pesado-emp',  ind.trabajo_pesado?.menos_pesado?.empleador);
+  setD('ind-f-menos-pesado-trab', ind.trabajo_pesado?.menos_pesado?.trabajador);
+  setM('ind-f-apv-mensual',   ind.apv?.tope_mensual);
+  setM('ind-f-apv-anual',     ind.apv?.tope_anual);
+  setM('ind-f-dep-convenido', ind.deposito_convenido_tope);
   setM('ind-f-renta-min', ind.renta_minima);
   setM('ind-f-renta-menor18', ind.renta_menor18);
   setM('ind-f-renta-casa', ind.renta_casa_particular);
@@ -351,6 +363,41 @@ function _llenarFormulario(ind){
     setM(`ind-f-af-${tramo}-monto`, dato?.monto);
     setM(`ind-f-af-${tramo}-hasta`, dato?.hasta);
   });
+  _textoPeriodoIndicador();
+  _rangosAsigFamiliar();
+}
+
+/* Encabezado como el PDF de Previred: "Remuneraciones Noviembre 2026 ·
+   Cotizaciones a pagar en Diciembre 2026", y las fechas de las dos UF. */
+function _textoPeriodoIndicador(){
+  const p = document.getElementById('ind-f-periodo')?.value || '';
+  const txt = document.getElementById('ind-f-periodo-texto');
+  const lbl = document.getElementById('ind-f-uf-lbl'), lblA = document.getElementById('ind-f-uf-ant-lbl');
+  const mesUTM = document.getElementById('ind-f-mes-utm');
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(p)){
+    if(txt) txt.textContent = 'Formato AAAA-MM (ej: 2026-11)';
+    if(lbl) lbl.textContent = 'Al último día del mes';
+    if(lblA) lblA.textContent = 'Al último día del mes anterior';
+    if(mesUTM) mesUTM.textContent = '—';
+    return;
+  }
+  const [a, m] = p.split('-').map(Number);
+  const sig = new Date(a, m, 1);
+  const pSig = `${sig.getFullYear()}-${String(sig.getMonth()+1).padStart(2,'0')}`;
+  if(txt) txt.innerHTML = `Remuneraciones <b>${cap(getNombreMes(p)).replace(' de ',' ')}</b> · Cotizaciones a pagar en <b>${cap(getNombreMes(pSig)).replace(' de ',' ')}</b>`;
+  const finDe = d => `Al ${d.getDate()} de ${d.toLocaleDateString('es-CL',{month:'long'})} del ${d.getFullYear()}`;
+  if(lbl)  lbl.textContent  = finDe(new Date(a, m, 0));
+  if(lblA) lblA.textContent = finDe(new Date(a, m-1, 0));
+  if(mesUTM) mesUTM.textContent = cap(getNombreMes(p)).replace(' de ',' ');
+}
+
+/* Asignación familiar: el "desde" de cada tramo es el "hasta" del anterior. */
+function _rangosAsigFamiliar(){
+  [['A','B'],['B','C'],['C','D']].forEach(([ant, t]) => {
+    const el = document.getElementById(`ind-f-af-${t}-desde`);
+    if(el) el.textContent = document.getElementById(`ind-f-af-${ant}-hasta`)?.value || '—';
+  });
 }
 
 function cancelarFormularioIndicador(){
@@ -372,6 +419,7 @@ function guardarIndicadorPeriodo(){
   // UF tiene formato especial con coma decimal
   const ufRaw = document.getElementById('ind-f-uf')?.value || '';
   const uf    = _parsearUF(ufRaw);
+  const ufAnt = _parsearUF(document.getElementById('ind-f-uf-ant')?.value || '');
 
   const afpKeys = ['capital','cuprum','habitat','planvital','provida','modelo','uno'];
   const afp = {};
@@ -386,10 +434,13 @@ function guardarIndicadorPeriodo(){
   const nuevoIndicador = {
     periodo,
     uf,
+    uf_mes_anterior:     ufAnt,
     utm:                 getM('ind-f-utm'),
     uta:                 getM('ind-f-uta'),
     tope_imponible_afp:  getM('ind-f-tope-afp'),
     tope_imponible_afc:  getM('ind-f-tope-afc'),
+    tope_imponible_inp:  getM('ind-f-tope-inp'),
+    renta_no_remuneracional: getM('ind-f-renta-no-remun'),
     renta_minima:        getM('ind-f-renta-min'),
     renta_menor18:       getM('ind-f-renta-menor18'),
     renta_casa_particular: getM('ind-f-renta-casa'),
@@ -404,6 +455,13 @@ function guardarIndicadorPeriodo(){
       casa_particular:    { empleador: getD('ind-f-afc-casa-emp'),  trabajador: 0 },
     },
     salud_ccaf: { ccaf: getD('ind-f-salud-ccaf'), fonasa: getD('ind-f-salud-fonasa') },
+    // Referencias del PDF de Previred — se guardan y se muestran, no entran al cálculo
+    trabajo_pesado: {
+      pesado:       { empleador: getD('ind-f-pesado-emp'),       trabajador: getD('ind-f-pesado-trab') },
+      menos_pesado: { empleador: getD('ind-f-menos-pesado-emp'), trabajador: getD('ind-f-menos-pesado-trab') },
+    },
+    apv: { tope_mensual: getM('ind-f-apv-mensual'), tope_anual: getM('ind-f-apv-anual') },
+    deposito_convenido_tope: getM('ind-f-dep-convenido'),
     asignacion_familiar: ['A','B','C','D'].map(tramo => ({
       tramo,
       monto: getM(`ind-f-af-${tramo}-monto`) ?? 0,
@@ -537,44 +595,7 @@ function renderDetalleIndicador(periodo){
       <div class="kpi rojo"><div class="kpi-label">Tasa SIS</div><div class="kpi-value" style="font-size:20px;">${fmtP(ind.sis)}</div><div class="kpi-sub">seg. invalidez</div></div>
     </div>
 
-    <div class="card" style="margin-bottom:14px;">
-      <div class="card-title card-title-oscuro"><i class="ti ti-building-bank"></i> C — Tasas AFP</div>
-      <div class="tabla-wrap">
-        <table class="tabla" style="min-width:450px;">
-          <thead><tr><th>AFP</th><th style="text-align:center;">Trabajador</th><th style="text-align:center;">Empleador</th><th style="text-align:center;">Total</th></tr></thead>
-          <tbody>
-            ${Object.entries(ind.afp||{}).map(([key,v])=>`<tr>
-              <td style="font-size:14.5px;font-weight:500;">${afpNombres[key]||key}</td>
-              <td style="text-align:center;">${fmtP(v.trabajador)}</td>
-              <td style="text-align:center;">${fmtP(v.empleador)}</td>
-              <td style="text-align:center;font-weight:600;">${fmtP(v.total)}</td>
-            </tr>`).join('')}
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="g2" style="margin-bottom:14px;">
-      <div class="card">
-        <div class="card-title card-title-oscuro"><i class="ti ti-briefcase"></i> E — Seguro de Cesantía (AFC)</div>
-        <div style="font-size:14.5px;line-height:2;">
-          <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--borde);padding-bottom:4px;"><span>Plazo Indefinido</span><strong>${fmtP(ind.afc?.indefinido?.empleador)} emp · ${fmtP(ind.afc?.indefinido?.trabajador)} trab</strong></div>
-          <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--borde);padding-bottom:4px;"><span>Plazo Fijo</span><strong>${fmtP(ind.afc?.fijo?.empleador)} emp</strong></div>
-          <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--borde);padding-bottom:4px;"><span>Indefinido 11+ años</span><strong>${fmtP(ind.afc?.indefinido_11anios?.empleador)} emp</strong></div>
-          <div style="display:flex;justify-content:space-between;"><span>Casa Particular</span><strong>${fmtP(ind.afc?.casa_particular?.empleador)} emp</strong></div>
-        </div>
-      </div>
-      <div class="card">
-        <div class="card-title card-title-oscuro"><i class="ti ti-users"></i> F — Asignación Familiar</div>
-        <div style="font-size:14.5px;line-height:2;">
-          ${(ind.asignacion_familiar||[]).map(a=>`
-            <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--borde);padding-bottom:4px;">
-              <span>Tramo ${a.tramo}</span>
-              <strong>${fmt(a.monto)}${a.hasta?' · hasta '+fmt(a.hasta):' · sin tope'}</strong>
-            </div>`).join('')}
-        </div>
-      </div>
-    </div>
+    ${_detalleTipoPrevired(ind, periodo)}
 
     <div style="display:flex;gap:8px;margin-top:4px;">
       <button class="btn btn-secondary btn-sm" onclick="editarIndicadorExistente('${periodo}')">
@@ -584,6 +605,54 @@ function renderDetalleIndicador(periodo){
         <i class="ti ti-trash"></i> Eliminar
       </button>
     </div>`;
+}
+
+/* Vista de solo lectura con los mismos recuadros y el mismo orden del PDF
+   de Previred (20-12-2026). */
+function _detalleTipoPrevired(ind, periodo){
+  const fmt  = v => v != null ? '$ ' + Number(v).toLocaleString('es-CL') : '—';
+  const fmtU = v => v != null ? '$ ' + Number(v).toLocaleString('es-CL',{minimumFractionDigits:2,maximumFractionDigits:2}) : '—';
+  const pct  = v => v != null ? String(v).replace('.',',') + '%' : '—';
+  const ri   = v => v != null ? pct(v) + ' R.I.' : '—';
+  const cap  = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const [a, m] = periodo.split('-').map(Number);
+  const finDe = d => `Al ${d.getDate()} de ${d.toLocaleDateString('es-CL',{month:'long'})} del ${d.getFullYear()}`;
+  const fila = (l, v) => `<div class="prv-fila"><span>${l}</span><span class="prv-det">${v}</span></div>`;
+  const caja = (t, c, ref) => `<div class="prv-caja"><div class="prv-cab">${t}${ref ? ' <span class="prv-ref">Referencia</span>' : ''}</div><div class="prv-cuerpo">${c}</div></div>`;
+  const tabla = (cab, filas) => `<table class="prv-tabla"><thead><tr>${cab.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${filas.map(f=>`<tr>${f.map((c,i)=>`<td${i?' class="prv-det"':''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const afpN = {capital:'Capital',cuprum:'Cuprum',habitat:'Habitat',planvital:'PlanVital',provida:'Provida',modelo:'Modelo',uno:'Uno'};
+  const af = ind.asignacion_familiar || [];
+  const afT = t => af.find(x => x.tramo === t) || {};
+  const tp = ind.trabajo_pesado || {};
+  const sig = new Date(a, m, 1);
+  const pSig = `${sig.getFullYear()}-${String(sig.getMonth()+1).padStart(2,'0')}`;
+  const izq = [
+    caja('Valor UF', fila(finDe(new Date(a, m, 0)), fmtU(ind.uf)) + fila(finDe(new Date(a, m-1, 0)), fmtU(ind.uf_mes_anterior))),
+    caja('Rentas Topes Imponibles', fila('Para afiliados a una AFP (90 UF)', fmt(ind.tope_imponible_afp)) + fila('Para afiliados al INP (60 UF)', fmt(ind.tope_imponible_inp)) + fila('Para Seguro de Cesantía (135,2 UF)', fmt(ind.tope_imponible_afc))),
+    caja('Tasa Cotización AFP', tabla(['AFP','Cargo del Trabajador','Cargo del Empleador','Total a Pagar'], Object.entries(ind.afp||{}).map(([k,v]) => [afpN[k]||k, pct(v.trabajador), pct(v.empleador), pct(v.total)]))),
+    caja('Seguro de Cesantía (AFC)', tabla(['Contrato','Empleador','Trabajador'], [
+      ['Plazo Indefinido', ri(ind.afc?.indefinido?.empleador), ri(ind.afc?.indefinido?.trabajador)],
+      ['Plazo Fijo', ri(ind.afc?.fijo?.empleador), '—'],
+      ['Plazo Indefinido 11 años o más', ri(ind.afc?.indefinido_11anios?.empleador), '—'],
+      ['Trabajador de Casa Particular', ri(ind.afc?.casa_particular?.empleador), '—']])),
+    caja('Ahorro Previsional Voluntario (APV)', fila('Tope Mensual (50 UF)', fmt(ind.apv?.tope_mensual)) + fila('Tope Anual (600 UF)', fmt(ind.apv?.tope_anual)) + '<div class="prv-subcab">Depósito Convenido</div>' + fila('Tope Anual (900 UF)', fmt(ind.deposito_convenido_tope)), true),
+  ];
+  const der = [
+    caja('UTM · UTA', tabla(['Valor','UTM','UTA'], [[cap(getNombreMes(periodo)).replace(' de ',' '), fmt(ind.utm), fmt(ind.uta)]])),
+    caja('Rentas Mínimas Imponibles', fila('Trab. Dependientes e Independientes', fmt(ind.renta_minima)) + fila('Menores de 18 y Mayores de 65', fmt(ind.renta_menor18)) + fila('Trabajadores de Casa Particular', fmt(ind.renta_casa_particular)) + fila('Para fines no remuneracionales', fmt(ind.renta_no_remuneracional))),
+    caja('Seguro Social', fila('Rentabilidad Protegida', pct(ind.rentabilidad_protegida)) + fila('Expectativa de Vida', pct(ind.exp_vida)) + fila('Seguro de Invalidez y Sobrevivencia (SIS)', pct(ind.sis)))
+      + caja('Distribución del 7% Salud, para empleadores afiliados a CCAF', ind.salud_ccaf?.ccaf != null ? fila('CCAF', ri(ind.salud_ccaf.ccaf)) + fila('FONASA', ri(ind.salud_ccaf.fonasa)) : '<div class="prv-fila"><span>Sin CCAF — el 7% va completo a Fonasa</span></div>'),
+    caja('Cotización para Trabajos Pesados', tabla(['Calificación','Empleador','Trabajador'], [
+      ['Trabajo Pesado', ri(tp.pesado?.empleador), ri(tp.pesado?.trabajador)],
+      ['Trabajo Menos Pesado', ri(tp.menos_pesado?.empleador), ri(tp.menos_pesado?.trabajador)]]), true),
+    caja('Asignación Familiar', tabla(['Tramo','Monto','Requisito de Renta'], [
+      ['1 (A)', fmt(afT('A').monto), `Renta ≤ ${fmt(afT('A').hasta)}`],
+      ['2 (B)', fmt(afT('B').monto), `Renta > ${fmt(afT('A').hasta)} ≤ ${fmt(afT('B').hasta)}`],
+      ['3 (C)', fmt(afT('C').monto), `Renta > ${fmt(afT('B').hasta)} ≤ ${fmt(afT('C').hasta)}`],
+      ['4 (D)', '—', `Renta > ${fmt(afT('C').hasta)}`]])),
+  ];
+  return `<div class="prv-periodo"><span class="prv-periodo-texto">Remuneraciones <b>${cap(getNombreMes(periodo)).replace(' de ',' ')}</b> · Cotizaciones a pagar en <b>${cap(getNombreMes(pSig)).replace(' de ',' ')}</b></span></div>
+    <div class="prv-grid">${izq.map((c,i) => `<div class="prv-col">${c}</div><div class="prv-col">${der[i]}</div>`).join('')}</div>`;
 }
 
 /* ── API PÚBLICA PARA CALCULO.JS ────────────────────────── */
