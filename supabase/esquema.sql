@@ -328,3 +328,46 @@ drop policy if exists liq_reabrir on liquidaciones;
 create policy liq_leer      on liquidaciones for select using (cuenta_id = mi_cuenta() and es_admin());
 create policy liq_crear     on liquidaciones for insert with check (cuenta_id = mi_cuenta() and es_admin());
 create policy liq_reabrir   on liquidaciones for update using (cuenta_id = mi_cuenta() and es_admin()) with check (cuenta_id = mi_cuenta() and es_admin());
+
+-- ── Fichas de ingreso por QR (20-12-2026) ───────────────────────────
+-- El trabajador llena app/FichaIngreso.html SIN iniciar sesión. El QR lleva
+-- un token de la cuenta; el formulario solo puede AGREGAR fichas mediante
+-- enviar_ficha() — nunca leerlas. La dueña las ve y aprueba en el sistema.
+create table if not exists enlaces_ficha (              -- un enlace (QR) por cuenta
+  token       text primary key default replace(gen_random_uuid()::text, '-', ''),
+  cuenta_id   uuid not null references cuentas(id) default mi_cuenta(),
+  activo      boolean not null default true,
+  creado_en   timestamptz not null default now()
+);
+create table if not exists fichas_recibidas (           -- agro_fichas_recibidas
+  id             text primary key default gen_random_uuid()::text,
+  cuenta_id      uuid not null references cuentas(id),
+  recibida_el    timestamptz not null default now(),
+  estado         text not null default 'pendiente' check (estado in ('pendiente','aprobada')),
+  rut            text,
+  datos          jsonb not null,                        -- ficha completa enviada por el trabajador
+  trabajador_id  text,                                  -- se llena al aprobar
+  aprobada_el    timestamptz
+);
+alter table enlaces_ficha enable row level security;
+drop policy if exists admin_enlaces on enlaces_ficha;
+create policy admin_enlaces on enlaces_ficha for all using (cuenta_id = mi_cuenta() and es_admin()) with check (cuenta_id = mi_cuenta() and es_admin());
+alter table fichas_recibidas enable row level security;
+drop policy if exists admin_fichas on fichas_recibidas;
+create policy admin_fichas on fichas_recibidas for all using (cuenta_id = mi_cuenta() and es_admin()) with check (cuenta_id = mi_cuenta() and es_admin());
+-- (sin política para "anon": el público no puede leer ni modificar nada)
+
+-- Única puerta para el formulario público: valida el token y agrega la ficha.
+create or replace function enviar_ficha(p_token text, p_datos jsonb) returns text
+  language plpgsql security definer set search_path = public as $$
+declare v_cuenta uuid; v_id text;
+begin
+  select cuenta_id into v_cuenta from enlaces_ficha where token = p_token and activo;
+  if v_cuenta is null then raise exception 'Enlace no válido'; end if;
+  if jsonb_typeof(p_datos) <> 'object' or length(p_datos::text) > 20000 then raise exception 'Ficha no válida'; end if;
+  insert into fichas_recibidas (cuenta_id, rut, datos) values (v_cuenta, p_datos->>'rut', p_datos)
+  returning id into v_id;
+  return v_id;
+end $$;
+revoke all on function enviar_ficha(text, jsonb) from public;
+grant execute on function enviar_ficha(text, jsonb) to anon, authenticated;

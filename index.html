@@ -147,6 +147,9 @@
           <button id="tab-reg-masivo" class="tab" onclick="switchTabRegistro('masivo')">
             <i class="ti ti-table-import"></i> Registro Masivo
           </button>
+          <button id="tab-reg-fichas" class="tab" onclick="switchTabRegistro('fichas')">
+            <i class="ti ti-qrcode"></i> Fichas recibidas <span id="badge-fichas-recibidas" class="tab-badge" style="display:none;">0</span>
+          </button>
         </div>
 
         <div id="sub-tab-reg-individual">
@@ -160,6 +163,8 @@
 
 <form id="form-trabajador" onsubmit="guardarTrabajador(event)">
 <input type="hidden" id="m-rut-original" value="">
+<input type="hidden" id="m-ficha-recibida" value="">
+<div id="banner-ficha-recibida" class="aviso" style="display:none;"></div>
 
   <!-- ✅ NUEVO -->
   <div class="form-section">
@@ -437,6 +442,23 @@
         </div>
         </div><!-- /g2 -->
         </div><!-- /sub-tab-reg-individual -->
+
+        <!-- Fichas recibidas por QR (20-12-2026) -->
+        <div id="sub-tab-reg-fichas" style="display:none;">
+          <div class="card">
+            <div class="card-title card-title-oscuro" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+              <span><i class="ti ti-qrcode"></i> Fichas recibidas por QR</span>
+              <button class="btn btn-primary btn-sm" onclick="verQRFormularioFicha()"><i class="ti ti-qrcode"></i> Ver QR del formulario</button>
+            </div>
+            <div class="aviso" style="display:block;margin-bottom:12px;">El trabajador escanea el QR con su celular y llena su ficha. Aquí la revisas, eliges la <strong>empresa contratista</strong> y el <strong>cargo</strong>, y la apruebas. La fecha de ingreso es el día en que envió la ficha; la fecha del contrato se elige después en Contratos.</div>
+            <div class="tabs" style="margin-bottom:10px;">
+              <button id="fr-filtro-pendiente" class="tab activo" onclick="filtrarFichasRecibidas('pendiente')">Pendientes</button>
+              <button id="fr-filtro-aprobada" class="tab" onclick="filtrarFichasRecibidas('aprobada')">Aprobadas</button>
+              <button id="fr-filtro-todas" class="tab" onclick="filtrarFichasRecibidas('todas')">Todas</button>
+            </div>
+            <div id="fichas-rec-tabla" style="overflow-x:auto;"></div>
+          </div>
+        </div>
 
         <div id="sub-tab-reg-masivo" style="display:none;">
           <div class="card" style="max-width:900px;">
@@ -2857,6 +2879,8 @@
   <script src="js/auth.js"></script>
   <script src="js/empresas.js"></script>
   <script src="js/registro-personal.js"></script>
+  <script src="js/fichas-envio.js"></script>
+  <script src="js/fichas-recibidas.js"></script>
   <script src="js/trabajadores.js"></script>
   <script src="js/qr.js"></script>
   <script src="js/contratos.js"></script>

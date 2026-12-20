@@ -156,6 +156,14 @@ const AYUDA_CONTENIDO = {
       {
         "p": "¿Puedo corregir el RUT después?",
         "r": "Sí, desde la ficha del trabajador. El cambio se traspasa a sus contratos, asistencia y liquidaciones."
+      },
+      {
+        "p": "¿Cómo funcionan las Fichas recibidas por QR?",
+        "r": "En la pestaña <strong>Fichas recibidas</strong> usa <strong>Ver QR del formulario</strong> e imprímelo o envía el enlace. El trabajador lo abre en su celular, llena sus datos (puede escanear el reverso de su cédula para completar RUT, nombre y fecha de nacimiento) y lo envía. La ficha aparece aquí como <strong>Pendiente</strong>: presiona <strong>Revisar y completar</strong>, elige la empresa contratista y el cargo, y guarda. La fecha de ingreso es el día en que la envió. Solo las fichas pendientes se pueden eliminar."
+      },
+      {
+        "p": "¿El trabajador debe tener correo?",
+        "r": "La ley pide poner su correo en el contrato si lo tiene. Si no tiene, marca <strong>El trabajador no tiene correo</strong> y el contrato dirá \"sin correo electrónico\"."
       }
     ]
   },

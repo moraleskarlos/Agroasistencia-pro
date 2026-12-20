@@ -7,8 +7,8 @@
    evitar que el usuario confunda un flujo con el otro.
    ════════════════════════════════════════════════════════ */
 function switchTabRegistro(tab){
-  const tabs = { individual:'tab-reg-individual', masivo:'tab-reg-masivo' };
-  const subs = { individual:'sub-tab-reg-individual', masivo:'sub-tab-reg-masivo' };
+  const tabs = { individual:'tab-reg-individual', masivo:'tab-reg-masivo', fichas:'tab-reg-fichas' };
+  const subs = { individual:'sub-tab-reg-individual', masivo:'sub-tab-reg-masivo', fichas:'sub-tab-reg-fichas' };
 
   Object.keys(tabs).forEach(key => {
     const btn = document.getElementById(tabs[key]);
@@ -20,6 +20,7 @@ function switchTabRegistro(tab){
     const el = document.getElementById(subs[key]);
     if(el) el.style.display = (key === tab) ? '' : 'none';
   });
+  if(tab === 'fichas' && typeof renderFichasRecibidas === 'function') renderFichasRecibidas();
 }
 
 /* ════════════════════════════════════════════════════════
@@ -451,6 +452,8 @@ function _onSinCorreo(){
 function limpiarFormulario(){
   document.getElementById('form-trabajador').reset();
   if(typeof _onSinCorreo === 'function') _onSinCorreo();
+  const fichaRec = document.getElementById('m-ficha-recibida'); if(fichaRec) fichaRec.value = '';
+  const bannerRec = document.getElementById('banner-ficha-recibida'); if(bannerRec) bannerRec.style.display = 'none';
   const avisoAp = document.getElementById('aviso-apellidos-sugeridos'); if(avisoAp) avisoAp.style.display = 'none';
   document.querySelectorAll('#m-salud option[data-temporal]').forEach(o => o.remove());
   const nOcu = document.getElementById('m-nombre'); if(nOcu) nOcu.value = '';
@@ -680,7 +683,11 @@ async function guardarTrabajador(e){
       else trabajadores.push({id: idOriginal, creado_en: new Date().toISOString(), ...datos}); // por si el id venía de un borrador recuperado
     } else {
       // Modo registro nuevo: ya validamos que el RUT no existe, se crea con ID propio
-      trabajadores.push({id: crypto.randomUUID(), creado_en: new Date().toISOString(), ...datos});
+      const nuevoId = crypto.randomUUID();
+      // ✅ 20-12-2026 — si viene de una ficha recibida por QR, queda enlazada y aprobada
+      const fichaRecId = document.getElementById('m-ficha-recibida')?.value || '';
+      trabajadores.push({id: nuevoId, creado_en: new Date().toISOString(), ...datos, ...(fichaRecId ? { origen:'ficha_qr', ficha_recibida_id: fichaRecId } : {})});
+      if(fichaRecId && typeof marcarFichaRecibidaAprobada === 'function') marcarFichaRecibidaAprobada(fichaRecId, nuevoId);
     }
     guardarLocal(); limpiarFormulario();
     _cerrarModalEditarTrabajadorSiAbierto();

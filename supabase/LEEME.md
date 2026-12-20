@@ -41,6 +41,7 @@
 | `agro_feriados` | `feriados` |
 | `agro_plan_cuentas`, `agro_cfg` (sin usuarios) | `configuracion` |
 | `agro_alertas_leidas` | `alertas_leidas` (por usuario) |
+| `agro_fichas_recibidas` | `fichas_recibidas` (el formulario público las agrega con `enviar_ficha(token, datos)`; el QR lleva el token de `enlaces_ficha`) |
 | `agro_sesion`, `agro_sesion_app`, `agro_login_bloqueo`, `agro_sidebar_colapsado`, `agro_ultimo_respaldo`, `rp_borrador_trabajador` | No se migran (son de la sesión o de la pantalla) |
 
 ## Reglas que garantiza la base de datos

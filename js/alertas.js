@@ -217,6 +217,17 @@ function calcularAlertas(){
     });
   }
 
+  // ✅ 20-12-2026 — fichas enviadas por QR que esperan revisión
+  if(typeof FichasIngreso !== 'undefined'){
+    const pendFichas = FichasIngreso.listar().filter(f => f.estado === 'pendiente').length;
+    if(pendFichas){
+      alertas.push(_alerta('preventivo','Registro Personal','fichas_qr_pendientes_' + pendFichas,
+        `${pendFichas} ficha${pendFichas !== 1 ? 's' : ''} recibida${pendFichas !== 1 ? 's' : ''} por QR`,
+        'Revísalas, elige empresa y cargo, y apruébalas para registrar a los trabajadores.',
+        () => { irA('registro'); setTimeout(() => switchTabRegistro('fichas'), 120); }));
+    }
+  }
+
   // Liquidación del período CERRADO (el mes anterior, no el actual — las
   // remuneraciones se procesan del mes ya terminado; con periodoActual
   // acá, esta alerta avisaba TODOS los días del mes que faltaba la
