@@ -188,7 +188,7 @@ function badgeJornada(jornada){
 
 function badgeEstado(registro){
   if(!registro)               return '<span class="badge badge-gris">Pendiente</span>';
-  if(!registro.hora_salida)   return '<span class="badge badge-amarillo">Activo</span>';
+  if(!registro.hora_salida)   return '<span class="badge badge-azul" title="Jornada en curso">Activo</span>';
   return                             '<span class="badge badge-verde">Cerrado</span>';
 }
 
