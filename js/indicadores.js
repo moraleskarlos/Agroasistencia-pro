@@ -419,14 +419,17 @@ function _parsearUF(raw){
 /* ✅ I3 — al escribir la UF, un punto usado como decimal ("41247." o un
    valor pegado "41247.63") se convierte en coma antes de formatear; si no,
    formatearUF lo borraba y la UF quedaba ×100. */
+/* ✅ 20-12-2026 — al TIPEAR "41.439,89" el punto de miles se convertía en
+   coma decimal ("41," → quedaba 41,43). Ahora, mientras se escribe solo se
+   quitan caracteres que no sirven ($, espacios, letras); el formato se
+   ordena al salir del campo, cuando ya se sabe qué es miles y qué decimal. */
 function formatearUFIndicador(input){
-  let v = input.value;
-  if(!v.includes(',')){
-    if(/\.$/.test(v)) v = v.slice(0,-1) + ',';
-    else if(/\.\d{1,2}$/.test(v)) v = v.replace(/\.(\d{1,2})$/, ',$1');
-  }
-  input.value = v;
-  formatearUF(input);
+  const limpio = input.value.replace(/[^0-9.,]/g, '');
+  if(limpio !== input.value) input.value = limpio;
+}
+function ordenarUFIndicador(input){
+  const n = _parsearUF(input.value);
+  if(n != null) input.value = n.toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 /* ✅ I2 — Datos obligatorios y rangos razonables. Devuelve [{id, texto}]. */
