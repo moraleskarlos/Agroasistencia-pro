@@ -4,461 +4,685 @@
    ════════════════════════════════════════════════════════ */
 
 /* ── 1. CONTENIDO DE AYUDA POR MÓDULO ─────────────────── */
+/* Diseño 2.0 (19-12-2026): contenido reescrito para los 18 módulos actuales. */
 const AYUDA_CONTENIDO = {
-
-  dashboard: {
-    titulo: '📊 Dashboard',
-    secciones: [
+  "dashboard": {
+    "titulo": "📊 Dashboard",
+    "secciones": [
       {
-        icono: '🎯',
-        titulo: 'Objetivo',
-        contenido: 'Vista general del estado operativo: cuántos trabajadores están activos, la asistencia del día y el desempeño por mandante. Es el punto de partida cada vez que ingresas al sistema.'
+        "icono": "🎯",
+        "titulo": "Para qué sirve",
+        "contenido": "Ver de un vistazo cómo va el día: cuántos trabajadores marcaron hoy, cuántos hay en total, cuántas empresas mandantes tienes y el porcentaje de asistencia del mes."
       },
       {
-        icono: '📋',
-        titulo: 'Qué muestra',
-        contenido: '<ul><li><strong>Presentes hoy:</strong> marcaciones del día (requiere Supabase)</li><li><strong>Total trabajadores:</strong> todos los registrados en el sistema</li><li><strong>Mandantes:</strong> empresas contratantes activas</li><li><strong>Asistencia mes:</strong> promedio general del período</li><li><strong>Barras por mandante:</strong> activos vs total de cada empresa</li><li><strong>Gráfico semanal:</strong> asistencia de los últimos 7 días</li></ul>'
+        "icono": "📋",
+        "titulo": "Qué muestra",
+        "contenido": "<ul><li><strong>Aviso de indicadores:</strong> te recuerda si falta ingresar los indicadores previsionales (UF, UTM, tasas) del mes a liquidar.</li><li><strong>Asistencia por empresa mandante:</strong> una barra por empresa con los presentes de hoy.</li><li><strong>Últimas marcaciones:</strong> quién marcó entrada hoy y a qué hora.</li><li><strong>Asistencia semanal:</strong> cuántos marcaron cada día de esta semana; hoy aparece destacado.</li></ul>"
       },
       {
-        icono: '💡',
-        titulo: 'Consejo',
-        contenido: 'Antes de comenzar el día, revisa el Dashboard para detectar trabajadores sin marcación. Las barras de mandantes te avisan si hay grupos con baja asistencia.'
+        "icono": "💡",
+        "titulo": "Consejo",
+        "contenido": "Empieza el día aquí. Si el aviso de indicadores aparece en ámbar, ingrésalos en Previsión antes de liquidar."
       },
       {
-        icono: '🔗',
-        titulo: 'Flujo relacionado',
-        contenido: 'Dashboard → Asistencia (registrar marcaciones) → Exportar (descarga de reportes del período)'
+        "icono": "🔗",
+        "titulo": "Se conecta con",
+        "contenido": "App de asistencia y Asistencia (de ahí salen las marcaciones) · Previsión (indicadores) · Alertas."
       }
     ],
-    faq: [
-      { p: '¿Por qué aparece "—" en Presentes hoy?', r: 'Las marcaciones en tiempo real requieren conexión a Supabase. Configura las credenciales en el módulo Configuración.' },
-      { p: '¿Cómo actualizo los datos?', r: 'El Dashboard se recarga cada vez que haces clic en él desde el menú lateral.' }
+    "faq": [
+      {
+        "p": "¿Por qué \"Presentes hoy\" está en 0?",
+        "r": "Nadie ha marcado todavía hoy, ni con la App ni a mano. Revisa Asistencia → Asistencia del Día."
+      },
+      {
+        "p": "¿Cada cuánto se actualiza?",
+        "r": "Cada vez que entras al Dashboard desde el menú."
+      }
     ]
   },
 
-  contratistas: {
-    titulo: '🏢 Empresas',
-    secciones: [
+  "alertas": {
+    "titulo": "🔔 Alertas",
+    "secciones": [
       {
-        icono: '🎯',
-        titulo: 'Objetivo',
-        contenido: 'Administra las empresas que intervienen en tu operación: tus propias empresas contratistas y las empresas mandantes para las cuales prestas servicios.'
+        "icono": "🎯",
+        "titulo": "Para qué sirve",
+        "contenido": "Reunir en un solo lugar todo lo que el sistema detecta y necesita tu atención: documentos por vencer, días sin marcaciones, indicadores o feriados sin cargar, liquidaciones pendientes, entre otros."
       },
       {
-        icono: '📂',
-        titulo: 'Mis Empresas (Contratistas)',
-        contenido: 'Son las empresas que tú administras como contratista. Cada empresa propia tiene su RUT, razón social, representante legal y datos de contacto. Esta información se usa para generar contratos y documentos legales.'
+        "icono": "📋",
+        "titulo": "Paso a paso",
+        "contenido": "<ol><li>Revisa primero las <strong>Críticas</strong>, luego las <strong>Importantes</strong> y al final las <strong>Preventivas</strong> (botones de filtro arriba).</li><li>Haz clic en una alerta para ir directo a la pantalla donde se resuelve.</li><li>Cuando la resuelvas, la alerta desaparece sola. Si solo quieres sacarla de la vista, márcala como leída.</li></ol>"
       },
       {
-        icono: '🏗️',
-        titulo: 'Mandantes',
-        contenido: 'Son las empresas que te contratan para proveer mano de obra. Puedes registrar múltiples mandantes y asociarles faenas específicas. Cada trabajador queda vinculado a un mandante.'
+        "icono": "🔎",
+        "titulo": "Qué significa cada color",
+        "contenido": "<ul><li><strong>Rojo — Crítica:</strong> hay que resolverla ya (ej. documento migratorio vencido).</li><li><strong>Naranja — Importante:</strong> resuélvela antes de liquidar (ej. días sin marcaciones, feriados sin cargar).</li><li><strong>Ámbar — Preventiva:</strong> aviso con tiempo (ej. un documento vence en 90 días).</li></ul>"
       },
       {
-        icono: '📋',
-        titulo: 'Paso a paso — Agregar empresa propia',
-        contenido: '<ol><li>Ir a la pestaña <strong>Mis Empresas</strong></li><li>Clic en <strong>+ Agregar empresa</strong></li><li>Completar RUT, razón social, representante legal y cargo</li><li>Guardar — aparecerá en los contratos automáticamente</li></ol>'
-      },
-      {
-        icono: '🏭',
-        titulo: 'Paso a paso — Agregar mandante',
-        contenido: '<ol><li>Ir a la pestaña <strong>Mandantes</strong></li><li>Clic en <strong>+ Nuevo mandante</strong></li><li>Completar RUT y nombre de la empresa</li><li>Opcionalmente, agregar faenas con su código y descripción</li><li>Guardar</li></ol>'
-      },
-      {
-        icono: '💡',
-        titulo: 'Consejo',
-        contenido: 'Registra el representante legal con nombre exacto como aparece en el Registro de Comercio. Esa información se trasladará automáticamente a todos los contratos de trabajo.'
-      },
-      {
-        icono: '🔗',
-        titulo: 'Flujo relacionado',
-        contenido: 'Empresas → Registro Personal (asignar mandante) → Contratos (datos del empleador)'
+        "icono": "💡",
+        "titulo": "Consejo",
+        "contenido": "El número rojo junto a \"Alertas\" en el menú es la cantidad pendiente. Revísalo al empezar y antes de cerrar cada mes."
       }
     ],
-    faq: [
-      { p: '¿Puedo tener más de una empresa propia?', r: 'Sí. Puedes registrar todas las razones sociales que administres. Al crear un contrato, seleccionas cuál actúa como empleadora.' },
-      { p: '¿Qué es una faena?', r: 'Una faena es el lugar o proyecto específico donde trabajan los operarios dentro de un mandante. Ejemplo: "Temporada uva 2025 — Fundo El Rosario".' },
-      { p: '¿Puedo editar un mandante después de asignarle trabajadores?', r: 'Sí. Los cambios en los datos del mandante no afectan los contratos ya generados.' }
+    "faq": [
+      {
+        "p": "¿Si marco una alerta como leída, el problema queda resuelto?",
+        "r": "No. Solo deja de destacarse; el problema sigue ahí hasta que lo corrijas en su módulo."
+      },
+      {
+        "p": "¿Por qué aparece \"días sin marcaciones\"?",
+        "r": "Porque en un día laboral nadie de esa empresa mandante marcó asistencia. Resuélvelo en Asistencia → Planilla del mes."
+      }
     ]
   },
 
-  registro: {
-    titulo: '👤 Registro de Personal',
-    secciones: [
+  "contratistas": {
+    "titulo": "🏢 Empresas",
+    "secciones": [
       {
-        icono: '🎯',
-        titulo: 'Objetivo',
-        contenido: 'Incorporar trabajadores al sistema de forma individual o mediante carga masiva desde Excel. Una vez registrado, el trabajador queda disponible para asignarle contratos, registrar asistencia y generar documentos.'
+        "icono": "🎯",
+        "titulo": "Para qué sirve",
+        "contenido": "Registrar tus empresas y las de tus clientes. <strong>Mis Empresas</strong> son las que contratan y pagan a los trabajadores (empleadoras). <strong>Empresas Mandantes</strong> son las empresas donde trabaja tu gente (los campos o clientes)."
       },
       {
-        icono: '📋',
-        titulo: 'Paso a paso — Registro individual',
-        contenido: '<ol><li>Ingresa la <strong>fecha de ingreso</strong> (obligatoria)</li><li>Escribe el <strong>RUT</strong> — el sistema valida el dígito verificador automáticamente</li><li>Completa nombre completo y nacionalidad</li><li>Si es extranjero: aparecerán los campos migratorios (tipo de documento y vencimiento)</li><li>Completa datos de contacto, previsión y AFP</li><li>Selecciona el <strong>mandante</strong> al que pertenece</li><li>Clic en <strong>Guardar trabajador</strong></li></ol>'
+        "icono": "📋",
+        "titulo": "Paso a paso",
+        "contenido": "<ol><li>En <strong>Mis Empresas</strong>, usa <strong>Nueva Empresa</strong> y completa razón social, RUT, representante legal, dirección y ciudad. Estos datos salen en contratos, liquidaciones y finiquitos.</li><li>En <strong>Empresas Mandantes</strong>, usa <strong>Nuevo Mandante</strong> para cada cliente donde trabajan tus cuadrillas.</li><li>Al registrar un trabajador, lo asocias a una empresa empleadora y a una mandante.</li></ol>"
       },
       {
-        icono: '📊',
-        titulo: 'Carga masiva desde Excel',
-        contenido: '<ol><li>Descarga la plantilla con el botón <strong>Descargar plantilla</strong></li><li>Completa los datos en Excel respetando las columnas</li><li>Guarda el archivo como .xlsx</li><li>Arrastra el archivo o usa el botón para cargarlo</li><li>Revisa la vista previa y confirma la importación</li></ol>'
+        "icono": "💡",
+        "titulo": "Consejo",
+        "contenido": "Revisa bien el RUT y el representante legal de tus empresas: aparecen en todos los documentos legales."
       },
       {
-        icono: '🌍',
-        titulo: 'Trabajadores extranjeros',
-        contenido: 'Al seleccionar una nacionalidad distinta a "Chileno", aparecerán automáticamente los campos de documento migratorio: tipo (Residencia Temporal, Visa de Temporada, etc.) y fecha de vencimiento. Estos datos alimentan el <strong>semáforo migratorio</strong> en el módulo Trabajadores.'
-      },
-      {
-        icono: '⚠️',
-        titulo: 'Errores frecuentes',
-        contenido: '<ul><li><strong>RUT inválido:</strong> verifica que el dígito verificador sea correcto</li><li><strong>Trabajador duplicado:</strong> usa "Buscar RUT existente" para verificar antes de registrar</li><li><strong>Campos requeridos vacíos:</strong> RUT, nombre, fecha de ingreso y mandante son obligatorios</li></ul>'
-      },
-      {
-        icono: '🔗',
-        titulo: 'Flujo relacionado',
-        contenido: 'Registro → Contratos (generar contrato) → Asistencia (registrar jornada)'
+        "icono": "🔗",
+        "titulo": "Se conecta con",
+        "contenido": "Registro de Personal · Contratos · Asistencia (cada mandante lleva su control por separado) · Seguridad (operadores por mandante)."
       }
     ],
-    faq: [
-      { p: '¿Puedo registrar un trabajador sin mandante?', r: 'No. El mandante es obligatorio para que el trabajador aparezca correctamente en los reportes y contratos.' },
-      { p: '¿Qué pasa si el RUT ya existe?', r: 'El sistema mostrará los datos existentes para que puedas actualizarlos en lugar de duplicar el registro.' },
-      { p: '¿Dónde quedan los documentos migratorios del trabajador?', r: 'En el perfil del trabajador, pestaña Carpeta Laboral, y en el módulo Trabajadores → pestaña Extranjeros.' }
+    "faq": [
+      {
+        "p": "¿Puedo tener más de una empresa propia?",
+        "r": "Sí. Cada trabajador queda asociado a la empresa que lo contrata, y las liquidaciones y Previred se separan por empresa."
+      },
+      {
+        "p": "¿Qué pasa si una mandante deja de trabajar conmigo?",
+        "r": "Márcala como inactiva. Su historial se conserva y deja de aparecer en las listas."
+      }
     ]
   },
 
-  trabajadores: {
-    titulo: '👥 Trabajadores',
-    secciones: [
+  "registro": {
+    "titulo": "📝 Registro de Personal",
+    "secciones": [
       {
-        icono: '🎯',
-        titulo: 'Objetivo',
-        contenido: 'Consultar, buscar y gestionar todos los trabajadores del sistema. Acceder al perfil individual, revisar documentación y controlar el estado migratorio de trabajadores extranjeros.'
+        "icono": "🎯",
+        "titulo": "Para qué sirve",
+        "contenido": "Ingresar trabajadores nuevos al sistema, uno por uno o una cuadrilla completa desde Excel."
       },
       {
-        icono: '🔍',
-        titulo: 'Búsqueda y filtros',
-        contenido: 'Puedes filtrar la tabla por <strong>nombre o RUT</strong> usando el buscador, y además filtrar por <strong>mandante</strong> y <strong>estado</strong> (activo/inactivo) con los selectores superiores. Los filtros se combinan entre sí.'
+        "icono": "📋",
+        "titulo": "Paso a paso",
+        "contenido": "<ul><li><strong>Registro Individual:</strong> completa la ficha (datos personales, previsión, cargo, empresa y mandante). A la derecha ves la <strong>Ficha en vivo</strong> para revisar antes de guardar.</li><li><strong>Registro Masivo:</strong> descarga la plantilla Excel, llénala con la cuadrilla, elige el cargo y la empresa, y súbela. El sistema muestra una vista previa; si algo quedó mal, usa <strong>No, deshacer</strong>.</li></ul>"
       },
       {
-        icono: '🌍',
-        titulo: 'Pestaña Extranjeros — Semáforo migratorio',
-        contenido: '<ul><li>🟢 <strong>Vigente:</strong> más de 90 días para el vencimiento — sin acción requerida</li><li>🟡 <strong>Iniciar trámite:</strong> entre 31 y 90 días — coordinar renovación</li><li>🔴 <strong>Urgente:</strong> 30 días o menos — gestionar de inmediato</li><li>⚫ <strong>Vencido:</strong> documento expirado — revisar situación legal</li></ul>'
+        "icono": "🔎",
+        "titulo": "Cargos",
+        "contenido": "El cargo se elige de una lista. Cada cargo trae su <strong>descripción de labores</strong>, que después se copia sola al contrato. Si eliges un nombre antiguo (ej. \"Fumigador\"), el sistema lo pasa a su nombre actual (\"Aplicador de Agroquímicos\")."
       },
       {
-        icono: '📁',
-        titulo: 'Carpeta Laboral',
-        contenido: 'Cada trabajador tiene una Carpeta Laboral en su perfil que registra automáticamente todos los documentos generados: contratos, anexos, liquidaciones y finiquitos. Para acceder, haz clic en el nombre del trabajador.'
+        "icono": "💡",
+        "titulo": "Consejo",
+        "contenido": "Registra a los trabajadores extranjeros con la fecha de vencimiento de su documento migratorio: el sistema te avisará antes de que venza."
       },
       {
-        icono: '💡',
-        titulo: 'Consejo',
-        contenido: 'Revisa la pestaña Extranjeros cada semana. Los trabajadores con estado 🟡 o 🔴 requieren gestión activa para evitar contingencias legales bajo la Ley N°21.325.'
-      },
-      {
-        icono: '🔗',
-        titulo: 'Flujo relacionado',
-        contenido: 'Trabajadores → Perfil → Carpeta Laboral / Contratos / Asistencia'
+        "icono": "🔗",
+        "titulo": "Se conecta con",
+        "contenido": "Trabajadores (ficha completa) · Contratos · Generar QR · Asistencia."
       }
     ],
-    faq: [
-      { p: '¿Cómo inactivo un trabajador?', r: 'Desde la tabla, haz clic en el ícono de editar. Cambia el campo "Estado" a inactivo y guarda.' },
-      { p: '¿Los trabajadores inactivos cuentan en los KPIs?', r: 'No. Los KPIs del Dashboard y los reportes filtran solo trabajadores activos por defecto.' },
-      { p: '¿Puedo ver todos los contratos de un trabajador?', r: 'Sí. Ingresa al perfil del trabajador y navega a la pestaña Carpeta Laboral.' }
+    "faq": [
+      {
+        "p": "¿Qué pasa si registro dos veces el mismo RUT?",
+        "r": "El sistema lo detecta y no deja duplicarlo."
+      },
+      {
+        "p": "¿Puedo corregir el RUT después?",
+        "r": "Sí, desde la ficha del trabajador. El cambio se traspasa a sus contratos, asistencia y liquidaciones."
+      }
     ]
   },
 
-  contratos: {
-    titulo: '📄 Contratos',
-    secciones: [
+  "trabajadores": {
+    "titulo": "👥 Trabajadores",
+    "secciones": [
       {
-        icono: '🎯',
-        titulo: 'Objetivo',
-        contenido: 'Generar contratos de trabajo legalmente válidos según la legislación laboral chilena. El sistema soporta tres tipos: Contrato de Temporada, Plazo Fijo e Indefinido.'
+        "icono": "🎯",
+        "titulo": "Para qué sirve",
+        "contenido": "Ver y buscar a todo tu personal, entrar a la ficha de cada uno y controlar los documentos de los trabajadores extranjeros."
       },
       {
-        icono: '📋',
-        titulo: 'Tipos de contrato',
-        contenido: '<ul><li><strong>Temporada:</strong> para labores cíclicas agrícolas. Requiere fecha inicio y término de la temporada. Aplica Art. 93 y ss. del Código del Trabajo.</li><li><strong>Plazo Fijo:</strong> para trabajos de duración determinada. Máximo 1 año prorrogable (o 2 años para profesionales). Requiere fecha de término.</li><li><strong>Indefinido:</strong> sin fecha de término. Más estabilidad para el trabajador.</li></ul>'
+        "icono": "📋",
+        "titulo": "Paso a paso",
+        "contenido": "<ul><li><strong>Trabajadores:</strong> busca por nombre o RUT y filtra por estado o empresa. Haz clic en un trabajador para abrir su ficha.</li><li><strong>Extranjeros:</strong> muestra el vencimiento del documento migratorio de cada trabajador extranjero.</li><li><strong>Excel:</strong> descarga la lista.</li></ul>"
       },
       {
-        icono: '📋',
-        titulo: 'Paso a paso — Generar contrato',
-        contenido: '<ol><li>Selecciona el <strong>trabajador</strong> desde el buscador</li><li>Elige el <strong>tipo de contrato</strong></li><li>Selecciona la <strong>empresa empleadora</strong> (tus empresas propias)</li><li>Completa las condiciones: labor, remuneración, jornada, lugar de trabajo</li><li>Revisa la vista previa</li><li>Clic en <strong>Generar PDF</strong> — el documento queda registrado en la Carpeta Laboral</li></ol>'
+        "icono": "🔎",
+        "titulo": "Qué significa cada color (Extranjeros)",
+        "contenido": "<ul><li><strong>Verde — Vigente:</strong> más de 90 días para vencer.</li><li><strong>Ámbar — Iniciar trámite:</strong> vence en 31 a 90 días.</li><li><strong>Rojo — Urgente o vencido:</strong> 30 días o menos, o ya vencido.</li></ul>"
       },
       {
-        icono: '📎',
-        titulo: 'Anexos',
-        contenido: 'Los anexos modifican cláusulas de un contrato vigente sin rescindirlo. Puedes generarlos desde el módulo Contratos → sección Anexos. Tipos disponibles: cambio de labor, cargo, faena, mandante, jornada, remuneración, prórroga, domicilio laboral, asignación especial y otros.'
+        "icono": "💡",
+        "titulo": "Consejo",
+        "contenido": "Revisa la pestaña Extranjeros cada semana. Con un documento vencido, la App de asistencia muestra un aviso en rojo al marcar."
       },
       {
-        icono: '⚠️',
-        titulo: 'Errores frecuentes',
-        contenido: '<ul><li><strong>No aparece el trabajador:</strong> verifica que esté registrado y activo en el sistema</li><li><strong>Empresa empleadora vacía:</strong> debes tener al menos una empresa propia registrada en el módulo Empresas</li><li><strong>PDF en blanco:</strong> asegúrate de completar todos los campos obligatorios antes de generar</li></ul>'
-      },
-      {
-        icono: '🔗',
-        titulo: 'Flujo relacionado',
-        contenido: 'Empresas (datos empleador) → Trabajadores (seleccionar) → Contratos → Carpeta Laboral (registro automático)'
+        "icono": "🔗",
+        "titulo": "Se conecta con",
+        "contenido": "Registro de Personal · Contratos · Asistencia · Remuneraciones."
       }
     ],
-    faq: [
-      { p: '¿Puedo modificar un contrato ya generado?', r: 'Los contratos PDF son documentos finales. Para modificar condiciones, genera un Anexo de modificación.' },
-      { p: '¿El contrato se guarda en el sistema?', r: 'Sí. Queda registrado en la Carpeta Laboral del trabajador con fecha de generación y folio.' },
-      { p: '¿Puedo generar contratos en masa?', r: 'Actualmente los contratos se generan uno por uno para garantizar precisión en los datos de cada trabajador.' }
+    "faq": [
+      {
+        "p": "¿Puedo eliminar un trabajador?",
+        "r": "Es mejor dejarlo inactivo: así se conserva su historial de contratos, asistencia y liquidaciones."
+      },
+      {
+        "p": "¿Qué es el número rojo en la pestaña Extranjeros?",
+        "r": "La cantidad de trabajadores con el documento por vencer en 30 días o menos, o ya vencido."
+      }
     ]
   },
 
-  asistencia: {
-    titulo: '📅 Control de Asistencia',
-    secciones: [
+  "perfil-trabajador": {
+    "titulo": "🪪 Ficha del trabajador",
+    "secciones": [
       {
-        icono: '🎯',
-        titulo: 'Objetivo',
-        contenido: 'Registrar la asistencia diaria de los trabajadores: marcaciones de entrada y salida, ausencias, y el estado de la jornada por faena.'
+        "icono": "🎯",
+        "titulo": "Para qué sirve",
+        "contenido": "Ver y editar todos los datos de un trabajador y revisar su carpeta laboral."
       },
       {
-        icono: '📋',
-        titulo: 'Paso a paso — Tareo diario',
-        contenido: '<ol><li>Selecciona la <strong>fecha</strong> del día a registrar</li><li>Filtra por <strong>mandante</strong> si trabajas con varias empresas</li><li>Marca la asistencia de cada trabajador: Presente / Ausente / Permiso / Licencia</li><li>Registra la <strong>hora de entrada y salida</strong> si corresponde</li><li>Guarda el registro del día</li></ol>'
+        "icono": "📋",
+        "titulo": "Paso a paso",
+        "contenido": "<ul><li><strong>Datos Personales:</strong> identificación, contacto, previsión (AFP y salud), empresa, mandante y cargo. Corrige lo que necesites y guarda.</li><li><strong>Carpeta Laboral:</strong> sus contratos, anexos, entregas de EPP y otros documentos.</li><li>Usa <strong>Volver</strong> para regresar a la lista.</li></ul>"
       },
       {
-        icono: '⏱️',
-        titulo: 'Tipos de marcación',
-        contenido: '<ul><li><strong>Presente (P):</strong> asistió y cumplió jornada</li><li><strong>Ausente (A):</strong> no asistió sin justificación</li><li><strong>Permiso (PE):</strong> ausencia autorizada con goce de sueldo</li><li><strong>Licencia Médica (LM):</strong> reposo médico certificado</li></ul>'
-      },
-      {
-        icono: '💡',
-        titulo: 'Consejo',
-        contenido: 'Registra la asistencia al inicio de la jornada con los trabajadores presentes, y completa las ausencias al cierre del día. Esto garantiza datos limpios para el módulo de Remuneraciones.'
-      },
-      {
-        icono: '🔗',
-        titulo: 'Flujo relacionado',
-        contenido: 'Asistencia (registro diario) → Exportar (reporte de asistencia) → Remuneraciones (días trabajados)'
+        "icono": "💡",
+        "titulo": "Consejo",
+        "contenido": "Mantén al día la AFP y el sistema de salud: los usa la liquidación y el archivo de Previred."
       }
     ],
-    faq: [
-      { p: '¿Puedo editar asistencias de días anteriores?', r: 'Sí. Cambia la fecha en el selector y edita el registro correspondiente.' },
-      { p: '¿La asistencia se sincroniza con Supabase?', r: 'En modo local los datos se guardan en el navegador. Con Supabase configurado, se sincroniza en la nube y puedes acceder desde cualquier dispositivo.' },
-      { p: '¿Puedo usar la app móvil AppAsistencia.html para registrar?', r: 'Sí. La app móvil complementa este módulo y permite marcaciones desde terreno.' }
+    "faq": [
+      {
+        "p": "Si cambio la AFP, ¿se corrigen las liquidaciones anteriores?",
+        "r": "No. Las liquidaciones ya generadas quedan como se emitieron; el cambio rige desde la próxima."
+      }
     ]
   },
 
-  exportar: {
-    titulo: '📥 Exportar datos',
-    secciones: [
+  "contratos": {
+    "titulo": "📄 Contratos",
+    "secciones": [
       {
-        icono: '🎯',
-        titulo: 'Objetivo',
-        contenido: 'Descargar la información del sistema en formatos útiles para reportes, respaldos, contabilidad o auditorías laborales.'
+        "icono": "🎯",
+        "titulo": "Para qué sirve",
+        "contenido": "Generar contratos de trabajo, anexos y registros de entrega de EPP, uno por uno o para una cuadrilla completa."
       },
       {
-        icono: '📊',
-        titulo: 'Formatos disponibles',
-        contenido: '<ul><li><strong>Excel (.xlsx):</strong> lista completa de trabajadores con todos sus datos</li><li><strong>CSV:</strong> compatible con cualquier sistema externo</li><li><strong>PDF:</strong> reportes formateados para imprimir o archivar</li></ul>'
+        "icono": "📋",
+        "titulo": "Paso a paso",
+        "contenido": "<ul><li><strong>Contrato Individual:</strong> elige al trabajador. Los datos de la empresa y del trabajador se precargan; completa tipo de contrato, fechas, jornada y sueldo. Revisa la <strong>Vista previa</strong> y usa <strong>Guardar contrato</strong> o <strong>Generar PDF</strong>.</li><li><strong>Contratos Masivos:</strong> selecciona varios trabajadores, define el cargo, la fecha de inicio y término y el horario, y genera todos los contratos de una vez.</li><li><strong>Contratos Emitidos:</strong> todos los contratos generados, para revisarlos o reimprimirlos.</li><li><strong>Anexos:</strong> cambios al contrato (cargo, sueldo, jornada, prórroga), individuales o masivos.</li><li><strong>EPP:</strong> registro de entrega de elementos de protección personal.</li></ul>"
       },
       {
-        icono: '📋',
-        titulo: 'Paso a paso',
-        contenido: '<ol><li>Selecciona el tipo de reporte que necesitas</li><li>Aplica filtros si corresponde (mandante, período, estado)</li><li>Elige el formato de salida</li><li>Clic en <strong>Descargar</strong></li></ol>'
+        "icono": "🔎",
+        "titulo": "Datos personales",
+        "contenido": "Los contratos incluyen una cláusula de <strong>protección de datos personales</strong> (Ley 21.719): para qué se usan los datos del trabajador y sus derechos."
       },
       {
-        icono: '💡',
-        titulo: 'Consejo',
-        contenido: 'Exporta el padrón de trabajadores al inicio de cada temporada para tener un respaldo independiente del sistema. El archivo Excel puede cargarse nuevamente si necesitas migrar datos.'
+        "icono": "💡",
+        "titulo": "Consejo",
+        "contenido": "En temporada usa Contratos Masivos: el horario de 42 horas, la ciudad y la fecha de firma ya vienen precargados; solo revisa las fechas y el cargo."
       },
       {
-        icono: '🔗',
-        titulo: 'Flujo relacionado',
-        contenido: 'Exportar → Excel → Power BI (Control Diario Hortifrut) o archivo de respaldo'
+        "icono": "🔗",
+        "titulo": "Se conecta con",
+        "contenido": "Registro de Personal · Empresas · Remuneraciones (usa el sueldo y la jornada del contrato) · Finiquitos."
       }
     ],
-    faq: [
-      { p: '¿Los datos exportados incluyen información migratoria?', r: 'Sí. El Excel completo incluye columnas de tipo de documento y fecha de vencimiento para trabajadores extranjeros.' },
-      { p: '¿Puedo exportar solo un mandante?', r: 'Sí. Usa el filtro de mandante antes de exportar.' }
+    "faq": [
+      {
+        "p": "¿Cómo se completa la descripción de labores?",
+        "r": "Sale del cargo elegido. Puedes ajustarla en el contrato antes de guardarlo."
+      },
+      {
+        "p": "¿Puedo modificar un contrato ya emitido?",
+        "r": "Para cambiar condiciones se hace un Anexo; así queda el respaldo de qué cambió y desde cuándo."
+      }
     ]
   },
 
-  config: {
-    titulo: '⚙️ Configuración',
-    secciones: [
+  "qr": {
+    "titulo": "🔳 Generar QR",
+    "secciones": [
       {
-        icono: '🎯',
-        titulo: 'Objetivo',
-        contenido: 'Configurar los parámetros del sistema: conexión a Supabase, datos de la empresa por defecto, usuarios del sistema y permisos por rol.'
+        "icono": "🎯",
+        "titulo": "Para qué sirve",
+        "contenido": "Crear las credenciales con código QR que los trabajadores muestran en la App de asistencia para marcar entrada y salida."
       },
       {
-        icono: '🔌',
-        titulo: 'Conexión Supabase',
-        contenido: '<ol><li>Ingresa la <strong>URL del proyecto</strong> de tu cuenta Supabase</li><li>Ingresa la <strong>API Key (anon)</strong></li><li>Clic en <strong>Verificar conexión</strong></li><li>Si es exitoso, los datos comenzarán a sincronizarse en la nube</li></ol>'
+        "icono": "📋",
+        "titulo": "Paso a paso",
+        "contenido": "<ol><li>Selecciona a los trabajadores (o usa <strong>Seleccionar todos</strong>).</li><li>Usa <strong>Generar credenciales</strong> y revisa la vista previa.</li><li><strong>Imprimir</strong> y entrega a cada trabajador su credencial.</li></ol>"
       },
       {
-        icono: '👥',
-        titulo: 'Usuarios y roles',
-        contenido: '<ul><li><strong>Superadmin:</strong> acceso total al sistema</li><li><strong>Operador:</strong> puede registrar asistencia y consultar trabajadores, pero no modifica la configuración ni elimina registros</li></ul>'
+        "icono": "💡",
+        "titulo": "Consejo",
+        "contenido": "Plastifica las credenciales: duran toda la temporada y se leen mejor al sol. La App también lee el código de la cédula de identidad."
       },
       {
-        icono: '🏢',
-        titulo: 'Empresa por defecto',
-        contenido: 'Configura los datos de tu empresa principal para que aparezcan automáticamente en los documentos. Si tienes varias empresas propias, puedes configurarlas desde el módulo Empresas.'
-      },
-      {
-        icono: '⚠️',
-        titulo: 'Errores frecuentes',
-        contenido: '<ul><li><strong>Error de conexión Supabase:</strong> verifica que la URL tenga el formato https://xxxxxxxx.supabase.co y que la API Key sea la "anon public"</li><li><strong>Edge bloquea localStorage:</strong> usa Chrome en lugar de Microsoft Edge para evitar problemas con el almacenamiento local</li></ul>'
-      },
-      {
-        icono: '🔗',
-        titulo: 'Flujo relacionado',
-        contenido: 'Configuración → Todo el sistema (los cambios aquí afectan el comportamiento global)'
+        "icono": "🔗",
+        "titulo": "Se conecta con",
+        "contenido": "App de asistencia · Asistencia."
       }
     ],
-    faq: [
-      { p: '¿Qué pasa si no configuro Supabase?', r: 'El sistema funciona completamente en modo local (localStorage del navegador). Los datos se guardan solo en ese dispositivo y no se sincronizan.' },
-      { p: '¿Puedo tener varios operadores?', r: 'Sí. Puedes crear múltiples usuarios operadores con contraseñas independientes.' },
-      { p: '¿Dónde encuentro las credenciales de Supabase?', r: 'En tu proyecto de Supabase → Settings → API. Copia la "Project URL" y la "anon public key".' }
+    "faq": [
+      {
+        "p": "¿Qué pasa si un trabajador pierde su credencial?",
+        "r": "Genera una nueva. Mientras tanto, se puede marcar escribiendo el RUT en la App."
+      }
     ]
   },
 
-  'ausencias': {
-    titulo: '📋 Ausencias y Permisos',
-    secciones: [
+  "ausencias": {
+    "titulo": "🗓️ Ausencias y Permisos",
+    "secciones": [
       {
-        icono: '🎯',
-        titulo: 'Objetivo',
-        contenido: 'Registrar y clasificar las ausencias del trabajador (licencias, permisos, faltas). Es uno de los 3 inputs directos al Motor de Remuneraciones — junto con Bonos y Horas Extras, y Descuentos.'
+        "icono": "🎯",
+        "titulo": "Para qué sirve",
+        "contenido": "Registrar todo día en que el trabajador no vino y por qué: licencia, permiso, vacaciones o falta. Lo que registras aquí define qué descuenta la liquidación."
       },
       {
-        icono: '📋',
-        titulo: 'Clasificar ausencias',
-        contenido: 'Las ausencias se detectan <strong>automáticamente</strong> desde el módulo Asistencia — si un trabajador no tiene marcación un día hábil, aparece aquí en amarillo como "Sin clasificar". Tu tarea es clasificar cada ausencia:<ul><li>🏥 <strong>Licencia Médica:</strong> reposo con certificado médico</li><li>✅ <strong>Permiso con goce:</strong> autorizado, se paga igual</li><li>⚠️ <strong>Permiso sin goce:</strong> autorizado, se descuenta</li><li>🏖️ <strong>Vacaciones:</strong> período de descanso legal</li><li>❌ <strong>Injustificada:</strong> falta sin aviso ni justificación</li></ul>'
+        "icono": "📋",
+        "titulo": "Paso a paso",
+        "contenido": "<ul><li><strong>Faltas y Permisos:</strong> usa <strong>Registrar Ausencia</strong>, elige al trabajador, el tipo y las fechas, y guarda. En la lista del período ves quién tiene ausencias y quién está al día.</li><li><strong>Vacaciones:</strong> saldo de días de cada trabajador (devengados, tomados y pendientes), con su certificado imprimible.</li></ul>"
       },
       {
-        icono: '🔗',
-        titulo: 'Flujo relacionado',
-        contenido: 'Asistencia (registro diario) → Ausencias y Permisos (clasificar) → Remuneraciones (calcular liquidación)'
+        "icono": "🔎",
+        "titulo": "Tipos de ausencia",
+        "contenido": "<ul><li><strong>Licencia médica:</strong> no se descuenta como falta (la paga el subsidio).</li><li><strong>Permiso con goce:</strong> se paga normal.</li><li><strong>Permiso sin goce:</strong> se descuenta el día.</li><li><strong>Vacaciones:</strong> se descuentan del saldo, no del sueldo.</li><li><strong>Ausencia injustificada:</strong> se descuenta el día.</li></ul>"
+      },
+      {
+        "icono": "💡",
+        "titulo": "Consejo",
+        "contenido": "Antes de liquidar, revisa en Asistencia → Planilla del mes las ✗ de cada trabajador y clasifícalas aquí. Un día sin marca ni ausencia registrada se descuenta como falta."
+      },
+      {
+        "icono": "🔗",
+        "titulo": "Se conecta con",
+        "contenido": "Asistencia (Planilla del mes) · Remuneraciones · Finiquitos (vacaciones proporcionales)."
       }
     ],
-    faq: [
-      { p: '¿Debo registrar manualmente todas las ausencias?', r: 'No. Las ausencias se detectan automáticamente desde Asistencia. Solo debes clasificar el motivo de cada una.' },
-      { p: '¿Qué pasa si no clasifico una ausencia?', r: 'Quedará marcada como "Sin clasificar" y Remuneraciones la tratará como ausencia injustificada al calcular.' },
-      { p: '¿Las ausencias quedan registradas en la Carpeta Laboral?', r: 'Sí. Cada novedad registrada queda automáticamente en la Carpeta Laboral del trabajador.' },
-      { p: '¿El período se cierra automáticamente?', r: 'No. El sistema es flexible — puedes agregar o modificar registros hasta el momento de generar la liquidación.' }
+    "faq": [
+      {
+        "p": "¿Las faltas cuentan sábado y domingo?",
+        "r": "No. Se cuentan solo los días que el trabajador debía trabajar según su contrato (L-V o L-S); los feriados tampoco cuentan."
+      },
+      {
+        "p": "¿Cómo se calcula el saldo de vacaciones?",
+        "r": "1,25 días hábiles por mes trabajado (Art. 67 CT), más el feriado progresivo si corresponde (Art. 68)."
+      }
     ]
   },
 
-  'bonos': {
-    titulo: '💰 Bonos y Horas Extras',
-    secciones: [
+  "bonos": {
+    "titulo": "💰 Bonos y Horas Extras",
+    "secciones": [
       {
-        icono: '🎯',
-        titulo: 'Objetivo',
-        contenido: 'Registrar los conceptos que aumentan el pago del trabajador: bonificaciones y horas extra. Es uno de los 3 inputs directos al Motor de Remuneraciones.'
+        "icono": "🎯",
+        "titulo": "Para qué sirve",
+        "contenido": "Registrar lo que aumenta el pago del mes: bonos y asignaciones, y horas extraordinarias."
       },
       {
-        icono: '💰',
-        titulo: 'Pestaña Bonificaciones',
-        contenido: 'Registra los montos adicionales al sueldo base que corresponden en el período:<ul><li><strong>Bonos:</strong> producción, asistencia, puntualidad, responsabilidad</li><li><strong>Colación y movilización:</strong> beneficios de traslado y alimentación</li><li><strong>Viáticos:</strong> gastos por trabajos fuera de la faena habitual</li><li><strong>Asignaciones especiales:</strong> cualquier pago extraordinario acordado</li></ul>'
+        "icono": "📋",
+        "titulo": "Paso a paso",
+        "contenido": "<ul><li><strong>Bonificaciones:</strong> usa <strong>Registrar Bonificación</strong>, elige al trabajador, el tipo (producción, asistencia, colación, movilización, etc.), el monto y la fecha.</li><li><strong>Horas Extras:</strong> usa <strong>Registrar Horas Extras</strong> e indica la fecha y la cantidad de horas. El sistema calcula el recargo.</li></ul>"
       },
       {
-        icono: '⏱️',
-        titulo: 'Pestaña Horas Extras',
-        contenido: 'Registra situaciones fuera de la jornada habitual:<ul><li><strong>Horas extra:</strong> con recargo 50% (día hábil) o 100% (domingo/festivo) según Art. 32 CT</li><li><strong>Horas compensadas:</strong> horas que se compensan con descanso en lugar de pago</li><li><strong>Cambio de turno:</strong> modificación puntual del horario acordado</li></ul>Tope legal: máximo 2 horas extraordinarias por día (Art. 31 CT).'
+        "icono": "🔎",
+        "titulo": "Imponible o no",
+        "contenido": "<ul><li><strong>Imponibles</strong> (bonos de producción, asistencia, etc.): pagan cotizaciones.</li><li><strong>No imponibles</strong> (colación, movilización, viático): no pagan cotizaciones, siempre que sean montos razonables.</li></ul>"
       },
       {
-        icono: '🔗',
-        titulo: 'Flujo relacionado',
-        contenido: 'Bonos y Horas Extras (registrar) → Remuneraciones (calcular liquidación)'
+        "icono": "💡",
+        "titulo": "Consejo",
+        "contenido": "No se pueden registrar horas extra en un día con ausencia: para exceder la jornada primero hay que cumplirla (Art. 32 CT)."
+      },
+      {
+        "icono": "🔗",
+        "titulo": "Se conecta con",
+        "contenido": "Remuneraciones · Libro de Remuneraciones."
       }
     ],
-    faq: [
-      { p: '¿Puedo registrar horas extra de varios días a la vez?', r: 'Por ahora se registran de a una por fecha. Esto garantiza el cálculo correcto del recargo según si el día es hábil o festivo.' },
-      { p: '¿Qué pasa si supero las 2 horas extra en un día?', r: 'El sistema bloquea el registro — es el tope legal del Art. 31 del Código del Trabajo.' },
-      { p: '¿Los bonos quedan registrados en la Carpeta Laboral?', r: 'Sí. Cada registro queda automáticamente en la Carpeta Laboral del trabajador.' }
+    "faq": [
+      {
+        "p": "¿Un bono con mes cerrado se puede agregar?",
+        "r": "No en ese mes. Regístralo en el mes siguiente o usa la corrección del Libro de Remuneraciones."
+      },
+      {
+        "p": "¿Qué pasa con los bonos y las vacaciones?",
+        "r": "Si el trabajador tuvo vacaciones y recibe bonos variables, la liquidación avisa que corresponde pagar el promedio por esos días (Art. 71 CT)."
+      }
     ]
   },
 
-  'descuentos': {
-    titulo: '➖ Descuentos',
-    secciones: [
+  "descuentos": {
+    "titulo": "➖ Descuentos",
+    "secciones": [
       {
-        icono: '🎯',
-        titulo: 'Objetivo',
-        contenido: 'Registrar los descuentos que se aplicarán en la liquidación del trabajador. Es uno de los 3 inputs directos al Motor de Remuneraciones.'
+        "icono": "🎯",
+        "titulo": "Para qué sirve",
+        "contenido": "Registrar lo que se descuenta del pago del trabajador, además de las cotizaciones legales: anticipos, préstamos, caja de compensación, retenciones judiciales y otros."
       },
       {
-        icono: '➖',
-        titulo: 'Tipos de descuento',
-        contenido: 'Registra los descuentos que se aplicarán en la liquidación:<ul><li><strong>Anticipos:</strong> dinero entregado antes del cierre del período</li><li><strong>Préstamos:</strong> con control de cuotas y saldo pendiente</li><li><strong>Caja de Compensación:</strong> cuotas de beneficios solicitados</li><li><strong>Cuota sindical:</strong> aporte mensual al sindicato</li><li><strong>Retención judicial:</strong> pensión de alimentos u orden judicial</li></ul>'
+        "icono": "📋",
+        "titulo": "Paso a paso",
+        "contenido": "<ol><li>Usa <strong>Registrar Descuento</strong>.</li><li>Elige al trabajador, el tipo, el monto y el mes.</li><li>Para un préstamo, indica en cuántas cuotas se paga: el sistema reparte las cuotas en los meses siguientes.</li></ol>"
       },
       {
-        icono: '🔗',
-        titulo: 'Flujo relacionado',
-        contenido: 'Descuentos (registrar) → Remuneraciones (calcular liquidación)'
+        "icono": "🔎",
+        "titulo": "Límite del 15%",
+        "contenido": "Los préstamos y \"otros\" descuentos voluntarios no pueden superar el <strong>15% de la remuneración</strong> del mes (Art. 58 CT). El sistema avisa si un mes se pasa."
+      },
+      {
+        "icono": "💡",
+        "titulo": "Consejo",
+        "contenido": "Registra los anticipos el mismo día que los entregas, para que no se olviden al liquidar."
+      },
+      {
+        "icono": "🔗",
+        "titulo": "Se conecta con",
+        "contenido": "Remuneraciones · Finiquitos (los saldos pendientes se informan al término)."
       }
     ],
-    faq: [
-      { p: '¿Los anticipos quedan registrados en la Carpeta Laboral?', r: 'Sí. Cada descuento registrado queda automáticamente en la Carpeta Laboral del trabajador.' },
-      { p: '¿Cómo se controla el saldo pendiente de un préstamo?', r: 'El sistema descuenta una cuota por período y muestra el saldo restante hasta que se completa el pago.' }
+    "faq": [
+      {
+        "p": "¿La pensión de alimentos va aquí?",
+        "r": "Sí, como retención judicial. En el finiquito se revisa aparte el Registro Nacional de Deudores de Pensiones."
+      }
     ]
   },
 
-  'prevision': {
-    titulo: '💰 Previsión — Indicadores',
-    secciones: [
+  "remuneraciones": {
+    "titulo": "💵 Remuneraciones",
+    "secciones": [
       {
-        icono: '🎯',
-        titulo: 'Objetivo',
-        contenido: 'Registrar los indicadores previsionales mensuales publicados por Previred, que son la base legal para calcular todas las cotizaciones y descuentos de las liquidaciones de sueldo.'
+        "icono": "🎯",
+        "titulo": "Para qué sirve",
+        "contenido": "Calcular y generar las liquidaciones de sueldo del mes con la asistencia, ausencias, bonos, horas extras y descuentos registrados."
       },
       {
-        icono: '📅',
-        titulo: '¿Cuándo actualizar?',
-        contenido: 'Previred publica los nuevos indicadores entre el <strong>día 1 y 5 de cada mes</strong>. Debes actualizarlos antes de procesar las liquidaciones del período. El sistema te avisará automáticamente en el Dashboard y aquí cuando falten los indicadores del mes en curso.'
+        "icono": "📋",
+        "titulo": "Paso a paso",
+        "contenido": "<ol><li>Elige el <strong>Período</strong> y la <strong>Empresa</strong>.</li><li>Revisa el <strong>Reporte — vista previa en vivo</strong>: sueldo, bonos, horas extra, descuentos y líquido estimado de cada trabajador, y la columna <strong>Avisos</strong>.</li><li>Usa el ojo para ver la liquidación de alguien antes de generarla.</li><li>Marca a los trabajadores y usa <strong>Generar liquidaciones seleccionadas</strong>, o genera una por una.</li><li>En <strong>Liquidaciones Emitidas</strong> las ves, imprimes o descargas.</li></ol>"
       },
       {
-        icono: '🔗',
-        titulo: '¿Dónde obtener los valores?',
-        contenido: 'Usa el botón <strong>"Abrir Previred"</strong> que está en la parte superior de este módulo. Te llevará directo a la página oficial con la tabla de indicadores del mes. Copia cada valor desde ahí al formulario.'
+        "icono": "🔎",
+        "titulo": "Estado de liquidación",
+        "contenido": "<ul><li><strong>✓ Liquidación lista:</strong> generada y bloqueada.</li><li><strong>Por generar:</strong> todavía no se genera.</li><li><strong>Datos cambiaron (rojo):</strong> después de generarla cambió algo (un bono, una falta); usa <strong>Reabrir</strong>, que pide el motivo y guarda el historial.</li><li><strong>Mes cerrado:</strong> ya no se puede modificar desde aquí.</li></ul>"
       },
       {
-        icono: '📋',
-        titulo: 'Sección A — Valores Generales',
-        contenido: '<ul><li><strong>UF:</strong> usa el valor del último día hábil del mes de remuneración</li><li><strong>UTM:</strong> Unidad Tributaria Mensual — base para calcular el impuesto único</li><li><strong>UTA:</strong> Unidad Tributaria Anual (UTM × 12) — para cálculos anuales de impuesto</li></ul>'
+        "icono": "💡",
+        "titulo": "Consejo",
+        "contenido": "Antes de generar, revisa la columna Avisos: \"Bajo el mínimo\", \"sin clasificar\" (faltas sin tipo) y \"Vacaciones Art. 71\" indican algo que conviene corregir primero."
       },
       {
-        icono: '📊',
-        titulo: 'Sección B — Topes y Rentas',
-        contenido: '<ul><li><strong>Tope AFP (87,8 UF):</strong> si la renta supera este monto, AFP y SIS se calculan solo hasta el tope</li><li><strong>Tope AFC (131,9 UF):</strong> mismo concepto pero para el Seguro de Cesantía</li><li><strong>Renta mínima:</strong> si el trabajador gana menos, se cotiza igual sobre este mínimo</li></ul>'
-      },
-      {
-        icono: '🏦',
-        titulo: 'Sección C — Tasas AFP',
-        contenido: 'Cada AFP tiene su propia tasa de cargo del trabajador. El cargo del empleador (0,1%) es fijo para todas. El total es la suma de ambos y es lo que se descuenta de la liquidación del trabajador.'
-      },
-      {
-        icono: '🛡️',
-        titulo: 'Sección D — SIS',
-        contenido: 'El Seguro de Invalidez y Sobrevivencia es de cargo exclusivo del empleador. Se calcula sobre la renta imponible con el mismo tope que AFP. No aplica a trabajadores pensionados.'
-      },
-      {
-        icono: '💼',
-        titulo: 'Sección E — AFC (Seguro de Cesantía)',
-        contenido: 'La tasa varía según el tipo de contrato. En contratos a <strong>Plazo Fijo</strong> y <strong>Casa Particular</strong>, solo cotiza el empleador. En <strong>Plazo Indefinido</strong>, cotiza también el trabajador con 0,6%.'
-      },
-      {
-        icono: '👨‍👩‍👧',
-        titulo: 'Sección F — Asignación Familiar',
-        contenido: 'Beneficio para trabajadores con cargas reconocidas por la COMPIN. El tramo depende de la renta bruta: Tramo A el más bajo, Tramo D sin beneficio. El monto se suma al haber del trabajador en la liquidación.'
-      },
-      {
-        icono: '🔗',
-        titulo: 'Flujo relacionado',
-        contenido: 'Indicadores (este módulo) → Cálculo de liquidaciones → Libro de Remuneraciones → Archivo Previred para contador'
+        "icono": "🔗",
+        "titulo": "Se conecta con",
+        "contenido": "Previsión (indicadores del mes) · Asistencia y Ausencias · Bonos · Descuentos → Libro de Remuneraciones → Previred y Centralización."
       }
     ],
-    faq: [
-      { p: '¿Qué pasa si no actualizo los indicadores del mes?', r: 'El sistema no podrá calcular correctamente las liquidaciones del período. Aparecerá una alerta en el Dashboard y en este módulo hasta que los ingreses.' },
-      { p: '¿Puedo modificar los indicadores después de calcular liquidaciones?', r: 'Sí, pero deberás recalcular las liquidaciones que usen esos indicadores, ya que el cambio no se aplica retroactivamente.' },
-      { p: '¿La UF del último día o del primero?', r: 'Usa el valor del último día del mes de remuneración. Por ejemplo, para las remuneraciones de septiembre, usa la UF del 30 de septiembre.' },
-      { p: '¿Dónde obtengo el valor exacto de la UF?', r: 'En Previred directamente (botón "Abrir Previred" en este módulo), o en el sitio del Banco Central de Chile. Previred publica la tabla completa con todos los indicadores del mes.' }
+    "faq": [
+      {
+        "p": "¿Por qué no puedo generar?",
+        "r": "Lo más común: faltan los indicadores previsionales del mes (ingrésalos en Previsión) o el trabajador no tiene contrato vigente en ese período."
+      },
+      {
+        "p": "¿Cómo corrijo una liquidación de un mes cerrado?",
+        "r": "En Libro de Remuneraciones, con el botón Corrección; el ajuste queda registrado."
+      }
+    ]
+  },
+
+  "libro": {
+    "titulo": "📘 Libro de Remuneraciones",
+    "secciones": [
+      {
+        "icono": "🎯",
+        "titulo": "Para qué sirve",
+        "contenido": "Reunir las liquidaciones generadas del mes en el libro que exige la ley (Art. 62 CT), el resumen para el contador y el archivo LRE para la Dirección del Trabajo."
+      },
+      {
+        "icono": "📋",
+        "titulo": "Paso a paso",
+        "contenido": "<ul><li>Elige el <strong>Período</strong> y la <strong>Empresa empleadora</strong>.</li><li><strong>1 · Libro de Remuneraciones:</strong> detalle por trabajador; se imprime o se exporta a Excel.</li><li><strong>2 · Resumen para el Contador:</strong> totales por AFP, salud, seguro de cesantía y costo empresa.</li><li><strong>3 · LRE:</strong> descarga el archivo para subirlo al portal de la Dirección del Trabajo.</li><li>Cuando todo esté revisado, usa <strong>Cerrar mes</strong>: desde ahí ya no se pueden generar ni recalcular liquidaciones de ese período.</li></ul>"
+      },
+      {
+        "icono": "💡",
+        "titulo": "Consejo",
+        "contenido": "Si aparece el aviso \"liquidaciones desactualizadas\", reábrelas en Remuneraciones antes de cerrar el mes."
+      },
+      {
+        "icono": "🔗",
+        "titulo": "Se conecta con",
+        "contenido": "Remuneraciones · Previsión (Previred) · Centralización."
+      }
+    ],
+    "faq": [
+      {
+        "p": "¿Dónde subo el LRE?",
+        "r": "En el portal de la Dirección del Trabajo (dt.gob.cl), sección Libro de Remuneraciones Electrónico, dentro del plazo de cada mes."
+      },
+      {
+        "p": "¿Qué es la nota de \"tasa básica Mutual\"?",
+        "r": "Que la empresa no tiene configurada su tasa de Mutual o ISL y se usa la básica (0,93%). Configúrala en Previsión. La nota solo se ve en pantalla; no sale impresa."
+      }
+    ]
+  },
+
+  "prevision": {
+    "titulo": "🏛️ Previsión",
+    "secciones": [
+      {
+        "icono": "🎯",
+        "titulo": "Para qué sirve",
+        "contenido": "Mantener los valores que cambian cada mes (UF, UTM, sueldo mínimo, topes y tasas de AFP), los feriados legales y generar el archivo de cotizaciones para Previred."
+      },
+      {
+        "icono": "📋",
+        "titulo": "Paso a paso",
+        "contenido": "<ul><li><strong>Indicadores Previsionales:</strong> elige el período y usa <strong>Ingresar / editar valores</strong>. Cópialos del PDF que Previred publica entre el 1 y el 5 de cada mes. <strong>Copiar mes anterior</strong> ahorra tiempo en lo que no cambió.</li><li><strong>Feriados legales:</strong> revisa que el año esté cargado; sin feriados, un feriado se contaría como falta.</li><li><strong>Previred:</strong> elige el período y la empresa, completa los datos que falten y descarga el archivo para subirlo a Previred.</li></ul>"
+      },
+      {
+        "icono": "💡",
+        "titulo": "Consejo",
+        "contenido": "Ingresa los indicadores apenas Previred los publique: sin ellos no se pueden generar las liquidaciones del mes."
+      },
+      {
+        "icono": "🔗",
+        "titulo": "Se conecta con",
+        "contenido": "Remuneraciones · Libro · Asistencia y Ausencias (feriados)."
+      }
+    ],
+    "faq": [
+      {
+        "p": "¿Hasta cuándo se pagan las cotizaciones?",
+        "r": "Hasta el día 13 del mes siguiente si se pagan por internet (el 10 si es en papel)."
+      },
+      {
+        "p": "¿El archivo de Previred toma las liquidaciones no generadas?",
+        "r": "No. Solo las liquidaciones generadas del período."
+      }
+    ]
+  },
+
+  "centralizacion": {
+    "titulo": "🧾 Centralización",
+    "secciones": [
+      {
+        "icono": "🎯",
+        "titulo": "Para qué sirve",
+        "contenido": "Armar el asiento contable de las remuneraciones del mes (sueldos, cotizaciones, impuestos, finiquitos) para entregarlo a tu contador."
+      },
+      {
+        "icono": "📋",
+        "titulo": "Paso a paso",
+        "contenido": "<ol><li>Elige el <strong>Período</strong> y la <strong>Empresa empleadora</strong>.</li><li>Revisa el asiento: el Debe y el Haber deben cuadrar.</li><li>Imprímelo o expórtalo a Excel para tu contador.</li></ol>"
+      },
+      {
+        "icono": "💡",
+        "titulo": "Consejo",
+        "contenido": "Ajusta los nombres y códigos en \"Plan de cuentas\" para que calcen con los que usa tu contador; se guardan para los meses siguientes."
+      },
+      {
+        "icono": "🔗",
+        "titulo": "Se conecta con",
+        "contenido": "Remuneraciones · Finiquitos · Libro de Remuneraciones."
+      }
+    ],
+    "faq": [
+      {
+        "p": "¿Por qué no aparece nada?",
+        "r": "Porque no hay liquidaciones generadas ni finiquitos en ese período para esa empresa."
+      }
+    ]
+  },
+
+  "finiquitos": {
+    "titulo": "🤝 Finiquitos",
+    "secciones": [
+      {
+        "icono": "🎯",
+        "titulo": "Para qué sirve",
+        "contenido": "Calcular y generar el finiquito al terminar una relación laboral, con la carta de aviso o la carta de renuncia que correspondan."
+      },
+      {
+        "icono": "📋",
+        "titulo": "Paso a paso",
+        "contenido": "<ol><li>Elige al <strong>Trabajador</strong>, la <strong>Fecha de término</strong> y la <strong>Causal</strong>.</li><li>Si corresponde carta de aviso, indica la fecha en que se entregó.</li><li>Indica si hay retención por pensión de alimentos y la forma de pago.</li><li>Revisa con <strong>Vista previa</strong> y luego usa <strong>Generar finiquito</strong>.</li><li>En <strong>Finiquitos generados</strong> imprimes el finiquito y las cartas, y lo marcas como ratificado cuando se firme.</li></ol>"
+      },
+      {
+        "icono": "🔎",
+        "titulo": "Qué calcula",
+        "contenido": "<ul><li>Feriado proporcional (vacaciones no tomadas).</li><li>Indemnizaciones, cuando la causal las exige (necesidades de la empresa).</li><li>Indemnización sustitutiva del aviso previo, si se avisó con menos de 30 días.</li></ul>"
+      },
+      {
+        "icono": "💡",
+        "titulo": "Consejo",
+        "contenido": "Antes de generar, consulta el Registro Nacional de Deudores de Pensiones de Alimentos (Ley 21.389) y marca la casilla: no retener cuando corresponde se multa con el doble."
+      },
+      {
+        "icono": "🔗",
+        "titulo": "Se conecta con",
+        "contenido": "Contratos · Ausencias (vacaciones) · Remuneraciones (el último mes) · Centralización."
+      }
+    ],
+    "faq": [
+      {
+        "p": "¿La remuneración del último mes va en el finiquito?",
+        "r": "No. Se paga en la liquidación de sueldo de ese mes; el finiquito incluye lo que se debe por el término."
+      },
+      {
+        "p": "¿Qué causales necesitan revisión de un abogado?",
+        "r": "Los despidos del Art. 160 (hay que probar los hechos) y los casos con fuero laboral."
+      }
+    ]
+  },
+
+  "asistencia": {
+    "titulo": "📅 Control de Asistencia",
+    "secciones": [
+      {
+        "icono": "🎯",
+        "titulo": "Para qué sirve",
+        "contenido": "Controlar quién vino a trabajar cada día, a qué hora entró y salió, y cuántas horas hizo. Lo que se registra aquí es lo que usa la liquidación para descontar faltas y pagar horas."
+      },
+      {
+        "icono": "📋",
+        "titulo": "Paso a paso",
+        "contenido": "<ul><li><strong>Asistencia del Día:</strong> marcaciones de hoy (las de la App con QR y las manuales). Si alguien marcó mal, usa <strong>Corregir</strong>: pide el motivo y guarda el historial. Al final de la jornada, <strong>Cerrar turno</strong> registra la salida de quienes quedaron abiertos.</li><li><strong>Registro Manual:</strong> para cargar a un trabajador a mano o subir un Excel con varios cuando no se usó la App.</li><li><strong>Planilla del mes:</strong> elige la empresa mandante y revisa el mes completo. Busca por trabajador o por día; al hacer clic en un día ves cuántos vinieron y cuántos faltaron, con la lista en una ventana.</li></ul>"
+      },
+      {
+        "icono": "🔎",
+        "titulo": "Qué significa cada marca (Planilla del mes)",
+        "contenido": "✓ vino · ✗ faltó · V vacaciones · PE permiso · L licencia · F feriado · · no le tocaba trabajar · – sin contrato ese día · S faena suspendida · <strong>?</strong> nadie de la empresa marcó ese día (hay que revisarlo)"
+      },
+      {
+        "icono": "💡",
+        "titulo": "Consejo",
+        "contenido": "Antes de liquidar, revisa la Planilla del mes de cada empresa: clasifica cada ✗ (permiso, licencia o falta) y resuelve los días con ?. Así la liquidación descuenta solo lo que corresponde."
+      },
+      {
+        "icono": "🔗",
+        "titulo": "Se conecta con",
+        "contenido": "App de asistencia (QR en terreno) → Asistencia → Ausencias y Permisos → Remuneraciones."
+      }
+    ],
+    "faq": [
+      {
+        "p": "¿Por qué un día sale con \"?\" y no como falta?",
+        "r": "Porque nadie de esa empresa marcó ese día: puede ser faena suspendida o que no se usó la App. Resuélvelo con \"Faena suspendida\", \"Cargar asistencia\" o \"Todos faltaron\"."
+      },
+      {
+        "p": "¿Puedo corregir una marcación de otro día?",
+        "r": "Sí. Elige la fecha en Asistencia del Día y usa Corregir; el cambio queda en el historial con su motivo."
+      },
+      {
+        "p": "¿Qué pasa si borro una marcación?",
+        "r": "No se borra: queda anulada (tachada) con su motivo, para que exista respaldo."
+      },
+      {
+        "p": "¿Qué ve el operador de una empresa mandante?",
+        "r": "Solo la asistencia de su empresa."
+      }
+    ]
+  },
+
+  "config": {
+    "titulo": "🔐 Seguridad",
+    "secciones": [
+      {
+        "icono": "🎯",
+        "titulo": "Para qué sirve",
+        "contenido": "Definir quién entra al sistema, respaldar la información y mantener tus datos de administrador."
+      },
+      {
+        "icono": "📋",
+        "titulo": "Paso a paso",
+        "contenido": "<ul><li><strong>Usuarios del sistema:</strong> el <strong>administrador</strong> (tú) ve todo. Con <strong>Agregar operador</strong> creas un usuario por empresa mandante, que solo ve y registra la asistencia de esa empresa. Usa <strong>Guardar usuarios</strong>.</li><li><strong>Respaldo de datos:</strong> <strong>Descargar respaldo</strong> guarda una copia de todo en un archivo; <strong>Restaurar respaldo…</strong> la vuelve a cargar.</li><li><strong>Datos del administrador:</strong> tu nombre, que aparece en la bienvenida y en los registros que haces.</li></ul>"
+      },
+      {
+        "icono": "💡",
+        "titulo": "Consejo",
+        "contenido": "Descarga un respaldo cada semana y guárdalo fuera del computador (pendrive, Google Drive o correo). Mientras el sistema funcione en el navegador, borrar el historial o cambiar de equipo borra los datos."
+      },
+      {
+        "icono": "🔎",
+        "titulo": "Contraseñas",
+        "contenido": "Las contraseñas se guardan cifradas: nadie puede verlas, ni siquiera el administrador. Tras 5 intentos fallidos el ingreso se bloquea un minuto."
+      }
+    ],
+    "faq": [
+      {
+        "p": "Olvidé la contraseña de un operador",
+        "r": "Entra como administrador, escribe una contraseña nueva para ese operador y guarda."
+      },
+      {
+        "p": "¿Restaurar un respaldo borra lo actual?",
+        "r": "Sí, lo reemplaza. Por eso, antes de restaurar, el sistema descarga automáticamente un respaldo de lo que hay ahora."
+      }
     ]
   }
 };
