@@ -386,19 +386,19 @@ function renderReporteLiquidaciones(){
   _actualizarBotonGenerarSeleccionadas();
 
   if(!periodo || !empresa){
-    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:28px;color:var(--texto3);">Selecciona un período y una empresa</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:28px;color:var(--texto3);">Selecciona un período y una empresa</td></tr>';
     return;
   }
 
   const lista = _trabajadoresDelPeriodo(empresa, periodo); // ✅ H6 — incluye finiquitados con días en el mes
   if(!lista.length){
-    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:28px;color:var(--texto3);">No hay trabajadores activos en esta empresa</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:28px;color:var(--texto3);">No hay trabajadores activos en esta empresa</td></tr>';
     return;
   }
 
   const ind = getIndicadoresPorPeriodo(periodo);
   if(!ind){
-    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:28px;color:var(--texto3);">⚠️ No hay indicadores previsionales para ${getNombreMes(periodo)} — regístralos primero en Previsión</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:28px;color:var(--texto3);">⚠️ No hay indicadores previsionales para ${getNombreMes(periodo)} — regístralos primero en Previsión</td></tr>`;
     return;
   }
 
@@ -406,7 +406,7 @@ function renderReporteLiquidaciones(){
     const vars = construirVariablesRemuneracion(t.rut, periodo);
     if(vars.error){
       return `<tr>
-        <td></td><td>${t.nombre}</td>
+        <td></td><td>${t.nombre}</td><td></td>
         <td colspan="6" style="color:var(--texto3);font-size:13.5px;">⚠️ ${vars.error}</td>
         <td></td>
       </tr>`;
@@ -475,30 +475,33 @@ function renderReporteLiquidaciones(){
     // desde aquí. Si los datos cambiaron, 🟡 con la diferencia y el botón
     // "Reabrir para corregir" (con motivo e historial).
     const vTxt = est.guardada?.version > 1 ? ` v${est.guardada.version}` : '';
-    const semaforo = mesCerrado
-      ? `<span class="badge badge-gris" title="Mes cerrado — usa el botón Corrección en Libro de Remuneraciones para ajustar" style="margin-left:6px;">🔒 Mes cerrado</span>`
+    // ✅ Diseño 2.0 — estado en su propia columna, con texto (opción B, 19-12-2026):
+    // verde = lista · punteado = por generar · rojo = datos cambiaron (reabrir) · gris = mes cerrado
+    const estadoLiq = mesCerrado
+      ? `<span class="pill pill-cero" title="Mes cerrado — usa el botón Corrección en Libro de Remuneraciones para ajustar"><i class="ti ti-lock"></i> Mes cerrado</span>`
       : est.estado === 'desactualizada'
-      ? `<span class="badge badge-amarillo" title="Generada ${_fmtPesos(est.guardada.liquido)} — con los datos actuales ${_fmtPesos(liq.liquido)}. Reábrela para corregir." style="margin-left:6px;">🟡 Datos cambiaron (${est.textoDiferencia})</span>`
+      ? `<span class="pill pill-mal" title="Generada ${_fmtPesos(est.guardada.liquido)} — con los datos actuales ${_fmtPesos(liq.liquido)}. Reábrela para corregir.">Datos cambiaron</span><div class="estado-sub">${est.textoDiferencia} · reabrir</div>`
       : yaGenerada
-      ? `<span class="badge badge-verde" title="Generada y bloqueada — folio ${est.guardada.folio||''}${vTxt}" style="margin-left:6px;">🔒 Generada${vTxt}</span>`
-      : `<span class="badge badge-gris" title="Todavía no se generó la liquidación de este período" style="margin-left:6px;">🔴 Pendiente</span>`;
+      ? `<span class="pill pill-ok" title="Generada y bloqueada — folio ${est.guardada.folio||''}${vTxt}">✓ Liquidación lista</span>${vTxt ? `<div class="estado-sub">versión${vTxt}</div>` : ''}`
+      : `<span class="pill pill-pend" title="Todavía no se generó la liquidación de este período">Por generar</span>`;
     const botonAccion = mesCerrado
       ? `<span class="badge badge-gris" title="Mes cerrado — no se puede generar ni recalcular"><i class="ti ti-lock"></i></span>`
       : est.estado === 'desactualizada'
-      ? `<button class="btn btn-sm" style="background:var(--t-aviso-sua);color:var(--t-aviso);border:1px solid #F0D29A;" onclick="reabrirLiquidacion('${t.rut}','${periodo}')" title="Reabrir para corregir (pide motivo y guarda historial)"><i class="ti ti-lock-open"></i> Reabrir</button>`
+      ? `<button class="btn btn-danger btn-sm" onclick="reabrirLiquidacion('${t.rut}','${periodo}')" title="Reabrir para corregir (pide motivo y guarda historial)"><i class="ti ti-lock-open"></i> Reabrir</button>`
       : yaGenerada
       ? `<button class="btn btn-secondary btn-sm" onclick="verLiquidacion('${t.rut}','${periodo}')" title="Ver la liquidación generada"><i class="ti ti-file-text"></i></button>`
       : `<button class="btn btn-secondary btn-sm" onclick="generarLiquidacionIndividualFila('${t.rut}')" title="Generar solo esta"><i class="ti ti-file-invoice"></i></button>`;
 
     return `<tr>
       <td><input type="checkbox" class="chk-rep-liq" data-rut="${t.rut}" ${yaGenerada || mesCerrado ? 'disabled title="Ya generada — no se vuelve a generar"' : ''} onchange="toggleCheckRepLiq('${t.rut}', this.checked)" style="accent-color:var(--verde);width:16px;height:16px;"></td>
-      <td style="font-weight:500;">${t.nombre}${semaforo}${avisoSueldoMinimo}${avisoVac71}<div style="font-size:13px;color:var(--texto3);">${t.rut}</div></td>
+      <td style="font-weight:500;">${t.nombre}<div style="font-size:13px;color:var(--texto3);">${t.rut}</div></td>
+      <td>${estadoLiq}</td>
       <td style="text-align:right;">$${liq.sueldo_base.toLocaleString('es-CL')}</td>
       <td style="text-align:right;">${bonos>0 ? '$'+bonos.toLocaleString('es-CL') : '—'}</td>
       <td style="text-align:right;">${horasExtra>0 ? '$'+horasExtra.toLocaleString('es-CL') : '—'}</td>
       <td style="text-align:right;color:var(--rojo);">${descuentos_>0 ? '-$'+descuentos_.toLocaleString('es-CL') : '—'}</td>
       <td style="text-align:right;font-weight:600;">$${liq.liquido.toLocaleString('es-CL')}</td>
-      <td>${fueraDePeriodo ? `<span class="badge badge-amarillo" style="cursor:pointer;" title="${fueraDePeriodo} registro(s) en el mes anterior o siguiente — revisa que no esté mal fechado. Click para ir a revisarlo." onclick="verDatosFueraDePeriodo('${t.rut}','${periodo}')">⚠️ ${fueraDePeriodo}</span>` : ''}${avisoSinClasificar}${avisoExcesoDesc}</td>
+      <td>${avisoSueldoMinimo}${avisoVac71}${fueraDePeriodo ? `<span class="badge badge-amarillo" style="cursor:pointer;" title="${fueraDePeriodo} registro(s) en el mes anterior o siguiente — revisa que no esté mal fechado. Click para ir a revisarlo." onclick="verDatosFueraDePeriodo('${t.rut}','${periodo}')">⚠️ ${fueraDePeriodo}</span>` : ''}${avisoSinClasificar}${avisoExcesoDesc}</td>
       <td>
         <button class="btn btn-secondary btn-sm" onclick="previsualizarLiquidacion('${t.rut}')" title="Vista previa"><i class="ti ti-eye"></i></button>
         ${botonAccion}

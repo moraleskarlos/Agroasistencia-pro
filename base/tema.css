@@ -231,6 +231,8 @@ input:disabled,select:disabled,textarea:disabled{background:var(--t-fondo-2);col
 .pill-ok{background:var(--t-ok-sua);color:var(--t-ok)}
 .pill-mal{background:var(--t-peligro-sua);color:var(--t-peligro)}
 .pill-cero{background:var(--t-fondo-2);color:var(--t-tinta-3)}
+.pill-pend{background:#fff;color:var(--t-tinta-2);border:1.5px dashed var(--t-campo);padding:2px 10px}
+.estado-sub{font-size:13px;color:var(--t-tinta-2);margin-top:3px}
 .pill-aviso{background:var(--t-aviso-sua);color:var(--t-aviso)}
 
 /* ── Paso 2 · grupo 4 ─────────────────────────── */
