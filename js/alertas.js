@@ -425,11 +425,14 @@ function actualizarBadgeAlertas(){
   const badge = document.getElementById('badge-alertas');
   if(!badge) return alertas;
 
-  const criticas = alertas.filter(a => a.severidad === 'critico').length;
-  const importantes = alertas.filter(a => a.severidad === 'importante').length;
+  // ✅ 20-12-2026 — el globo cuenta solo las NO leídas, igual que
+  // "Total pendientes" (antes una alerta leída seguía sumando).
+  const pend = alertas.filter(a => !a.leida);
+  const criticas = pend.filter(a => a.severidad === 'critico').length;
+  const importantes = pend.filter(a => a.severidad === 'importante').length;
 
-  badge.textContent = alertas.length;
-  badge.style.display = alertas.length ? 'inline-flex' : 'none';
+  badge.textContent = pend.length;
+  badge.style.display = pend.length ? 'inline-flex' : 'none';
   badge.style.background = criticas > 0 ? 'var(--t-sev-critico)' : (importantes > 0 ? 'var(--t-sev-importante)' : 'var(--t-sev-preventivo)');
   badge.style.color = '#fff';
 
@@ -451,7 +454,7 @@ function mostrarBienvenidaAlertas(){
   const cont  = document.getElementById('ba-contenido');
   if(!modal || !cont) return;
 
-  const alertas = actualizarBadgeAlertas();
+  const alertas = actualizarBadgeAlertas().filter(a => !a.leida);
   const nombre  = (typeof sesionActiva !== 'undefined' && sesionActiva?.nombre) ? sesionActiva.nombre.split(' ')[0] : '';
   const { emoji, texto } = _saludoHora();
   const fechaTxt = new Date().toLocaleDateString('es-CL', { day:'numeric', month:'long', year:'numeric' });
