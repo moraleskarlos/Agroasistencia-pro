@@ -813,3 +813,86 @@ function _propagarCambioRut(trabajadorId, rutAnterior, rutNuevo){
   try{ carpeta = Datos.leer(LOCAL_CARPETA, null) || []; }catch(e){}
   return total;
 }
+
+/* ════════════════════════════════════════════════════════
+   ✅ 20-12-2026 — FORMATO AUTOMÁTICO DE TEXTOS
+   Campos marcados con data-fmt en el HTML:
+   · comuna → sugerencias al escribir + al salir se corrige a la forma
+               oficial ("linares" → "Linares", "curico" → "Curicó");
+               si no existe, aviso bajo el campo (no bloquea).
+   · ciudad → sugerencias + corrección si coincide con una comuna; sin aviso.
+   · nombre → mayúscula inicial por palabra, conectores en minúscula
+               ("maría de los ángeles" → "María de los Ángeles").
+   · correo → minúsculas.
+   Las mismas reglas se aplican al guardar y al subir el Excel.
+   ════════════════════════════════════════════════════════ */
+const _CONECTORES_NOMBRE = ['de','del','la','las','los','y','e','da','van','von','di'];
+function formatoNombrePropio(txt){
+  const s = String(txt || '').trim().replace(/\s+/g, ' ');
+  if(!s) return '';
+  return s.toLocaleLowerCase('es-CL').split(' ').map((w, i) =>
+    (i > 0 && _CONECTORES_NOMBRE.includes(w)) ? w
+      : w.split('-').map(p => p.charAt(0).toLocaleUpperCase('es-CL') + p.slice(1)).join('-')
+  ).join(' ').replace(/\b(O|D)'(\w)/g, (m, a, b) => a + "'" + b.toUpperCase());
+}
+function formatoCorreo(txt){ return String(txt || '').trim().replace(/\s+/g, '').toLowerCase(); }
+
+function _normTextoComuna(t){
+  return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-zñ0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+/* Devuelve el nombre oficial de la comuna, o null si no la reconoce. */
+function comunaOficial(txt){
+  if(typeof LRE_COMUNAS === 'undefined') return null;
+  const n = _normTextoComuna(txt);
+  if(!n) return null;
+  const hit = LRE_COMUNAS.find(([, c]) => _normTextoComuna(c) === n);
+  return hit ? hit[1] : null;
+}
+function _datalistComunas(){
+  let dl = document.getElementById('dl-comunas');
+  if(!dl && typeof LRE_COMUNAS !== 'undefined'){
+    dl = document.createElement('datalist');
+    dl.id = 'dl-comunas';
+    dl.innerHTML = LRE_COMUNAS.map(([, c]) => c).sort((a,b) => a.localeCompare(b, 'es')).map(c => `<option value="${c.replace(/"/g,'&quot;')}">`).join('');
+    document.body.appendChild(dl);
+  }
+  return dl;
+}
+function _avisoComuna(input, mostrar){
+  let av = input.parentElement?.querySelector(':scope > .fmt-aviso');
+  if(!mostrar){ if(av) av.remove(); return; }
+  if(!av){
+    av = document.createElement('div');
+    av.className = 'fmt-aviso';
+    input.insertAdjacentElement('afterend', av);
+  }
+  av.textContent = 'No reconozco esta comuna; revisa cómo está escrita.';
+}
+/* Aplica el formato a un campo. Devuelve true si cambió el valor. */
+function formatearCampoTexto(input){
+  const tipo = input?.dataset?.fmt;
+  if(!tipo || input.readOnly) return false;
+  const antes = input.value;
+  let v = antes;
+  if(tipo === 'nombre') v = formatoNombrePropio(antes);
+  else if(tipo === 'correo') v = formatoCorreo(antes);
+  else if(tipo === 'comuna' || tipo === 'ciudad'){
+    v = antes.trim().replace(/\s+/g, ' ');
+    const of = comunaOficial(v);
+    if(of) v = of;
+    if(tipo === 'comuna') _avisoComuna(input, !!v && !of);
+  }
+  if(v !== antes){
+    input.value = v;
+    input.dispatchEvent(new Event('input', { bubbles:true }));
+    return true;
+  }
+  return false;
+}
+document.addEventListener('focusin', e => {
+  const el = e.target;
+  if(el?.dataset?.fmt === 'comuna' || el?.dataset?.fmt === 'ciudad'){
+    if(_datalistComunas()) el.setAttribute('list', 'dl-comunas');
+  }
+});
+document.addEventListener('focusout', e => { if(e.target?.dataset?.fmt) formatearCampoTexto(e.target); });

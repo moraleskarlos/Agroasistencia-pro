@@ -1972,7 +1972,7 @@ function abrirConfigGrupoMasivo(){
                 <option value="indefinido">Contrato Indefinido</option>
               </select>
             </div>
-            <div class="f-group"><label class="form-label">Ciudad de firma</label><input class="f-input" id="cfg-ciudad-${gid}" value="${ciudadDef}" placeholder="Ej: Santiago"></div>
+            <div class="f-group"><label class="form-label">Ciudad de firma</label><input class="f-input" id="cfg-ciudad-${gid}" data-fmt="ciudad" autocomplete="off" value="${ciudadDef}" placeholder="Ej: Santiago"></div>
           </div>
           <div class="fila-compacta" style="margin-bottom:8px;">
             <div class="f-group"><label class="form-label">Fecha de Firma</label><input class="f-input" type="date" id="cfg-firma-${gid}" value="${hoyISO()}" onchange="_actualizarAvisoFirmaGrupo('${gid}')"></div>

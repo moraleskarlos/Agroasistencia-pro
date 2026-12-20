@@ -486,6 +486,9 @@ function evaluarCampos(){
 }
 
 function _leerDatosFormularioRegistro(){
+  // Formato de textos también al guardar (por si no se salió del campo)
+  ['m-nombres','m-ap-paterno','m-ap-materno','m-correo'].forEach(id => { const el = document.getElementById(id); if(el) formatearCampoTexto(el); });
+  if(typeof _componerNombreFicha === 'function') _componerNombreFicha();
   let nac=document.getElementById('m-nacionalidad').value;
   if(nac==='otro')nac=document.getElementById('m-otra-nac').value.trim();
 
@@ -812,6 +815,10 @@ function procesarExcel(event){
         } else {
           partes = partesNombreTrabajador({ nombre: txt('Nombre') || txt('NOMBRE') });
         }
+        // ✅ 20-12-2026 — "JUAN PÉREZ" o "juan pérez" → "Juan Pérez"
+        partes.nombres = formatoNombrePropio(partes.nombres);
+        partes.paterno = formatoNombrePropio(partes.paterno);
+        partes.materno = formatoNombrePropio(partes.materno);
         const nombre = [partes.nombres, partes.paterno, partes.materno].filter(Boolean).join(' ');
 
         if(!rut || !nombre){
@@ -900,7 +907,7 @@ function procesarExcel(event){
         // el trabajador igual, pero sin el correo, y queda como advertencia.
         const correoRaw = (row['Correo'] || row['correo_electronico'] || '').toString().trim();
         const correoValido = c => /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(c);
-        let correo_electronico = correoRaw;
+        let correo_electronico = formatoCorreo(correoRaw);
         if(correoRaw && !correoValido(correoRaw)){
           advertencias.push({ fila, nombre, mensaje:`Correo "${correoRaw}" con formato inválido`, correccion:'No se importó ese correo (probablemente tiene tildes, ñ o espacios) — agrégalo manualmente después desde el formulario individual.' });
           correo_electronico = '';

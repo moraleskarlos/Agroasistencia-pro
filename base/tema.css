@@ -367,3 +367,6 @@ thead .plan-nom{z-index:3}
 .prv-nota{font-size:13px;color:var(--t-tinta-2);line-height:1.5;padding:7px 12px;border-top:1px solid var(--t-linea);background:var(--t-fondo-2)}
 .prv-ref{display:inline-block;font-size:11.5px;font-weight:700;color:var(--t-tinta-2);background:#fff;border:1px solid var(--t-borde);border-radius:999px;padding:0 7px;margin-left:6px;vertical-align:middle}
 .prv-det{font-weight:700;font-variant-numeric:tabular-nums}
+
+/* Aviso bajo un campo con formato automático (comuna no reconocida) */
+.fmt-aviso{margin-top:4px;font-size:13px;color:var(--t-aviso);font-weight:700}

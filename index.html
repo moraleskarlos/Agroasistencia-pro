@@ -199,15 +199,15 @@
   <div class="fila-mixta" style="margin-bottom:12px;grid-template-columns:1.4fr 1fr 1fr;">
     <div class="form-group">
       <label for="m-nombres">Nombres *</label>
-      <input type="text" id="m-nombres" placeholder="Juan Carlos" required oninput="_componerNombreFicha()">
+      <input type="text" id="m-nombres" data-fmt="nombre" placeholder="Juan Carlos" required oninput="_componerNombreFicha()">
     </div>
     <div class="form-group">
       <label for="m-ap-paterno">Apellido paterno *</label>
-      <input type="text" id="m-ap-paterno" placeholder="Pérez" required oninput="_componerNombreFicha()">
+      <input type="text" id="m-ap-paterno" data-fmt="nombre" placeholder="Pérez" required oninput="_componerNombreFicha()">
     </div>
     <div class="form-group">
       <label for="m-ap-materno">Apellido materno</label>
-      <input type="text" id="m-ap-materno" placeholder="González (si tiene)" oninput="_componerNombreFicha()">
+      <input type="text" id="m-ap-materno" data-fmt="nombre" placeholder="González (si tiene)" oninput="_componerNombreFicha()">
     </div>
   </div>
   <div id="aviso-apellidos-sugeridos" class="aviso" style="display:none;margin-top:-4px;">
@@ -307,7 +307,7 @@
   <div class="fila-ancha" style="margin-bottom:12px;">
     <div class="form-group">
       <label>Correo electrónico</label>
-      <input type="email" id="m-correo" placeholder="correo@ejemplo.com">
+      <input type="email" id="m-correo" data-fmt="correo" placeholder="correo@ejemplo.com">
     </div>
   </div>
 
@@ -833,7 +833,7 @@
           <div class="card card-formulario">
             <div class="card-title card-title-oscuro"><i class="ti ti-edit"></i> Datos del contrato <span class="badge badge-verde" style="margin-left:4px;">editable</span></div>
             <div class="fila-compacta" style="margin-bottom:12px;">
-              <div class="f-group"><label class="form-label">Ciudad de firma</label><input class="f-input" id="c-ciudad" placeholder="Ej: Santiago" oninput="actualizarPrevia()"></div>
+              <div class="f-group"><label class="form-label">Ciudad de firma</label><input class="f-input" id="c-ciudad" data-fmt="ciudad" autocomplete="off" placeholder="Ej: Santiago" oninput="actualizarPrevia()"></div>
               <div class="f-group">
                 <label class="form-label">Fecha de firma</label>
                 <input class="f-input" id="c-fecha-firma" type="date" oninput="actualizarPrevia()">
@@ -1050,7 +1050,7 @@
               <div class="card-title card-title-oscuro"><i class="ti ti-edit"></i> Datos del anexo</div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
                 <div class="f-group"><label class="form-label">Fecha de vigencia *</label><input type="date" id="anexo-fecha-vigencia" class="f-input" oninput="actualizarPreviaAnexo()"></div>
-                <div class="f-group"><label class="form-label">Ciudad</label><input type="text" id="anexo-ciudad" placeholder="Ej: Curicó" class="f-input" oninput="actualizarPreviaAnexo()"></div>
+                <div class="f-group"><label class="form-label">Ciudad</label><input type="text" id="anexo-ciudad" data-fmt="ciudad" autocomplete="off" placeholder="Ej: Curicó" class="f-input" oninput="actualizarPreviaAnexo()"></div>
               </div>
               <div class="f-group" style="margin-bottom:14px;">
                 <label class="form-label">Observaciones</label>
@@ -2593,15 +2593,15 @@
       <div class="form-group"><label>RUT Empresa *</label><input type="text" id="ep-rut" placeholder="76.123.456-7" maxlength="12" oninput="formatearRutInput(this)" onblur="_validarRutDuplicadoEnVivo(this)"></div>
       <div class="form-group"><label>Razón Social *</label><input type="text" id="ep-nombre" placeholder="Servicios Agrícolas Ltda."></div>
       <div class="form-group"><label>RUT Representante *</label><input type="text" id="ep-rut-rep" placeholder="12.345.678-9" maxlength="12" oninput="formatearRutInput(this)"></div>
-      <div class="form-group"><label>Nombre Representante *</label><input type="text" id="ep-nombre-rep" placeholder="Juan Pérez"></div>
+      <div class="form-group"><label>Nombre Representante *</label><input type="text" id="ep-nombre-rep" data-fmt="nombre" placeholder="Juan Pérez"></div>
       <div class="form-group"><label>Cargo Representante</label><input type="text" id="ep-cargo-rep" placeholder="Gerente General"></div>
-      <div class="form-group"><label>Correo</label><input type="email" id="ep-correo" placeholder="contacto@empresa.cl"></div>
+      <div class="form-group"><label>Correo</label><input type="email" id="ep-correo" data-fmt="correo" placeholder="contacto@empresa.cl"></div>
       <div class="form-group"><label>Teléfono</label><input type="text" id="ep-telefono" placeholder="+56 9 1234 5678"></div>
-      <div class="form-group"><label>Ciudad *</label><input type="text" id="ep-ciudad" placeholder="Curicó"></div>
+      <div class="form-group"><label>Ciudad *</label><input type="text" id="ep-ciudad" data-fmt="ciudad" autocomplete="off" placeholder="Curicó"></div>
     </div>
     <div class="form-group" style="margin-bottom:10px;"><label>Dirección *</label><input type="text" id="ep-direccion" placeholder="Av. Principal 123, Curicó"></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;">
-      <div class="form-group"><label>Comuna *</label><input type="text" id="ep-comuna" placeholder="Curicó"></div>
+      <div class="form-group"><label>Comuna *</label><input type="text" id="ep-comuna" data-fmt="comuna" autocomplete="off" placeholder="Curicó"></div>
       <div class="form-group"><label>Región *</label><select id="ep-region">
         <option value="">— Seleccionar —</option>
         <option>I Región de Tarapacá</option><option>II Región de Antofagasta</option>
@@ -2743,13 +2743,13 @@
       <div class="form-group"><label>RUT empresa *</label><input type="text" id="e-rut" placeholder="76.123.456-7" oninput="formatearRUT(this)" onblur="_validarRutDuplicadoEnVivo(this)"></div>
       <div class="form-group"><label>Nombre empresa *</label><input type="text" id="e-nombre" placeholder="Constructora Ejemplo Ltda."></div>
       <div class="form-group"><label>RUT representante</label><input type="text" id="e-rut-rep" placeholder="12.345.678-9" oninput="formatearRUT(this)"></div>
-      <div class="form-group"><label>Nombre representante</label><input type="text" id="e-nombre-rep" placeholder="Juan Pérez"></div>
-      <div class="form-group"><label>Correo</label><input type="email" id="e-correo" placeholder="contacto@empresa.cl"></div>
+      <div class="form-group"><label>Nombre representante</label><input type="text" id="e-nombre-rep" data-fmt="nombre" placeholder="Juan Pérez"></div>
+      <div class="form-group"><label>Correo</label><input type="email" id="e-correo" data-fmt="correo" placeholder="contacto@empresa.cl"></div>
       <div class="form-group"><label>Teléfono</label><input type="text" id="e-telefono" placeholder="+56 9 1234 5678"></div>
       <div class="form-group"><label>Fecha Inicio Contrato</label><input type="date" id="e-fecha-inicio"></div>
       <div class="form-group"><label>Fecha Término Contrato</label><input type="date" id="e-vigencia"></div>
       <div class="form-group full"><label>Dirección</label><input type="text" id="e-direccion" placeholder="Ej: Valle Viejo #2345"></div>
-      <div class="form-group"><label>Comuna</label><input type="text" id="e-comuna" placeholder="Ej: La Serena"></div>
+      <div class="form-group"><label>Comuna</label><input type="text" id="e-comuna" data-fmt="comuna" autocomplete="off" placeholder="Ej: La Serena"></div>
       <div class="form-group"><label>Región</label><select id="e-region">
         <option value="">— Seleccionar —</option>
         <option>I Región de Tarapacá</option><option>II Región de Antofagasta</option>

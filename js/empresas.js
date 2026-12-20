@@ -210,6 +210,7 @@ function _eliminarFilaFaena(i){
 function cerrarModalEmpresa(){document.getElementById('modal-empresa').style.display='none';}
 
 async function guardarEmpresa(){
+  ['e-nombre-rep','e-correo','e-comuna'].forEach(id => { const el = document.getElementById(id); if(el) formatearCampoTexto(el); });
   const rutVal = document.getElementById('e-rut').value.trim();
   const idOriginal = document.getElementById('e-rut-original').value;
   const empExistente = empresas.find(e => e.rut === rutVal || e.id === idOriginal);
@@ -572,6 +573,7 @@ function _formatoCorreoValido(correo){
 }
 
 function guardarEmpresaPropia(){
+  ['ep-nombre-rep','ep-correo','ep-comuna','ep-ciudad'].forEach(id => { const el = document.getElementById(id); if(el) formatearCampoTexto(el); });
   const rut    = document.getElementById('ep-rut').value.trim();
   const nombre = document.getElementById('ep-nombre').value.trim();
   const rutRep = document.getElementById('ep-rut-rep').value.trim();
