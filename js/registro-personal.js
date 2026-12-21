@@ -949,6 +949,17 @@ function procesarExcel(event){
           advertencias.push({ fila, nombre, mensaje:`Correo "${correoRaw}" con formato inválido`, correccion:'No se importó ese correo (probablemente tiene tildes, ñ o espacios) — agrégalo manualmente después desde el formulario individual.' });
           correo_electronico = '';
         }
+        // ✅ 20-12-2026 — columna "No tiene correo" (Sí/No). Con la plantilla nueva el
+        // correo es obligatorio salvo "Sí"; con plantillas antiguas (sin la columna) solo avisa.
+        const tieneColSinCorreo = Object.prototype.hasOwnProperty.call(row, 'No tiene correo');
+        const sin_correo = !correo_electronico && /^s[ií]/i.test(String(row['No tiene correo'] || '').trim());
+        if(!correo_electronico && !sin_correo && !correoRaw){
+          if(tieneColSinCorreo){
+            errores.push({ fila, nombre, mensaje:'Falta el Correo', correccion:'Escribe el correo del trabajador, o elige "Sí" en la columna "No tiene correo".' });
+            return;
+          }
+          advertencias.push({ fila, nombre, mensaje:'Sin correo', correccion:'Agrégalo después en su ficha, o marca "El trabajador no tiene correo".' });
+        }
 
         const sexoRaw = (row['Sexo'] || row['sexo'] || '').toString().trim().toLowerCase();
         const sexo = mapSexo[sexoRaw] || '';
@@ -972,7 +983,8 @@ function procesarExcel(event){
           sexo,
           estado_civil,
           domicilio:         (row['Domicilio']  || '').toString().trim(),
-          correo_electronico:correo_electronico,
+          correo_electronico:correo_electronico || null,
+          sin_correo,
           afiliacion_afp:    normalizar(row['AFP']  || row['afp'],   mapAfp),
           sistema_salud:     normalizar(row['Salud']|| row['salud'], mapSalud),
           plan_isapre_uf:    ordenarPlanUF(row['Plan Isapre (UF)']),

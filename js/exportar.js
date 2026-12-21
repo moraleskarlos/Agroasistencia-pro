@@ -123,7 +123,7 @@ const SALUD_PLANTILLA = () => ['Fonasa', ...(typeof PREVIRED_ISAPRES !== 'undefi
 const SITUACION_MIG_PLANTILLA = ['Residencia Temporal','Residencia Definitiva','Prórroga / Ampliación de Residencia (180 días)','Documento en trámite','Otro'];
 const COLS_PLANTILLA = [
   ['RUT',14],['Nombres',22],['Apellido Paterno',18],['Apellido Materno',18],['Nacionalidad',14],['Fecha Nacimiento',16],['Sexo',10],['Estado Civil',14],
-  ['Domicilio',30],['Correo',26],['AFP',12],['Salud',20],['Plan Isapre (UF)',14],['Fecha Ingreso',14],
+  ['Domicilio',30],['Correo',26],['No tiene correo',12],['AFP',12],['Salud',20],['Plan Isapre (UF)',14],['Fecha Ingreso',14],
   ['Empresa Contratista',34],['Cargo',30],['Situación Migratoria',30],['N° Pasaporte o Comprobante',24],['Fecha Venc. Documento',20],
 ];
 
@@ -153,6 +153,7 @@ async function descargarPlantilla(){
   const civiles = (typeof ESTADO_CIVIL_PARES !== 'undefined' ? ESTADO_CIVIL_PARES.flat() : ['Soltero','Soltera','Casado','Casada','Divorciado','Divorciada','Viudo','Viuda']);
   const listas = {
     Nacionalidad: NACIONALIDADES_PLANTILLA, Sexo: ['Hombre','Mujer'], 'Estado Civil': civiles,
+    'No tiene correo': ['Sí','No'],
     AFP: AFP_PLANTILLA, Salud: SALUD_PLANTILLA(), 'Empresa Contratista': eps.map(_textoEmpresaPlantilla),
     Cargo: cargos, 'Situación Migratoria': SITUACION_MIG_PLANTILLA,
   };
@@ -201,6 +202,12 @@ async function descargarPlantilla(){
   ws.addConditionalFormatting({ ref: `${V}2:${V}${ultima}`, rules: [
     { type: 'expression', priority: 4, formulae: [`AND($${N}2<>"Chileno",OR($${S}2="Residencia Temporal",$${S}2="Prórroga / Ampliación de Residencia (180 días)"),$${V}2="")`], style: { fill: amarillo } } ] });
 
+  // Correo: gris si "No tiene correo" = Sí; amarillo si la fila tiene RUT y falta el correo
+  const R = letra('RUT'), CO = letra('Correo'), NC = letra('No tiene correo');
+  ws.addConditionalFormatting({ ref: `${CO}2:${CO}${ultima}`, rules: [
+    { type: 'expression', priority: 6, formulae: [`$${NC}2="Sí"`], style: { fill: gris } },
+    { type: 'expression', priority: 7, formulae: [`AND($${R}2<>"",$${CO}2="",$${NC}2<>"Sí")`], style: { fill: amarillo } } ] });
+
   // Plan Isapre: gris si es Fonasa; solo números (UF con decimales)
   const SA = letra('Salud'), PL = letra('Plan Isapre (UF)');
   ws.addConditionalFormatting({ ref: `${PL}2:${PL}${ultima}`, rules: [
@@ -221,13 +228,15 @@ async function descargarPlantilla(){
     ['4. Elige el Cargo de cada trabajador: el cargo trae su descripción de labores, que se copia al contrato. Puedes mezclar cargos.'],
     ['5. Fechas: escríbelas como 15-05-1990 (día-mes-año). Nombres y apellidos van en columnas separadas; el apellido materno es opcional.'],
     ['   Si el trabajador está en Isapre, elige cuál y, si su plan cuesta más que el 7%, escribe el valor del plan en UF (ej. 3,25).'],
+    ['   Correo: es obligatorio (va en el contrato). Si el trabajador no tiene, deja Correo vacío y elige "Sí" en "No tiene correo" (la celda amarilla indica que falta).'],
+    ['   Nombres y apellidos: solo letras. Si la persona tiene dos apellidos, el materno va en su propia columna.'],
     ['6. Trabajadores extranjeros: completa Situación Migratoria y, si es Residencia Temporal o Prórroga, la Fecha Venc. Documento (la celda se pinta amarilla si falta).'],
     ['   El N° de pasaporte o comprobante solo se pide si la situación es "Documento en trámite" u "Otro". Si es chileno, deja las columnas migratorias en blanco (se ven en gris).'],
     ['7. La Empresa Mandante no va aquí: se asigna al generar el contrato de cada trabajador.'],
     ['8. Guarda el archivo y súbelo en Registro de Personal → Registro Masivo. Verás una vista previa antes de confirmar.'],
     [''],
     ['Ejemplo de fila (no lo copies en la hoja Datos):', true],
-    ['12.345.678-5 · Juan Carlos · Pérez · González · Chileno · 15-05-1990 · Hombre · Soltero · Av. Principal 123, Curicó · juan@gmail.com · Habitat · Fonasa · (vacío) · 10-01-2026 · ' + listas['Empresa Contratista'][0] + ' · Cosechero'],
+    ['12.345.678-5 · Juan Carlos · Pérez · González · Chileno · 15-05-1990 · Hombre · Soltero · Av. Principal 123, Curicó · juan@gmail.com · (vacío) · Habitat · Fonasa · (vacío) · 10-01-2026 · ' + listas['Empresa Contratista'][0] + ' · Cosechero'],
   ].forEach(([t, negrita]) => { const r = wi.addRow([t]); if(negrita) r.font = { bold: true, size: 13 }; r.alignment = { wrapText: true }; });
 
   const buf = await wb.xlsx.writeBuffer();
@@ -250,6 +259,7 @@ function _descargarPlantillaSimple(eps){
   const valores = [
     { Columna:'Nacionalidad', Valores: NACIONALIDADES_PLANTILLA.join(' · ') },
     { Columna:'Sexo', Valores:'Hombre · Mujer' },
+    { Columna:'No tiene correo', Valores:'Sí (si no tiene correo) · No o vacío' },
     { Columna:'AFP', Valores: AFP_PLANTILLA.join(' · ') },
     { Columna:'Salud', Valores: SALUD_PLANTILLA().join(' · ') },
     { Columna:'Empresa Contratista', Valores: eps.map(_textoEmpresaPlantilla).join(' · ') },
