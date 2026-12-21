@@ -461,18 +461,17 @@
         </div>
 
         <div id="sub-tab-reg-masivo" style="display:none;">
-          <div class="card" style="max-width:900px;">
-            <div class="card-title card-title-oscuro"><i class="ti ti-table-import"></i> Carga masiva desde Excel — una cuadrilla, un cargo</div>
-
-            <div class="aviso" style="display:block;">
-              <i class="ti ti-info-circle"></i> <strong>Pensado para cuadrillas completas:</strong> todos los trabajadores del archivo quedan con la misma Empresa y el mismo Cargo. Si necesitás mezclar cargos o empresas distintas, subí archivos separados.
-            </div>
-            <div class="excel-hint"><strong>📋 Columnas del Excel:</strong><ul><li>RUT · Nombre · Nacionalidad · Fecha Nacimiento · Sexo</li><li>Estado Civil · Domicilio · Correo · AFP · Salud · Fecha Ingreso</li></ul></div>
-            <button class="btn btn-secondary btn-full" style="margin-bottom:12px;" onclick="descargarPlantilla()"><i class="ti ti-file-download"></i> Descargar plantilla Excel</button>
-            <div class="zona-drop" id="zona-drop-excel" onclick="_clickZonaDropExcel()">
-              <i class="ti ti-file-spreadsheet"></i>
-              <div class="drop-title" id="drop-titulo">Arrastra tu archivo Excel aquí</div>
-              <div class="drop-sub">o haz clic para explorar · .xlsx / .xls</div>
+          <!-- ✅ 20-12-2026 — recuadro de carga a todo el ancho y compacto; se oculta al subir un archivo -->
+          <div class="card" id="masivo-carga">
+            <div class="card-title card-title-oscuro"><i class="ti ti-table-import"></i> Carga masiva desde Excel</div>
+            <p style="font-size:15px;color:var(--t-tinta-2);margin:0 0 12px;">Cada fila trae su <strong>empresa contratista</strong> y su <strong>cargo</strong>, así que puedes mezclar empresas y cargos en un mismo archivo. Descarga la plantilla, llénala y súbela: antes de importar verás una vista previa, y si hay errores podrás descargar la planilla marcada para corregirla.</p>
+            <div class="masivo-acciones">
+              <button class="btn btn-secondary" onclick="descargarPlantilla()"><i class="ti ti-file-download"></i> Descargar plantilla Excel</button>
+              <div class="zona-drop zona-drop-compacta" id="zona-drop-excel" onclick="_clickZonaDropExcel()">
+                <i class="ti ti-file-spreadsheet"></i>
+                <div><div class="drop-title" id="drop-titulo">Arrastra tu archivo Excel aquí</div>
+                <div class="drop-sub">o haz clic para buscarlo · .xlsx / .xls</div></div>
+              </div>
             </div>
             <input type="file" id="archivo-excel" accept=".xlsx,.xls" style="display:none;" onchange="procesarExcel(event)">
             <div id="lote-aviso-deshacer" class="aviso aviso-ok" style="display:none;margin-top:12px;margin-bottom:0;">
@@ -494,10 +493,18 @@
                sistema (Libro, Trabajadores, etc. — ninguna otra tarjeta
                del sistema tiene este límite salvo la de arriba). Solo se
                ve una vez que hay un archivo cargado. -->
+          <div class="card masivo-barra" id="masivo-archivo-barra" style="display:none;">
+            <i class="ti ti-file-spreadsheet"></i><span>Archivo: <strong id="masivo-archivo-nombre"></strong></span>
+            <button class="btn btn-secondary btn-sm" onclick="cambiarArchivoMasivo()"><i class="ti ti-replace"></i> Cambiar archivo</button>
+          </div>
           <div class="card" id="seccion-preview" style="display:none;margin-top:14px;">
               <div style="font-size:13px;font-weight:600;margin-bottom:10px;" id="preview-count"></div>
+              <div class="masivo-bloqueo" id="masivo-bloqueo" style="display:none;">
+                <div id="masivo-bloqueo-texto"></div>
+                <button class="btn btn-primary btn-sm" onclick="descargarPlanillaConErrores()"><i class="ti ti-file-download"></i> Descargar planilla con errores</button>
+              </div>
               <div id="preview-avisos" style="margin-bottom:10px;"></div>
-              <div class="tabla-wrap" style="max-height:240px;overflow-y:auto;margin-bottom:14px;"><table class="tabla" id="tabla-excel"><thead></thead><tbody></tbody></table></div>
+              <div class="tabla-wrap" style="overflow-x:auto;margin-bottom:14px;"><table class="tabla tabla-preview-excel" id="tabla-excel"><thead></thead><tbody></tbody></table></div>
 
               <div id="bloque-lote-encabezado">
               <div style="font-size:11px;font-weight:700;color:var(--texto3);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:8px;border-top:1px solid var(--borde);padding-top:14px;">Asignar a toda la cuadrilla</div>

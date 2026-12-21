@@ -372,3 +372,30 @@ thead .plan-nom{z-index:3}
 .fmt-aviso{margin-top:4px;font-size:13px;color:var(--t-aviso);font-weight:700}
 .fmt-aviso-error{color:var(--t-peligro)}
 .fmt-aviso.info{color:var(--t-tinta-2);font-weight:400}
+
+/* ── Carga masiva de trabajadores (20-12-2026) ── */
+.masivo-acciones{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:stretch}
+@media (max-width:760px){.masivo-acciones{grid-template-columns:1fr}}
+.zona-drop.zona-drop-compacta{display:flex;align-items:center;justify-content:center;gap:14px;padding:16px 20px;text-align:left}
+.zona-drop.zona-drop-compacta i{font-size:30px;margin:0}
+.masivo-barra{display:flex;align-items:center;gap:10px;padding:12px 16px}
+.masivo-barra i{font-size:22px;color:var(--t-acento)}
+.masivo-barra span{flex:1}
+.masivo-bloqueo{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:#fff;border:1.5px solid var(--t-peligro);border-radius:8px;padding:12px 14px;margin-bottom:12px;font-size:15px;color:var(--t-tinta)}
+.masivo-bloqueo strong{color:var(--t-peligro)}
+.prev-avisos{background:#fff;border:1px solid var(--t-linea);border-left:4px solid var(--t-peligro);border-radius:8px;padding:10px 14px;margin-bottom:10px}
+.prev-avisos-adv{border-left-color:var(--t-aviso)}
+.prev-avisos-tit{font-size:15px;font-weight:700;color:var(--t-peligro);margin-bottom:4px}
+.prev-avisos-adv .prev-avisos-tit{color:var(--t-aviso)}
+.prev-aviso-item{font-size:14px;padding:6px 0;border-top:1px solid var(--t-linea);color:var(--t-tinta)}
+.prev-aviso-fila{font-weight:700;color:var(--t-peligro)}
+.prev-avisos-adv .prev-aviso-fila{color:var(--t-aviso)}
+.prev-aviso-msj{color:var(--t-peligro)}
+.prev-avisos-adv .prev-aviso-msj{color:var(--t-aviso)}
+.prev-aviso-corr{color:var(--t-tinta-2);font-size:13.5px;margin-top:1px}
+.tabla-preview-excel td{white-space:nowrap;vertical-align:top}
+.tabla-preview-excel tr.prev-error td{background:var(--t-peligro-sua)}
+.tabla-preview-excel tr.prev-adv td{background:var(--t-aviso-sua)}
+.prev-nota{font-size:13px;font-weight:700;white-space:normal;margin-top:2px;max-width:320px}
+.prev-nota.mal{color:var(--t-peligro)}
+.prev-nota.adv{color:var(--t-aviso)}

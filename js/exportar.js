@@ -147,7 +147,24 @@ async function descargarPlantilla(){
   let ExcelJS;
   try{ ExcelJS = await _cargarExcelJS(); }
   catch{ toast('⚠️ Sin conexión para armar los menús desplegables — se descarga la plantilla simple', 'error'); return _descargarPlantillaSimple(eps); }
+  const { wb } = _armarPlantillaTrabajadores(ExcelJS, eps);
+  await _descargarLibroExcelJS(wb, 'Plantilla_Trabajadores.xlsx');
+  toast('⬇️ Plantilla descargada — llena la hoja "Datos"', 'exito');
+}
 
+async function _descargarLibroExcelJS(wb, nombre){
+  const buf = await wb.xlsx.writeBuffer();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  a.download = nombre;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+/* Arma la plantilla (menús, colores, instrucciones). Con conCorregir agrega al
+   inicio la columna "Corregir" (planilla con errores; el sistema la ignora al subir). */
+function _armarPlantillaTrabajadores(ExcelJS, eps, opciones = {}){
+  const COLS = opciones.conCorregir ? [['Corregir', 46], ...COLS_PLANTILLA] : COLS_PLANTILLA;
   const wb = new ExcelJS.Workbook();
   const cargos = (typeof CATALOGO_CARGOS !== 'undefined' ? CATALOGO_CARGOS : []).flatMap(c => c.m === c.f ? [c.m] : [c.m, c.f]);
   const civiles = (typeof ESTADO_CIVIL_PARES !== 'undefined' ? ESTADO_CIVIL_PARES.flat() : ['Soltero','Soltera','Casado','Casada','Divorciado','Divorciada','Viudo','Viuda']);
@@ -160,12 +177,12 @@ async function descargarPlantilla(){
 
   // Hoja 1 — Datos (primera: es la que se llena y la que lee el sistema)
   const ws = wb.addWorksheet('Datos', { views: [{ state: 'frozen', ySplit: 1 }] });
-  ws.columns = COLS_PLANTILLA.map(([h, w]) => ({ header: h, key: h, width: w }));
+  ws.columns = COLS.map(([h, w]) => ({ header: h, key: h, width: w }));
   const cab = ws.getRow(1);
   cab.font = { bold: true, color: { argb: 'FFFFFFFF' } };
   cab.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F5E6E' } };
   cab.alignment = { vertical: 'middle', wrapText: true }; cab.height = 32;
-  const col = h => COLS_PLANTILLA.findIndex(c => c[0] === h) + 1;
+  const col = h => COLS.findIndex(c => c[0] === h) + 1;
   const letra = h => ws.getColumn(col(h)).letter;
 
   // Hoja oculta con las listas de los menús
@@ -239,13 +256,42 @@ async function descargarPlantilla(){
     ['12.345.678-5 · Juan Carlos · Pérez · González · Chileno · 15-05-1990 · Hombre · Soltero · Av. Principal 123, Curicó · juan@gmail.com · (vacío) · Habitat · Fonasa · (vacío) · 10-01-2026 · ' + listas['Empresa Contratista'][0] + ' · Cosechero'],
   ].forEach(([t, negrita]) => { const r = wi.addRow([t]); if(negrita) r.font = { bold: true, size: 13 }; r.alignment = { wrapText: true }; });
 
-  const buf = await wb.xlsx.writeBuffer();
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-  a.download = 'Plantilla_Trabajadores.xlsx';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  toast('⬇️ Plantilla descargada — llena la hoja "Datos"', 'exito');
+  return { wb, ws, col, letra };
+}
+
+/* ✅ 20-12-2026 — Planilla con errores: la misma plantilla con TODAS las filas
+   del archivo subido, la columna "Corregir" con lo que hay que arreglar y las
+   filas con error en rojo suave (advertencias en amarillo). Se corrige ahí
+   mismo y se vuelve a subir. */
+async function descargarPlanillaConErrores(){
+  const filas = (typeof _filasPreviewExcel !== 'undefined') ? _filasPreviewExcel : [];
+  if(!filas.length){ toast('⚠️ Primero sube un archivo', 'error'); return; }
+  const eps = (typeof empresas_propias !== 'undefined' ? empresas_propias : []).filter(e => e.estado !== 'inactivo');
+  let ExcelJS;
+  try{ ExcelJS = await _cargarExcelJS(); }
+  catch{ toast('⚠️ Sin conexión: no se pudo armar la planilla. Revisa los errores en pantalla.', 'error'); return; }
+  const { wb, ws, col } = _armarPlantillaTrabajadores(ExcelJS, eps, { conCorregir: true });
+  const rojo = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFDECEA' } };
+  const amar = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFDF3E1' } };
+  const nCols = COLS_PLANTILLA.length + 1;
+  filas.forEach((f, i) => {
+    const r = ws.getRow(i + 2);
+    COLS_PLANTILLA.forEach(([h]) => {
+      let v = f.crudo[h];
+      if(v === '' || v === undefined || v === null) return;
+      if(v instanceof Date) v = new Date(Date.UTC(v.getFullYear(), v.getMonth(), v.getDate(), 12));
+      r.getCell(col(h)).value = v;
+    });
+    const msgs = f.mensajes.map(m => `${m.mensaje} → ${m.correccion}`).join('\n');
+    r.getCell(col('Corregir')).value = f.estado === 'ok' ? '✓ Sin problemas' : (f.estado === 'error' ? '✕ ' : '⚠ ') + msgs;
+    r.getCell(col('Corregir')).alignment = { wrapText: true, vertical: 'top' };
+    if(f.estado !== 'ok') for(let c = 1; c <= nCols; c++) r.getCell(c).fill = f.estado === 'error' ? rojo : amar;
+    r.getCell(col('Corregir')).font = { bold: f.estado !== 'ok', color: { argb: f.estado === 'error' ? 'FFB42318' : f.estado === 'adv' ? 'FF8A5300' : 'FF146C43' } };
+    r.commit();
+  });
+  const base = String(typeof _nombreArchivoExcel !== 'undefined' && _nombreArchivoExcel || 'Trabajadores').replace(/\.xlsx?$/i, '');
+  await _descargarLibroExcelJS(wb, `${base}_corregir.xlsx`);
+  toast('⬇️ Planilla descargada: corrige las filas en rojo y vuelve a subirla', 'exito');
 }
 
 /* Respaldo sin internet: misma estructura de columnas, sin menús. */

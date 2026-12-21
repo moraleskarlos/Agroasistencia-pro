@@ -746,16 +746,22 @@ function _onCambioCargoLote(){
 
 function _actualizarEstadoLote(){
   const btn = document.getElementById('btn-subir-masivo');
-  if(btn) btn.disabled = !(_loteCompleto() && datosExcel.length);
+  if(btn) btn.disabled = !(_loteCompleto() && datosExcel.length && !(errores || []).length);
 }
 
 function _clickZonaDropExcel(){
   document.getElementById('archivo-excel').click();
 }
 
+/* ✅ 20-12-2026 — todas las filas del archivo con su estado (ok / adv / error),
+   para la tabla de vista previa y la "planilla con errores". */
+let _filasPreviewExcel = [];
+let _nombreArchivoExcel = '';
+
 function procesarExcel(event){
   const file = event.target.files[0];
   if(!file) return;
+  _nombreArchivoExcel = file.name || '';
 
   const reader = new FileReader();
   reader.onload = function(e){
@@ -828,6 +834,7 @@ function procesarExcel(event){
       errores = [];
       advertencias = [];
       const rutsVistosEnArchivo = new Set();
+      const trabPorFila = {};
 
       rows.forEach((row, i) => {
         const fila   = i + 2;
@@ -884,7 +891,7 @@ function procesarExcel(event){
 
         const fecha_nacimiento = fmtFecha(row['Fecha Nacimiento'] || row['fecha_nacimiento']);
         if(!fecha_nacimiento){
-          errores.push({ fila, nombre, mensaje:'Falta la Fecha de Nacimiento', correccion:'Completa la columna "Fecha Nacimiento" en formato AAAA-MM-DD — es obligatoria.' });
+          errores.push({ fila, nombre, mensaje:'Falta la Fecha de Nacimiento', correccion:'Completa la columna "Fecha Nacimiento" como día-mes-año (ej. 15-05-1990) — es obligatoria.' });
           return;
         }
         const anioNac = parseInt(fecha_nacimiento.split('-')[0], 10);
@@ -912,7 +919,7 @@ function procesarExcel(event){
 
         const fecha_ingreso = fmtFecha(row['Fecha Ingreso'] || row['fecha_ingreso']);
         if(!fecha_ingreso){
-          errores.push({ fila, nombre, mensaje:'Falta la Fecha de Ingreso', correccion:'Completa la columna "Fecha Ingreso" en formato AAAA-MM-DD — es obligatoria.' });
+          errores.push({ fila, nombre, mensaje:'Falta la Fecha de Ingreso', correccion:'Completa la columna "Fecha Ingreso" como día-mes-año (ej. 02-11-2026) — es obligatoria.' });
           return;
         }
 
@@ -925,7 +932,7 @@ function procesarExcel(event){
 
         if(esNacionalidadExtranjera(nacionalidad)){
           if(_fechaVencMigratorioObligatoria(tipo_doc_migratorio) && !fecha_venc_migratorio){
-            errores.push({ fila, nombre, mensaje:`Falta la fecha de vencimiento (obligatoria para "${tipo_doc_migratorio}")`, correccion:'Completa la columna "Fecha Venc. Documento" en formato AAAA-MM-DD, o cambia la Situación Migratoria si no corresponde.' });
+            errores.push({ fila, nombre, mensaje:`Falta la fecha de vencimiento (obligatoria para "${tipo_doc_migratorio}")`, correccion:'Completa la columna "Fecha Venc. Documento" como día-mes-año (ej. 30-09-2027), o cambia la Situación Migratoria si no corresponde.' });
             return;
           }
           if(!tipo_doc_migratorio){
@@ -1022,46 +1029,17 @@ function procesarExcel(event){
         }
 
         datosExcel.push(trabajador);
+        trabPorFila[fila] = trabajador;
       });
 
-      if(!datosExcel.length){
-        toast('\u274c Ning\u00fan registro v\u00e1lido para importar','error');
-        _renderAvisosImportacion(errores, advertencias);
-        event.target.value = '';
-        return;
-      }
+      _filasPreviewExcel = rows.map((row, i) => {
+        const fila = i + 2;
+        const errs = errores.filter(e => e.fila === fila), advs = advertencias.filter(a => a.fila === fila);
+        return { fila, crudo: row, trabajador: trabPorFila[fila] || null,
+                 estado: errs.length ? 'error' : advs.length ? 'adv' : 'ok', mensajes: [...errs, ...advs] };
+      });
 
-      const thead = document.querySelector('#tabla-excel thead');
-      const tbody = document.querySelector('#tabla-excel tbody');
-      thead.innerHTML = `<tr>
-        <th>RUT</th><th>Nombre</th><th>Nacionalidad</th><th>F. Nacimiento</th><th>Sexo</th><th>Estado Civil</th>
-        <th>Domicilio</th><th>Correo</th><th>AFP</th><th>Salud</th><th>F. Ingreso</th>
-        ${_loteDesdeArchivo ? '<th>Empresa</th><th>Cargo</th>' : ''}
-        <th>Situación Mig.</th><th>N° Pasaporte / Comprob.</th><th>Venc. Doc. Mig.</th>
-      </tr>`;
-      tbody.innerHTML = datosExcel.map(t => {
-        const estMig = t.fecha_venc_migratorio ? estadoDocumentoMigratorio(t.fecha_venc_migratorio) : null;
-        return `<tr>
-        <td class="rut-mono">${t.rut}</td><td>${t.nombre}</td><td>${t.nacionalidad||'—'}</td>
-        <td>${t.fecha_nacimiento||'—'}</td><td>${t.sexo||'—'}</td><td>${t.estado_civil||'—'}</td>
-        <td>${t.domicilio||'—'}</td><td>${t.correo_electronico||'—'}</td>
-        <td>${t.afiliacion_afp||'—'}</td><td>${t.sistema_salud||'—'}</td>
-        <td>${t.fecha_ingreso||'—'}</td>
-        ${_loteDesdeArchivo ? `<td>${(empresas_propias.find(e => e.id === t.empresa_propia_id) || {}).nombre || '—'}</td><td>${t.funcion_cargo || '—'}</td>` : ''}
-        <td>${t.tipo_doc_migratorio||'—'}</td><td>${t.num_doc_migratorio||'—'}</td>
-        <td>${estMig ? `<span style="color:${estMig.color};font-weight:600;">${estMig.emoji} ${estMig.texto}</span>` : '—'}</td>
-      </tr>`;
-      }).join('');
-
-      let countMsg = `${datosExcel.length} trabajador${datosExcel.length!==1?'es':''} listo${datosExcel.length!==1?'s':''} para importar`;
-      if(errores.length) countMsg += ` \u00b7 ${errores.length} fila${errores.length!==1?'s':''} con error (omitida${errores.length!==1?'s':''})`;
-      if(advertencias.length) countMsg += ` \u00b7 ${advertencias.length} aviso${advertencias.length!==1?'s':''}`;
-      document.getElementById('preview-count').textContent = countMsg;
-      document.getElementById('seccion-preview').style.display = 'block';
-      _renderAvisosImportacion(errores, advertencias);
-      const bloqueLote = document.getElementById('bloque-lote-encabezado');
-      if(bloqueLote) bloqueLote.style.display = _loteDesdeArchivo ? 'none' : '';
-      _actualizarEstadoLote();
+      _renderPreviewExcel();
 
     } catch(err){
       toast('\u274c Error al leer el archivo Excel','error');
@@ -1071,35 +1049,98 @@ function procesarExcel(event){
   reader.readAsBinaryString(file);
 }
 
+/* Vista previa: todas las filas, con su estado; bloquea la importación si hay errores. */
+function _renderPreviewExcel(){
+  const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const fmt = f => /^\d{4}-\d{2}-\d{2}$/.test(f || '') ? f.split('-').reverse().join('-') : (f || '—');
+  const crudo = v => v instanceof Date ? fechaDesdeDate(v).split('-').reverse().join('-') : (String(v ?? '').trim() || '—');
+  const thead = document.querySelector('#tabla-excel thead');
+  const tbody = document.querySelector('#tabla-excel tbody');
+  thead.innerHTML = `<tr>
+    <th>Fila</th><th>Estado</th><th>RUT</th><th>Nombre</th><th>Nacionalidad</th><th>F. Nacimiento</th><th>Sexo</th><th>Estado Civil</th>
+    <th>Domicilio</th><th>Correo</th><th>AFP</th><th>Salud</th><th>Plan (UF)</th><th>F. Ingreso</th>
+    ${_loteDesdeArchivo ? '<th>Empresa</th><th>Cargo</th>' : ''}
+    <th>Situación Mig.</th><th>N° Pasaporte / Comprob.</th><th>Venc. Doc. Mig.</th>
+  </tr>`;
+  tbody.innerHTML = _filasPreviewExcel.map(f => {
+    const t = f.trabajador, c = f.crudo;
+    const pill = f.estado === 'error' ? '<span class="pill-mal">✕ Error</span>' : f.estado === 'adv' ? '<span class="pill-aviso">⚠ Revisar</span>' : '<span class="pill-ok">✓ Lista</span>';
+    const notas = f.mensajes.map(m => `<div class="prev-nota ${errores.includes(m) ? 'mal' : 'adv'}">${esc(m.mensaje)}</div>`).join('');
+    if(t){
+      const estMig = t.fecha_venc_migratorio ? estadoDocumentoMigratorio(t.fecha_venc_migratorio) : null;
+      return `<tr class="prev-${f.estado}">
+        <td>${f.fila}</td><td>${pill}</td>
+        <td class="rut-mono">${esc(t.rut)}</td><td><strong>${esc(t.nombre)}</strong>${notas}</td><td>${esc(t.nacionalidad||'—')}</td>
+        <td>${fmt(t.fecha_nacimiento)}</td><td>${esc(t.sexo||'—')}</td><td>${esc(t.estado_civil||'—')}</td>
+        <td>${esc(t.domicilio||'—')}</td><td>${t.correo_electronico ? esc(t.correo_electronico) : (t.sin_correo ? 'No tiene' : '—')}</td>
+        <td>${esc(t.afiliacion_afp||'—')}</td><td>${esc(t.sistema_salud||'—')}</td><td>${t.plan_isapre_uf ? String(t.plan_isapre_uf).replace('.', ',') : '—'}</td>
+        <td>${fmt(t.fecha_ingreso)}</td>
+        ${_loteDesdeArchivo ? `<td>${esc((empresas_propias.find(e => e.id === t.empresa_propia_id) || {}).nombre || '—')}</td><td>${esc(t.funcion_cargo || '—')}</td>` : ''}
+        <td>${esc(t.tipo_doc_migratorio||'—')}</td><td>${esc(t.num_doc_migratorio||'—')}</td>
+        <td>${estMig ? `<span style="color:${estMig.color};font-weight:700;">${estMig.texto}</span>` : '—'}</td>
+      </tr>`;
+    }
+    const nom = [c['Nombres'] || c['Nombre'], c['Apellido Paterno'], c['Apellido Materno']].filter(Boolean).join(' ');
+    return `<tr class="prev-error">
+      <td>${f.fila}</td><td>${pill}</td>
+      <td class="rut-mono">${esc(crudo(c['RUT'] || c['Rut']))}</td><td><strong>${esc(nom || '—')}</strong>${notas}</td><td>${esc(crudo(c['Nacionalidad']))}</td>
+      <td>${esc(crudo(c['Fecha Nacimiento']))}</td><td>${esc(crudo(c['Sexo']))}</td><td>${esc(crudo(c['Estado Civil']))}</td>
+      <td>${esc(crudo(c['Domicilio']))}</td><td>${esc(crudo(c['Correo']))}</td><td>${esc(crudo(c['AFP']))}</td><td>${esc(crudo(c['Salud']))}</td><td>${esc(crudo(c['Plan Isapre (UF)']))}</td>
+      <td>${esc(crudo(c['Fecha Ingreso']))}</td>
+      ${_loteDesdeArchivo ? `<td>${esc(crudo(String(c['Empresa Contratista'] || '').split(' · ')[0]))}</td><td>${esc(crudo(c['Cargo']))}</td>` : ''}
+      <td>${esc(crudo(c['Situación Migratoria']))}</td><td>${esc(crudo(c['N° Pasaporte o Comprobante']))}</td><td>${esc(crudo(c['Fecha Venc. Documento']))}</td>
+    </tr>`;
+  }).join('');
+
+  const nOk = datosExcel.length, nErr = errores.length, nAdv = new Set(advertencias.map(a => a.fila)).size;
+  let countMsg = `${nOk} trabajador${nOk!==1?'es':''} listo${nOk!==1?'s':''}`;
+  if(nErr) countMsg += ` · ${nErr} fila${nErr!==1?'s':''} con error`;
+  if(nAdv) countMsg += ` · ${nAdv} para revisar`;
+  document.getElementById('preview-count').textContent = countMsg;
+  document.getElementById('seccion-preview').style.display = 'block';
+  _renderAvisosImportacion(errores, advertencias);
+  const bloqueLote = document.getElementById('bloque-lote-encabezado');
+  if(bloqueLote) bloqueLote.style.display = _loteDesdeArchivo ? 'none' : '';
+  const bloqueo = document.getElementById('masivo-bloqueo');
+  if(bloqueo){
+    bloqueo.style.display = nErr ? 'flex' : 'none';
+    const txt = document.getElementById('masivo-bloqueo-texto');
+    if(txt) txt.innerHTML = `<strong>Hay ${nErr} fila${nErr!==1?'s':''} con error.</strong> Descarga la planilla con los errores, corrígela y vuelve a subirla. No se importa nada hasta que el archivo esté sin errores.`;
+  }
+  // El recuadro de carga se oculta: queda una barra con el archivo y "Cambiar archivo"
+  const carga = document.getElementById('masivo-carga'), barra = document.getElementById('masivo-archivo-barra');
+  if(carga) carga.style.display = 'none';
+  if(barra){ barra.style.display = 'flex'; const n = document.getElementById('masivo-archivo-nombre'); if(n) n.textContent = _nombreArchivoExcel || 'archivo'; }
+  _actualizarEstadoLote();
+}
+
+/* Vuelve a mostrar el recuadro de carga (Cancelar, Cambiar archivo o después de importar). */
+function _mostrarCargaMasiva(){
+  const carga = document.getElementById('masivo-carga'), barra = document.getElementById('masivo-archivo-barra');
+  if(carga) carga.style.display = '';
+  if(barra) barra.style.display = 'none';
+  const bloqueo = document.getElementById('masivo-bloqueo'); if(bloqueo) bloqueo.style.display = 'none';
+  _filasPreviewExcel = [];
+}
+function cambiarArchivoMasivo(){
+  cancelarMasivo();
+  document.getElementById('archivo-excel')?.click();
+}
+
 function _renderAvisosImportacion(errores, advertencias){
   const cont = document.getElementById('preview-avisos');
   if(!cont) return;
 
   if(!errores.length && !advertencias.length){ cont.innerHTML = ''; return; }
 
+  // ✅ 20-12-2026 — estilo suave: fondo blanco, línea de color a la izquierda; solo la fila y el error en color.
+  const bloque = (lista, tipo, titulo) => `<div class="prev-avisos prev-avisos-${tipo}">
+      <div class="prev-avisos-tit">${titulo}</div>
+      ${lista.map(e => `<div class="prev-aviso-item"><span class="prev-aviso-fila">Fila ${e.fila}${e.nombre ? ` · ${e.nombre}` : ''}:</span> <span class="prev-aviso-msj">${e.mensaje}</span><div class="prev-aviso-corr">${e.correccion}</div></div>`).join('')}
+    </div>`;
   let html = '';
-  if(errores.length){
-    html += `<div style="background:#FEF2F2;border:1px solid #FCA5A5;border-radius:8px;padding:10px 14px;margin-bottom:8px;">
-      <div style="font-size:13px;font-weight:700;color:#991B1B;margin-bottom:6px;">
-        <i class="ti ti-alert-triangle"></i> ${errores.length} fila${errores.length!==1?'s':''} con error — no se importar${errores.length!==1?'án':'á'}
-      </div>
-      ${errores.map(e => `<div style="font-size:12px;color:#7F1D1D;padding:4px 0;border-top:1px solid #FECACA;">
-        <strong>Fila ${e.fila}${e.nombre?` (${e.nombre})`:''}:</strong> ${e.mensaje}<br>
-        <span style="color:#B91C1C;">→ ${e.correccion}</span>
-      </div>`).join('')}
-    </div>`;
-  }
-  if(advertencias.length){
-    html += `<div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:10px 14px;">
-      <div style="font-size:13px;font-weight:700;color:#92400E;margin-bottom:6px;">
-        <i class="ti ti-info-circle"></i> ${advertencias.length} aviso${advertencias.length!==1?'s':''} — se importar${advertencias.length!==1?'án':'á'} igual, pero revisa esto
-      </div>
-      ${advertencias.map(a => `<div style="font-size:12px;color:#78350F;padding:4px 0;border-top:1px solid #FDE68A;">
-        <strong>Fila ${a.fila}${a.nombre?` (${a.nombre})`:''}:</strong> ${a.mensaje}<br>
-        <span style="color:#92400E;">→ ${a.correccion}</span>
-      </div>`).join('')}
-    </div>`;
-  }
+  if(errores.length) html += bloque(errores, 'error', `<i class="ti ti-alert-triangle"></i> ${errores.length} fila${errores.length!==1?'s':''} con error`);
+  if(advertencias.length) html += bloque(advertencias, 'adv', `<i class="ti ti-info-circle"></i> ${advertencias.length} aviso${advertencias.length!==1?'s':''} — no impiden importar, pero revísalo`);
   cont.innerHTML = html;
 }
 
@@ -1121,17 +1162,10 @@ function subirMasivo(){
   let   loteCargo         = _loteDesdeArchivo ? '' : document.getElementById('lote-cargo').value;
   if(loteCargo === 'otro') loteCargo = document.getElementById('lote-cargo-otro').value.trim();
 
-  // RP-013: si el archivo tiene filas con error, nunca se importa en silencio —
-  // se pide confirmación explícita indicando cuántos entran y cuántos se quedan fuera.
+  // ✅ 20-12-2026 — con errores no se importa nada (antes permitía una importación parcial)
   if((errores||[]).length){
-    const n = errores.length;
-    const ok = confirm(
-      `Este archivo tiene ${n} fila${n!==1?'s':''} con error.\n\n`+
-      `Se importarán los ${datosExcel.length} trabajador${datosExcel.length!==1?'es':''} válido${datosExcel.length!==1?'s':''}.\n`+
-      `${n} fila${n!==1?'s':''} con error NO se importará${n!==1?'n':''} — corrígelas y súbelas en un archivo aparte si quieres incluirlas.\n\n`+
-      `¿Continuar con la importación parcial?`
-    );
-    if(!ok) return;
+    toast(`⚠️ Hay ${errores.length} fila${errores.length!==1?'s':''} con error: descarga la planilla con los errores, corrígela y vuelve a subirla`, 'error');
+    return;
   }
 
   // Guardamos el encabezado validado para usarlo al confirmar — los
@@ -1221,7 +1255,7 @@ function confirmarImportacionMasiva(){
     // neutral con dos botones explícitos en vez de una sola salida
     // ("Deshacer") sin forma de decir "está todo bien".
     document.getElementById('lote-aviso-texto').textContent =
-      `${rutsImportados.length} trabajador${rutsImportados.length!==1?'es':''} importado${rutsImportados.length!==1?'s':''} como ${loteCargo} — ¿quedó todo correcto?`;
+      `${rutsImportados.length} trabajador${rutsImportados.length!==1?'es':''} importado${rutsImportados.length!==1?'s':''} ${_loteDesdeArchivo ? 'con la empresa y el cargo de su fila' : 'como ' + loteCargo} — ¿quedó todo correcto?`;
   }
 
   datosExcel = [];
@@ -1231,6 +1265,7 @@ function confirmarImportacionMasiva(){
   document.getElementById('archivo-excel').value = '';
   const avisos = document.getElementById('preview-avisos');
   if(avisos) avisos.innerHTML = '';
+  _mostrarCargaMasiva();
   // Limpiar el encabezado para el próximo archivo, evita arrastrar por
   // error la Empresa/Cargo de un lote anterior a uno nuevo.
   const selEp = document.getElementById('lote-empresa-propia');
@@ -1275,6 +1310,7 @@ function deshacerUltimaImportacionMasiva(){
 }
 
 function cancelarMasivo(){
+  _mostrarCargaMasiva();
   datosExcel = [];
   errores = [];
   advertencias = [];
