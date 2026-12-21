@@ -2948,18 +2948,20 @@
   </div>
   <!-- MODAL CONFIRMACIÓN — Registro Masivo -->
   <div id="modal-confirmacion-registro-masivo" class="modal-overlay">
-    <div style="background:#fff;border-radius:14px;padding:24px;width:440px;max-width:96vw;">
-      <div style="font-size:16px;font-weight:700;margin-bottom:12px;">Revise la información antes de continuar</div>
-      <div style="display:grid;gap:6px;font-size:13px;background:var(--gris-bg);border-radius:8px;padding:10px 12px;margin-bottom:12px;">
-        <div>• <span style="color:var(--texto3);">Empresa:</span> <strong id="conf-reg-masivo-empresa"></strong></div>
-        <div>• <span style="color:var(--texto3);">Cargo:</span> <strong id="conf-reg-masivo-cargo"></strong></div>
-        <div>• <span style="color:var(--texto3);">Trabajadores:</span> <strong id="conf-reg-masivo-total"></strong></div>
+    <!-- ✅ 20-12-2026 — más grande y con el detalle por empresa -->
+    <div style="background:#fff;border-radius:14px;padding:26px 28px;width:720px;max-width:96vw;max-height:92vh;overflow-y:auto;">
+      <div style="font-size:19px;font-weight:700;margin-bottom:6px;">Revisa antes de importar</div>
+      <p style="font-size:15px;color:var(--t-tinta-2);margin:0 0 14px;">Se van a registrar <strong id="conf-reg-masivo-total" style="color:var(--t-tinta);"></strong> trabajadores.</p>
+      <div id="conf-reg-masivo-detalle" style="margin-bottom:14px;"></div>
+      <div id="conf-reg-masivo-resumen" style="display:grid;gap:8px;font-size:15px;background:var(--t-fondo-2);border-radius:8px;padding:12px 14px;margin-bottom:14px;">
+        <div><span style="color:var(--t-tinta-2);">Empresa:</span> <strong id="conf-reg-masivo-empresa"></strong></div>
+        <div><span style="color:var(--t-tinta-2);">Cargo:</span> <strong id="conf-reg-masivo-cargo"></strong></div>
       </div>
-      <p style="font-size:13px;color:var(--texto2);margin-bottom:16px;" id="conf-reg-masivo-frase"></p>
-      <p style="font-size:13px;font-weight:600;margin-bottom:16px;">¿Desea continuar?</p>
-      <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button class="btn btn-secondary btn-sm" onclick="cerrarModalConfirmacionRegistroMasivo()">Cancelar</button>
-        <button class="btn btn-primary btn-sm" onclick="confirmarImportacionMasiva()"><i class="ti ti-cloud-upload"></i> Confirmar e importar</button>
+      <p style="font-size:14.5px;color:var(--t-tinta-2);margin-bottom:18px;" id="conf-reg-masivo-frase"></p>
+      <div style="display:flex;gap:10px;justify-content:flex-end;align-items:center;border-top:1px solid var(--t-linea);padding-top:14px;">
+        <span style="flex:1;font-size:15px;font-weight:700;">¿Quieres continuar?</span>
+        <button class="btn btn-secondary" onclick="cerrarModalConfirmacionRegistroMasivo()">Cancelar</button>
+        <button class="btn btn-primary" onclick="confirmarImportacionMasiva()"><i class="ti ti-cloud-upload"></i> Confirmar e importar</button>
       </div>
     </div>
   </div>

@@ -1221,8 +1221,22 @@ function abrirConfirmacionRegistroMasivo(){
       return Object.entries(m).map(([k, n]) => `${k} (${n})`).join(' · '); };
     document.getElementById('conf-reg-masivo-empresa').textContent = contar(t => { const e = empresas_propias.find(x => x.id === t.empresa_propia_id); return e?.nombre || e?.razon_social || '—'; });
     document.getElementById('conf-reg-masivo-cargo').textContent   = contar(t => t.funcion_cargo || '—');
+    // Detalle por empresa: cuántos y con qué cargos
+    const porEmp = {};
+    datosExcel.forEach(t => { (porEmp[t.empresa_propia_id] = porEmp[t.empresa_propia_id] || []).push(t); });
+    document.getElementById('conf-reg-masivo-detalle').innerHTML = `<table class="tabla" style="font-size:15px;min-width:0;"><thead><tr><th>Empresa contratista</th><th style="text-align:center;">Trabajadores</th><th>Cargos</th></tr></thead><tbody>${
+      Object.entries(porEmp).map(([id, lista]) => {
+        const e = empresas_propias.find(x => x.id === id);
+        const cargos = {}; lista.forEach(t => { const c = t.funcion_cargo || '—'; cargos[c] = (cargos[c] || 0) + 1; });
+        return `<tr><td><strong>${e?.nombre || e?.razon_social || '—'}</strong></td><td style="text-align:center;font-weight:700;">${lista.length}</td><td style="white-space:normal;">${
+          Object.entries(cargos).sort((a, b) => b[1] - a[1]).map(([c, n]) => `<span class="pill-cero" style="display:inline-block;margin:2px 4px 2px 0;white-space:nowrap;color:var(--t-tinta);">${c} · ${n}</span>`).join('')}</td></tr>`;
+      }).join('')}</tbody></table>`;
+    document.getElementById('conf-reg-masivo-detalle').style.display = '';
+    document.getElementById('conf-reg-masivo-resumen').style.display = 'none';
     document.getElementById('conf-reg-masivo-frase').textContent   = 'Cada trabajador queda con la empresa y el cargo indicados en su fila del Excel.';
   } else {
+    document.getElementById('conf-reg-masivo-detalle').style.display = 'none';
+    document.getElementById('conf-reg-masivo-resumen').style.display = '';
     document.getElementById('conf-reg-masivo-empresa').textContent = epObj?.nombre || epObj?.razon_social || '—';
     document.getElementById('conf-reg-masivo-cargo').textContent   = _loteCargoPendiente || '—';
     document.getElementById('conf-reg-masivo-frase').textContent   =
