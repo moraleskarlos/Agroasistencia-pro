@@ -60,6 +60,9 @@
   .listo h1{font-size:22px;margin:10px 0 6px}
   .barra{height:8px;background:var(--t-fondo-2);border-radius:99px;overflow:hidden;margin-top:10px}
   .barra div{height:100%;width:0;background:var(--t-acento);transition:width .2s}
+  .nota{font-size:13.5px;color:var(--t-aviso);font-weight:700;margin-top:5px}
+  .nota.mal{color:var(--t-peligro)}
+  .nota button{margin-left:6px;padding:3px 10px;border-radius:8px;border:1.5px solid var(--t-campo);background:#fff;font-size:14px;font-weight:700}
 </style>
 </head>
 <body>
@@ -141,7 +144,7 @@
       </div>
       <div class="grupo oculto" id="g-plan">
         <label class="et" for="f-plan">Plan de tu Isapre (UF)</label>
-        <input class="campo" id="f-plan" inputmode="decimal" placeholder="Ej: 3,5">
+        <input class="campo" id="f-plan" inputmode="decimal" placeholder="Ej: 3,5" onblur="ordenarPlanCampo(this)">
         <div class="ayuda">Aparece en tu contrato con la Isapre. Si no lo sabes, déjalo vacío.</div>
       </div>
     </div>
@@ -233,6 +236,41 @@ function nombrePropio(t){
   return String(t||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('es-CL').split(' ').map((w,i) =>
     (i>0 && ['de','del','la','las','los','y','e'].includes(w)) ? w : w.charAt(0).toLocaleUpperCase('es-CL') + w.slice(1)).join(' ');
 }
+/* Reglas de nombres (las mismas de la ficha del sistema) */
+const sinLetras = t => !!String(t||'').trim() && !/^[\p{L}\p{M}' -]+$/u.test(String(t).trim());
+const CONECT = ['de','del','la','las','los','san','santa','da','das','do','dos','van','von','di','mc','y','e'];
+const dosApellidos = t => { const p = String(t||'').trim().toLowerCase().split(/\s+/).filter(Boolean); return p.length >= 2 && !String(t).includes('-') && !p.some(w => CONECT.includes(w)); };
+function nota(id, html, mal){
+  const el = $(id); let n = el.parentElement.querySelector(':scope > .nota');
+  if(!html){ if(n) n.remove(); return; }
+  if(!n){ n = document.createElement('div'); n.className = 'nota'; el.insertAdjacentElement('afterend', n); }
+  n.classList.toggle('mal', !!mal);
+  if(n.dataset.html !== html){ n.dataset.html = html; n.innerHTML = html; }  // no re-dibujar: si no, se pierde el clic en "Separar"
+}
+function revisarNombres(){
+  const solo = 'Solo letras: sin números ni símbolos.';
+  const nom = $('f-nombres').value, pat = $('f-paterno').value, mat = $('f-materno').value;
+  nota('f-nombres', sinLetras(nom) ? solo : (nom.trim().split(/\s+/).filter(Boolean).length >= 4 ? '¿Escribiste también tus apellidos? Van en los campos de abajo.' : ''), sinLetras(nom));
+  nota('f-paterno', sinLetras(pat) ? solo : (dosApellidos(pat) ? `¿Son tus dos apellidos? El materno va en su campo.${!mat.trim() ? ' <button type="button" onclick="separarApellidos()">Separar</button>' : ''}` : ''), sinLetras(pat));
+  nota('f-materno', sinLetras(mat) ? solo : (dosApellidos(mat) ? '¿Escribiste dos apellidos aquí?' : ''), sinLetras(mat));
+}
+function separarApellidos(){
+  const p = $('f-paterno').value.trim().split(/\s+/);
+  if(p.length < 2) return;
+  $('f-paterno').value = p[0]; $('f-materno').value = p.slice(1).join(' ');
+  revisarNombres();
+}
+['f-nombres','f-paterno','f-materno'].forEach(id => $(id).addEventListener('blur', revisarNombres));
+/* Plan: "35" → 3,5 · "225" → 2,25 · "12" → 12 */
+function planUF(v){
+  let t = String(v||'').trim().replace(/\s|UF/gi,'');
+  if(!t) return null;
+  if(/^\d+$/.test(t)){ let L = t.length; while(L > 1 && parseFloat(t.slice(0,L)+'.'+t.slice(L)) > 20) L--; t = t.slice(0,L)+'.'+t.slice(L); }
+  else t = t.replace(',', '.');
+  const n = parseFloat(t); return isNaN(n) || n <= 0 ? null : Math.round(n*1000)/1000;
+}
+function ordenarPlanCampo(el){ const n = planUF(el.value); if(n !== null) el.value = String(n).replace('.', ','); }
+
 function edad(fecha){
   const n = new Date(fecha + 'T12:00:00'), h = new Date();
   let e = h.getFullYear() - n.getFullYear();
@@ -334,7 +372,7 @@ function _leer(){
     afiliacion_afp: $('f-afp').value,
     sistema_salud: salud,
     isapre_nombre: salud.toLowerCase().includes('isapre') ? salud : null,
-    plan_isapre_uf: salud.toLowerCase().includes('isapre') ? (parseFloat($('f-plan').value.replace(',','.')) || null) : null,
+    plan_isapre_uf: salud.toLowerCase().includes('isapre') ? planUF($('f-plan').value) : null,
     tipo_doc_migratorio: tipo || null,
     num_doc_migratorio: (tipo === 'Documento en trámite' || tipo === 'Otro') ? $('f-num-doc').value.trim() : null,
     fecha_venc_migratorio: (tipo && tipo !== 'Residencia Definitiva') ? ($('f-venc').value || null) : null,
@@ -346,6 +384,8 @@ async function enviarFicha(ev){
   if(!rutValido(d.rut)) return _error('El RUT no es válido. Revísalo (con guion y dígito verificador).', 'f-rut');
   if(!d.nombres) return _error('Escribe tus nombres.', 'f-nombres');
   if(!d.apellido_paterno) return _error('Escribe tu apellido paterno.', 'f-paterno');
+  for(const [id, v] of [['f-nombres', d.nombres], ['f-paterno', d.apellido_paterno], ['f-materno', d.apellido_materno]])
+    if(sinLetras(v)) return _error('Los nombres y apellidos solo pueden tener letras (sin números ni símbolos).', id);
   if(!d.fecha_nacimiento) return _error('Indica tu fecha de nacimiento.', 'f-nac');
   const e = edad(d.fecha_nacimiento);
   if(isNaN(e) || e > 100 || e < 0) return _error('La fecha de nacimiento no es válida.', 'f-nac');

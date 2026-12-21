@@ -370,3 +370,5 @@ thead .plan-nom{z-index:3}
 
 /* Aviso bajo un campo con formato automático (comuna no reconocida) */
 .fmt-aviso{margin-top:4px;font-size:13px;color:var(--t-aviso);font-weight:700}
+.fmt-aviso-error{color:var(--t-peligro)}
+.fmt-aviso.info{color:var(--t-tinta-2);font-weight:400}

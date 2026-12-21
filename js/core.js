@@ -915,3 +915,95 @@ document.addEventListener('focusin', e => {
   }
 });
 document.addEventListener('focusout', e => { if(e.target?.dataset?.fmt) formatearCampoTexto(e.target); });
+
+/* ════════════════════════════════════════════════════════
+   ✅ 20-12-2026 — REGLAS DE NOMBRES Y PLAN ISAPRE
+   Las usan la ficha, el formulario QR y la carga por Excel.
+   ════════════════════════════════════════════════════════ */
+/* Solo letras (con tildes, ñ, ü…), espacios, guion y apóstrofo. */
+function nombreConCaracteresInvalidos(txt){
+  return !!String(txt || '').trim() && !/^[\p{L}\p{M}' -]+$/u.test(String(txt).trim());
+}
+/* Conectores de apellidos compuestos: De la Fuente, San Martín, Del Río… */
+const _CONECTORES_APELLIDO = ['de','del','la','las','los','san','santa','da','das','do','dos','van','von','di','mc','y','e'];
+/* true si el campo de apellido parece traer DOS apellidos ("Pérez Soto"). */
+function pareceDosApellidos(txt){
+  const p = String(txt || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if(p.length < 2 || String(txt).includes('-')) return false;
+  return !p.some(w => _CONECTORES_APELLIDO.includes(w));
+}
+/* Plan Isapre en UF: "35" → 3.5 · "225" → 2.25 · "3,5" / "3.5" → 3.5 · "12" → 12.
+   Si viene solo con números y pasa de 20 UF (plan muy raro), se corre la coma. */
+function ordenarPlanUF(v){
+  if(v === null || v === undefined || v === '') return null;
+  if(typeof v === 'number') v = String(v);
+  let t = String(v).trim().replace(/\s|UF/gi, '');
+  if(!t) return null;
+  if(/^\d+$/.test(t)){
+    let L = t.length;
+    while(L > 1 && parseFloat(t.slice(0, L) + '.' + t.slice(L)) > 20) L--;
+    t = t.slice(0, L) + '.' + t.slice(L);
+  } else t = t.replace(',', '.');
+  const n = parseFloat(t);
+  return isNaN(n) || n <= 0 ? null : Math.round(n * 1000) / 1000;
+}
+function _ufReferencia(){
+  if(typeof indicadores === 'undefined' || !indicadores.length) return null;
+  const ult = [...indicadores].filter(i => i.uf).sort((a, b) => b.periodo.localeCompare(a.periodo))[0];
+  return ult ? { uf: ult.uf, periodo: ult.periodo } : null;
+}
+/* Avisos bajo los campos de nombre de la ficha (no bloquean, salvo caracteres). */
+function _avisoCampo(input, html, tipo){
+  let av = input.parentElement?.querySelector(':scope > .fmt-aviso');
+  if(!html){ if(av) av.remove(); return; }
+  if(!av){ av = document.createElement('div'); av.className = 'fmt-aviso'; input.insertAdjacentElement('afterend', av); }
+  av.classList.toggle('fmt-aviso-error', tipo === 'error');
+  av.classList.toggle('info', tipo === 'info');
+  if(av.dataset.html !== html){ av.dataset.html = html; av.innerHTML = html; }  // no re-dibujar: si no, se pierde el clic en "Separar"
+}
+function revisarCamposNombreFicha(){
+  const nom = document.getElementById('m-nombres'), pat = document.getElementById('m-ap-paterno'), mat = document.getElementById('m-ap-materno');
+  const malos = 'Solo letras: sin números ni símbolos.';
+  if(nom){
+    const palabras = nom.value.trim().split(/\s+/).filter(Boolean).length;
+    _avisoCampo(nom, nombreConCaracteresInvalidos(nom.value) ? malos
+      : palabras >= 4 ? '¿Escribiste también los apellidos? Van en sus propios campos.' : '', nombreConCaracteresInvalidos(nom.value) ? 'error' : '');
+  }
+  if(pat){
+    const dos = pareceDosApellidos(pat.value);
+    _avisoCampo(pat, nombreConCaracteresInvalidos(pat.value) ? malos
+      : dos ? `¿Escribiste los dos apellidos aquí? El materno va en su campo.${mat && !mat.value.trim() ? ' <button type="button" class="btn btn-secondary btn-sm" style="margin-left:6px;padding:2px 10px;" onclick="separarApellidosFicha()">Separar</button>' : ''}` : '',
+      nombreConCaracteresInvalidos(pat.value) ? 'error' : '');
+  }
+  if(mat){
+    _avisoCampo(mat, nombreConCaracteresInvalidos(mat.value) ? malos
+      : pareceDosApellidos(mat.value) ? '¿Escribiste dos apellidos aquí? Revisa que sea solo el materno.' : '', nombreConCaracteresInvalidos(mat.value) ? 'error' : '');
+  }
+}
+/* "Pérez Soto" en el paterno → paterno "Pérez", materno "Soto". */
+function separarApellidosFicha(){
+  const pat = document.getElementById('m-ap-paterno'), mat = document.getElementById('m-ap-materno');
+  if(!pat || !mat) return;
+  const p = pat.value.trim().split(/\s+/);
+  if(p.length < 2) return;
+  pat.value = p[0]; mat.value = p.slice(1).join(' ');
+  if(typeof _componerNombreFicha === 'function') _componerNombreFicha();
+  revisarCamposNombreFicha();
+}
+/* Plan pactado en la ficha: coma automática y equivalente en pesos. */
+function revisarPlanFicha(){
+  const el = document.getElementById('m-plan-isapre');
+  if(!el) return;
+  const n = ordenarPlanUF(el.value);
+  if(el.value.trim() && n !== null) el.value = String(n).replace('.', ',');
+  const ref = _ufReferencia();
+  _avisoCampo(el, !el.value.trim() ? ''
+    : n === null ? 'Escribe el plan en UF, por ejemplo 3,5.'
+    : ref ? `${String(n).replace('.', ',')} UF ≈ $${Math.round(n * ref.uf).toLocaleString('es-CL')} (UF de ${getNombreMes ? getNombreMes(ref.periodo) : ref.periodo})` : '',
+    n === null ? 'error' : 'info');
+}
+document.addEventListener('focusout', e => {
+  const id = e.target?.id;
+  if(id === 'm-nombres' || id === 'm-ap-paterno' || id === 'm-ap-materno') setTimeout(revisarCamposNombreFicha, 0);
+  if(id === 'm-plan-isapre') revisarPlanFicha();
+});

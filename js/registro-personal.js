@@ -202,6 +202,9 @@ function validarFormularioTrabajador(datos, idOriginal){
   }
 
   if(!datos.nombres) return { ok:false, mensaje:'Ingresa los nombres del trabajador' };
+  // ✅ 20-12-2026 — nombres y apellidos solo con letras
+  if([datos.nombres, datos.apellido_paterno, datos.apellido_materno].some(nombreConCaracteresInvalidos))
+    return { ok:false, mensaje:'Los nombres y apellidos solo pueden tener letras (sin números ni símbolos)' };
   if(!datos.apellido_paterno) return { ok:false, mensaje:'Ingresa el apellido paterno del trabajador' };
   if(datos.sistema_salud === 'Isapre') return { ok:false, mensaje:'Elige el nombre de la Isapre en "Sistema de salud" (Previred y el LRE lo exigen)' };
   if(!datos.nombre) return { ok:false, mensaje:'Ingresa el nombre del trabajador' };
@@ -376,7 +379,7 @@ function cargarEnFormulario(t){
     selSalud.appendChild(o);
   }
   set('m-salud', salud);
-  set('m-plan-isapre', t.plan_isapre_uf || '');
+  set('m-plan-isapre', t.plan_isapre_uf ? String(t.plan_isapre_uf).replace('.', ',') : '');
   const chkPensionado = document.getElementById('m-pensionado-invalidez');
   if(chkPensionado) chkPensionado.checked = !!t.pensionado_invalidez_parcial;
   set('m-fecha-ingreso', t.fecha_ingreso);
@@ -529,7 +532,7 @@ function _leerDatosFormularioRegistro(){
     afiliacion_afp:    document.getElementById('m-afp').value,
     sistema_salud:     document.getElementById('m-salud').value,
     isapre_nombre:     esIsapre(document.getElementById('m-salud').value) && document.getElementById('m-salud').value !== 'Isapre' ? document.getElementById('m-salud').value : null,
-    plan_isapre_uf:    esIsapre(document.getElementById('m-salud').value) ? (parseFloat(String(document.getElementById('m-plan-isapre')?.value || '').replace(',', '.')) || null) : null,
+    plan_isapre_uf:    esIsapre(document.getElementById('m-salud').value) ? ordenarPlanUF(document.getElementById('m-plan-isapre')?.value) : null,
     pensionado_invalidez_parcial: document.getElementById('m-pensionado-invalidez')?.checked || false,
     empresa_propia_id: document.getElementById('m-empresa-contratista')?.value || '',
     // Mandante eliminado de Registro Personal — se fija al generar el
@@ -866,6 +869,17 @@ function procesarExcel(event){
           errores.push({ fila, nombre, mensaje: !partes.nombres ? 'Faltan los Nombres' : 'Falta el Apellido Paterno', correccion:'Completa las columnas Nombres y Apellido Paterno (el materno es opcional).' });
           return;
         }
+        // ✅ 20-12-2026 — solo letras en nombres y apellidos; aviso si un campo trae dos apellidos
+        if([partes.nombres, partes.paterno, partes.materno].some(nombreConCaracteresInvalidos)){
+          errores.push({ fila, nombre, mensaje:'Nombres o apellidos con números o símbolos', correccion:'Deja solo letras en Nombres, Apellido Paterno y Apellido Materno.' });
+          return;
+        }
+        if(!partes.sugerido && pareceDosApellidos(partes.paterno))
+          advertencias.push({ fila, nombre, mensaje:`El Apellido Paterno trae dos palabras ("${partes.paterno}")`, correccion:'Si son los dos apellidos, pon el materno en su columna. Si es un apellido compuesto, está bien.' });
+        if(!partes.sugerido && pareceDosApellidos(partes.materno))
+          advertencias.push({ fila, nombre, mensaje:`El Apellido Materno trae dos palabras ("${partes.materno}")`, correccion:'Revisa que sea solo el apellido materno.' });
+        if(txt('Nombres').split(/\s+/).filter(Boolean).length >= 4)
+          advertencias.push({ fila, nombre, mensaje:`Nombres con 4 o más palabras ("${partes.nombres}")`, correccion:'Revisa que no incluya los apellidos: van en sus propias columnas.' });
         if(partes.sugerido) advertencias.push({ fila, nombre, mensaje:`Apellidos separados automáticamente: ${partes.paterno}${partes.materno ? ' ' + partes.materno : ''}`, correccion:'Revísalos en la ficha del trabajador. La plantilla nueva trae columnas separadas para Nombres y Apellidos.' });
 
         const fecha_nacimiento = fmtFecha(row['Fecha Nacimiento'] || row['fecha_nacimiento']);
@@ -961,7 +975,7 @@ function procesarExcel(event){
           correo_electronico:correo_electronico,
           afiliacion_afp:    normalizar(row['AFP']  || row['afp'],   mapAfp),
           sistema_salud:     normalizar(row['Salud']|| row['salud'], mapSalud),
-          plan_isapre_uf:    parseFloat(String(row['Plan Isapre (UF)'] || '').replace(',', '.')) || null,
+          plan_isapre_uf:    ordenarPlanUF(row['Plan Isapre (UF)']),
           // Si es chileno, lo que venga en las columnas migratorias se ignora
           tipo_doc_migratorio:   esNacionalidadExtranjera(nacionalidad) ? (tipo_doc_migratorio || null) : null,
           num_doc_migratorio:    esNacionalidadExtranjera(nacionalidad) ? (num_doc_migratorio || null) : null,
