@@ -274,6 +274,14 @@ function validarFormularioTrabajador(datos, idOriginal){
     if(_fechaVencMigratorioObligatoria(datos.tipo_doc_migratorio) && !datos.fecha_venc_migratorio){
       return { ok:false, mensaje:'Ingresa la fecha de vencimiento del documento migratorio' };
     }
+    // ✅ 20-12-2026 — documento vencido: no se registra así. Al editar una ficha
+    // antigua solo bloquea si se está ingresando esa fecha (no por tocar otro dato).
+    const anterior = idOriginal ? trabajadores.find(t => t.id === idOriginal) : null;
+    if(datos.fecha_venc_migratorio && datos.tipo_doc_migratorio !== 'Documento en trámite'
+       && datos.fecha_venc_migratorio < hoyISO()
+       && (!anterior || anterior.fecha_venc_migratorio !== datos.fecha_venc_migratorio || anterior.tipo_doc_migratorio !== datos.tipo_doc_migratorio)){
+      return { ok:false, mensaje:`El documento migratorio venció el ${datos.fecha_venc_migratorio.split('-').reverse().join('-')}. Si está renovando, elige "Documento en trámite" y escribe el N° del comprobante; si ya lo renovó, pon la nueva fecha.` };
+    }
   }
 
   return { ok:true };
@@ -746,7 +754,7 @@ function _onCambioCargoLote(){
 
 function _actualizarEstadoLote(){
   const btn = document.getElementById('btn-subir-masivo');
-  if(btn) btn.disabled = !(_loteCompleto() && datosExcel.length && !(errores || []).length);
+  if(btn) btn.disabled = !(_loteCompleto() && datosExcel.length && !(errores || []).length && !(advertencias || []).length);
 }
 
 function _clickZonaDropExcel(){
@@ -757,6 +765,283 @@ function _clickZonaDropExcel(){
    para la tabla de vista previa y la "planilla con errores". */
 let _filasPreviewExcel = [];
 let _nombreArchivoExcel = '';
+
+/* ✅ 20-12-2026 — Validación de TODAS las filas (antes vivía dentro de
+   procesarExcel). Se vuelve a correr cada vez que se corrige, confirma o
+   quita una fila desde la vista previa, así las reglas son siempre las mismas. */
+let _rowsExcelCrudos = [];
+let _avisosConfirmados = new Set();
+function _validarFilasExcel(){
+  const rows = _rowsExcelCrudos;
+  const _empresasActivas = (empresas_propias || []).filter(e => e.estado !== 'inactivo');
+  const _buscarEmpresaPropia = txt => {
+    const v = String(txt || '').trim().toLowerCase();
+    if(!v) return null;
+    return _empresasActivas.find(e => {
+      const rut = (e.rut || '').toLowerCase();
+      return (rut && v.includes(rut)) || [e.nombre, e.razon_social].filter(Boolean).some(n => n.toLowerCase() === v || v.startsWith(n.toLowerCase() + ' ·'));
+    }) || null;
+  };
+
+  // ✅ Opción B (carga masiva): el Excel se valida completo ANTES de
+  // pedir Empresa Contratista y Cargo — ese encabezado se pide recién
+  // al final, dentro de la previsualización (ver subirMasivo()).
+  // Mandante eliminado del encabezado — se define en Contratos.
+
+  const norm = v => (v||'').toString().trim()
+    .toLowerCase().replace(/^\w/, c => c.toUpperCase());
+
+  const mapNac   = {'chilena':'Chileno','haitiana':'Haitiano','colombiana':'Colombiano','venezolana':'Venezolano','peruana':'Peruano','boliviana':'Boliviano','argentina':'Argentino','ecuatoriana':'Ecuatoriano','paraguaya':'Paraguayo','paraguayo':'Paraguayo','otra':'Otro','chileno':'Chileno','colombiano':'Colombiano','peruano':'Peruano','boliviano':'Boliviano','venezolano':'Venezolano','ecuatoriano':'Ecuatoriano','haitiano':'Haitiano','argentino':'Argentino','otro':'Otro'};
+  const mapCivil = {'soltero':'Soltero','soltera':'Soltera','casado':'Casado','casada':'Casada','divorciado':'Divorciado','divorciada':'Divorciada','viudo':'Viudo','viuda':'Viuda','conviviente':'Conviviente'};
+  const mapSexo  = {'hombre':'Hombre','masculino':'Hombre','m':'Hombre','mujer':'Mujer','femenino':'Mujer','f':'Mujer'};
+  const mapAfp   = {'habitat':'Habitat','provida':'Provida','capital':'Capital','cuprum':'Cuprum','planvital':'Planvital','modelo':'Modelo','uno':'Uno','no cotiza':'No cotiza'};
+  const mapSalud = {'fonasa':'Fonasa','banmedica':'Isapre Banm\u00e9dica','cruz blanca':'Isapre Cruz Blanca','colmena':'Isapre Colmena','consalud':'Isapre Consalud','esencial':'Isapre Esencial','vida tres':'Isapre Vida Tres','isapre banmedica':'Isapre Banm\u00e9dica','isapre cruz blanca':'Isapre Cruz Blanca','isapre colmena':'Isapre Colmena','isapre consalud':'Isapre Consalud'};
+
+  (typeof PREVIRED_ISAPRES !== 'undefined' ? PREVIRED_ISAPRES : []).forEach(n => { mapSalud[n.toLowerCase()] = n; mapSalud[n.toLowerCase().replace(/^isapre /,'')] = n; });
+
+  const normalizar = (val, mapa) => {
+    const key = (val||'').toString().trim().toLowerCase();
+    return mapa[key] || norm(val);
+  };
+
+  const fmtFecha = v => {
+    if(!v) return null;
+    if(v instanceof Date) return fechaDesdeDate(v);
+    const str = v.toString().trim();
+    if(!str) return null;
+    // ✅ NUEVO — acepta también DD-MM-AAAA / DD/MM/AAAA (el formato
+    // que se usa día a día en Chile), sin ambigüedad posible: el
+    // año siempre tiene 4 dígitos, y ni el día ni el mes llegan
+    // nunca a 4 — así que no hay forma de confundirlos, sea cual
+    // sea el orden en que vengan. Si ya viene en AAAA-MM-DD (el
+    // formato esperado) se deja igual, sin tocar nada.
+    if(/^\d{4}-\d{1,2}-\d{1,2}$/.test(str)) return str;
+    const ddmmaaaa = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+    if(ddmmaaaa){
+      const [, dd, mm, aaaa] = ddmmaaaa;
+      return `${aaaa}-${mm.padStart(2,'0')}-${dd.padStart(2,'0')}`;
+    }
+    return str; // formato no reconocido — queda igual, la validación de abajo lo rechaza con su mensaje de siempre
+  };
+
+  datosExcel = [];
+  errores = [];
+  advertencias = [];
+  const rutsVistosEnArchivo = new Set();
+  const trabPorFila = {};
+
+  rows.forEach((row, i) => {
+    const fila   = i + 2;
+    if(row.__quitada) return;   // quitada desde la vista previa
+    const rut    = (row['RUT'] || row['Rut'] || row['rut'] || '').toString().trim();
+    // ✅ 20-12-2026 — plantilla nueva: Nombres / Apellido Paterno / Apellido Materno.
+    // Plantilla antigua: un solo "Nombre" → los apellidos se separan solos (con aviso).
+    const txt = k => (row[k] || '').toString().trim().replace(/\s+/g, ' ');
+    let partes;
+    if(txt('Nombres') || txt('Apellido Paterno')){
+      partes = { nombres: txt('Nombres'), paterno: txt('Apellido Paterno'), materno: txt('Apellido Materno'), sugerido: false };
+    } else {
+      partes = partesNombreTrabajador({ nombre: txt('Nombre') || txt('NOMBRE') });
+    }
+    // ✅ 20-12-2026 — "JUAN PÉREZ" o "juan pérez" → "Juan Pérez"
+    partes.nombres = formatoNombrePropio(partes.nombres);
+    partes.paterno = formatoNombrePropio(partes.paterno);
+    partes.materno = formatoNombrePropio(partes.materno);
+    const nombre = [partes.nombres, partes.paterno, partes.materno].filter(Boolean).join(' ');
+
+    if(!rut || !nombre){
+      errores.push({ fila, nombre: nombre||'(sin nombre)', mensaje:`Falta ${!rut&&!nombre?'RUT y Nombre':!rut?'el RUT':'el Nombre'}`, correccion:'Completa ambas columnas — son obligatorias para poder crear el registro.' });
+      return;
+    }
+    if(!validarRUT(rut)){
+      errores.push({ fila, nombre, mensaje:`RUT "${rut}" inválido`, correccion:'Revisa el dígito verificador (después del guion). Ej: 12.345.678-5.' });
+      return;
+    }
+    const yaExiste = trabajadores.find(t => t.rut === rut);
+    if(yaExiste){
+      errores.push({ fila, nombre, mensaje:`El RUT "${rut}" ya está registrado (${yaExiste.nombre})`, correccion:'Esta fila no se importará para evitar sobrescribir al trabajador existente. Si necesitas actualizar sus datos, hazlo desde "Trabajadores" → "Editar ficha".' });
+      return;
+    }
+    if(rutsVistosEnArchivo.has(rut)){
+      errores.push({ fila, nombre, mensaje:`El RUT "${rut}" está repetido dentro de este mismo archivo`, correccion:'Deja una sola fila por trabajador en el Excel y vuelve a subirlo.' });
+      return;
+    }
+    rutsVistosEnArchivo.add(rut);
+    if(!partes.nombres || !partes.paterno){
+      errores.push({ fila, nombre, mensaje: !partes.nombres ? 'Faltan los Nombres' : 'Falta el Apellido Paterno', correccion:'Completa las columnas Nombres y Apellido Paterno (el materno es opcional).' });
+      return;
+    }
+    // ✅ 20-12-2026 — solo letras en nombres y apellidos; aviso si un campo trae dos apellidos
+    if([partes.nombres, partes.paterno, partes.materno].some(nombreConCaracteresInvalidos)){
+      errores.push({ fila, nombre, mensaje:'Nombres o apellidos con números o símbolos', correccion:'Deja solo letras en Nombres, Apellido Paterno y Apellido Materno.' });
+      return;
+    }
+    if(!partes.sugerido && pareceDosApellidos(partes.paterno))
+      advertencias.push({ fila, nombre, mensaje:`El Apellido Paterno trae dos palabras ("${partes.paterno}")`, correccion:'Si son los dos apellidos, pon el materno en su columna. Si es un apellido compuesto, está bien.' });
+    if(!partes.sugerido && pareceDosApellidos(partes.materno))
+      advertencias.push({ fila, nombre, mensaje:`El Apellido Materno trae dos palabras ("${partes.materno}")`, correccion:'Revisa que sea solo el apellido materno.' });
+    if(txt('Nombres').split(/\s+/).filter(Boolean).length >= 4)
+      advertencias.push({ fila, nombre, mensaje:`Nombres con 4 o más palabras ("${partes.nombres}")`, correccion:'Revisa que no incluya los apellidos: van en sus propias columnas.' });
+    if(partes.sugerido) advertencias.push({ fila, nombre, mensaje:`Apellidos separados automáticamente: ${partes.paterno}${partes.materno ? ' ' + partes.materno : ''}`, correccion:'Revísalos en la ficha del trabajador. La plantilla nueva trae columnas separadas para Nombres y Apellidos.' });
+
+    const fecha_nacimiento = fmtFecha(row['Fecha Nacimiento'] || row['fecha_nacimiento']);
+    if(!fecha_nacimiento){
+      errores.push({ fila, nombre, mensaje:'Falta la Fecha de Nacimiento', correccion:'Completa la columna "Fecha Nacimiento" como día-mes-año (ej. 15-05-1990) — es obligatoria.' });
+      return;
+    }
+    const anioNac = parseInt(fecha_nacimiento.split('-')[0], 10);
+    if(String(anioNac).length !== 4 || anioNac < 1900 || anioNac > new Date().getFullYear()){
+      errores.push({ fila, nombre, mensaje:`Fecha de Nacimiento inválida ("${fecha_nacimiento}")`, correccion:'Revisa que el año tenga 4 dígitos y esté dentro de un rango válido (1900–hoy).' });
+      return;
+    }
+
+    // ✅ NUEVO — Restricción de edad (Hallazgo Grande #10), adaptada al
+    // import masivo: sin confirm() por fila (sería inmanejable con
+    // muchos trabajadores), en su lugar bloquea directo bajo 15 años,
+    // y deja advertencia (no bloquea) para 15-17 y mayores de 80.
+    // ✅ Corregido — reusa _calcularEdadDesde() (mismo bug de zona
+    // horaria que el registro individual, ya arreglado ahí).
+    const _edadBulk = _calcularEdadDesde(fecha_nacimiento);
+    if(_edadBulk < 15){
+      errores.push({ fila, nombre, mensaje:`El trabajador tendría ${_edadBulk} años — el Código del Trabajo (Art. 13) prohíbe contratar menores de 15 años`, correccion:'Verifica la Fecha de Nacimiento; si es correcta, esta persona no puede registrarse.' });
+      return;
+    }
+    if(_edadBulk < 18){
+      advertencias.push({ fila, nombre, mensaje:`Es menor de edad (${_edadBulk} años)`, correccion:'Requiere autorización expresa de padres/tutor y límites de horario según el Código del Trabajo (Art. 13-16) — verifícalo antes de asignarle contrato.' });
+    } else if(_edadBulk > 80){
+      advertencias.push({ fila, nombre, mensaje:`Tendría ${_edadBulk} años según la fecha ingresada`, correccion:'Verifica que la Fecha de Nacimiento no tenga un error de tipeo.' });
+    }
+
+    const fecha_ingreso = fmtFecha(row['Fecha Ingreso'] || row['fecha_ingreso']);
+    if(!fecha_ingreso){
+      errores.push({ fila, nombre, mensaje:'Falta la Fecha de Ingreso', correccion:'Completa la columna "Fecha Ingreso" como día-mes-año (ej. 02-11-2026) — es obligatoria.' });
+      return;
+    }
+
+    const nacionalidad = normalizar(row['Nacionalidad'] || row['NACIONALIDAD'], mapNac);
+    const tipo_doc_migratorio   = (row['Situación Migratoria'] || row['Tipo Doc. Migratorio'] || row['tipo_doc_migratorio'] || '').toString().trim();
+    // N° de pasaporte o comprobante: solo cuenta en "Documento en trámite" u "Otro" (19-12-2026)
+    const num_doc_crudo         = (row['N° Pasaporte o Comprobante'] || row['N° Doc. Migratorio'] || row['num_doc_migratorio'] || '').toString().trim();
+    const num_doc_migratorio    = docMigratorioPideNumero(tipo_doc_migratorio) ? num_doc_crudo : '';
+    const fecha_venc_migratorio = fmtFecha(row['Fecha Venc. Documento'] || row['fecha_venc_migratorio']);
+
+    if(esNacionalidadExtranjera(nacionalidad)){
+      // ✅ 20-12-2026 — documento vencido: no se puede registrar así
+      if(fecha_venc_migratorio && tipo_doc_migratorio !== 'Documento en trámite' && /^\d{4}-\d{2}-\d{2}$/.test(fecha_venc_migratorio) && fecha_venc_migratorio < hoyISO()){
+        errores.push({ fila, nombre, mensaje:`Documento migratorio vencido el ${fecha_venc_migratorio.split('-').reverse().join('-')}`, correccion:'Si está renovando, elige "Documento en trámite" y escribe el N° del comprobante. Si ya lo renovó, pon la nueva fecha de vencimiento.' });
+        return;
+      }
+      if(_fechaVencMigratorioObligatoria(tipo_doc_migratorio) && !fecha_venc_migratorio){
+        errores.push({ fila, nombre, mensaje:`Falta la fecha de vencimiento (obligatoria para "${tipo_doc_migratorio}")`, correccion:'Completa la columna "Fecha Venc. Documento" como día-mes-año (ej. 30-09-2027), o cambia la Situación Migratoria si no corresponde.' });
+        return;
+      }
+      if(!tipo_doc_migratorio){
+        advertencias.push({ fila, nombre, mensaje:'Trabajador extranjero sin Situación Migratoria indicada', correccion:'Completa la columna "Tipo Doc. Migratorio" cuando la tengas — mientras tanto se importará sin esa información.' });
+      } else if(_fechaVencMigratorioObligatoria(tipo_doc_migratorio) && !fecha_venc_migratorio){
+        // ✅ Corregido — antes avisaba "sin fecha de vencimiento" para
+        // CUALQUIER extranjero sin esa fecha, incluida Residencia
+        // Definitiva, que por diseño NO la necesita (ver
+        // _fechaVencMigratorioObligatoria) — generaba una advertencia
+        // confusa para un caso perfectamente correcto.
+        advertencias.push({ fila, nombre, mensaje:'Trabajador extranjero sin fecha de vencimiento de documento', correccion:'Agrega la fecha en la columna "Fecha Venc. Documento" — mientras falte, el semáforo de vencimiento no mostrará alertas para esta persona.' });
+      }
+    }
+
+    // RP-014: correo con formato inválido no bloquea la fila — se importa
+    // el trabajador igual, pero sin el correo, y queda como advertencia.
+    const correoRaw = (row['Correo'] || row['correo_electronico'] || '').toString().trim();
+    const correoValido = c => /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(c);
+    let correo_electronico = formatoCorreo(correoRaw);
+    if(correoRaw && !correoValido(correoRaw)){
+      advertencias.push({ fila, nombre, mensaje:`Correo "${correoRaw}" con formato inválido`, correccion:'No se importó ese correo (probablemente tiene tildes, ñ o espacios) — agrégalo manualmente después desde el formulario individual.' });
+      correo_electronico = '';
+    }
+    // ✅ 20-12-2026 — columna "No tiene correo" (Sí/No). Con la plantilla nueva el
+    // correo es obligatorio salvo "Sí"; con plantillas antiguas (sin la columna) solo avisa.
+    const tieneColSinCorreo = Object.prototype.hasOwnProperty.call(row, 'No tiene correo');
+    const sin_correo = !correo_electronico && /^s[ií]/i.test(String(row['No tiene correo'] || '').trim());
+    if(!correo_electronico && !sin_correo && !correoRaw){
+      if(tieneColSinCorreo){
+        errores.push({ fila, nombre, mensaje:'Falta el Correo', correccion:'Escribe el correo del trabajador, o elige "Sí" en la columna "No tiene correo".' });
+        return;
+      }
+      advertencias.push({ fila, nombre, mensaje:'Sin correo', correccion:'Agrégalo después en su ficha, o marca "El trabajador no tiene correo".' });
+    }
+
+    const sexoRaw = (row['Sexo'] || row['sexo'] || '').toString().trim().toLowerCase();
+    const sexo = mapSexo[sexoRaw] || '';
+    if(!sexo){
+      errores.push({ fila, nombre, mensaje:'Falta el Sexo (Hombre/Mujer)', correccion:'Completa la columna "Sexo" — es obligatoria.' });
+      return;
+    }
+
+    const civilBase = normalizar(row['Estado Civil'] || row['estado_civil'], mapCivil);
+    const filaCivil = ESTADO_CIVIL_PARES.find(p => p.includes(civilBase));
+    const estado_civil = filaCivil ? filaCivil[sexo === 'Mujer' ? 1 : 0] : civilBase;
+
+    const trabajador = {
+      id:                crypto.randomUUID(),
+      rut, nombre,
+      nombres:           partes.nombres,
+      apellido_paterno:  partes.paterno,
+      apellido_materno:  partes.materno,
+      nacionalidad,
+      fecha_nacimiento,
+      sexo,
+      estado_civil,
+      domicilio:         (row['Domicilio']  || '').toString().trim(),
+      correo_electronico:correo_electronico || null,
+      sin_correo,
+      afiliacion_afp:    normalizar(row['AFP']  || row['afp'],   mapAfp),
+      sistema_salud:     normalizar(row['Salud']|| row['salud'], mapSalud),
+      plan_isapre_uf:    ordenarPlanUF(row['Plan Isapre (UF)']),
+      // Si es chileno, lo que venga en las columnas migratorias se ignora
+      tipo_doc_migratorio:   esNacionalidadExtranjera(nacionalidad) ? (tipo_doc_migratorio || null) : null,
+      num_doc_migratorio:    esNacionalidadExtranjera(nacionalidad) ? (num_doc_migratorio || null) : null,
+      fecha_venc_migratorio: esNacionalidadExtranjera(nacionalidad) ? (fecha_venc_migratorio || null) : null,
+      // ✅ Empresa Propia y Cargo ya NO se leen aquí — se piden al
+      // final, en subirMasivo(), después de validar todo el Excel
+      // (Opción B). Mandante y Faena tampoco existen aquí: ambos se
+      // definen recién al generar el Contrato de cada persona.
+      fecha_ingreso,
+      estado:            'activo'
+    };
+
+    if(!String(trabajador.sistema_salud||'').toLowerCase().includes('isapre')) trabajador.plan_isapre_uf = null;
+    else trabajador.isapre_nombre = trabajador.sistema_salud !== 'Isapre' ? trabajador.sistema_salud : null;
+    if(trabajador.sistema_salud === 'Isapre') advertencias.push({ fila, nombre, mensaje:'Dice "Isapre" sin el nombre', correccion:'Elige la Isapre en la ficha del trabajador: Previred y el LRE la exigen.' });
+
+    if(_loteDesdeArchivo){
+      const ep = _buscarEmpresaPropia(row['Empresa Contratista']);
+      if(!ep){
+        errores.push({ fila, nombre, mensaje: row['Empresa Contratista'] ? `La empresa "${row['Empresa Contratista']}" no está registrada en Mis Empresas` : 'Falta la Empresa Contratista', correccion:'Elígela del menú desplegable de la plantilla (descarga una plantilla nueva si registraste la empresa después).' });
+        return;
+      }
+      const cargoTxt = (row['Cargo'] || '').toString().trim();
+      if(!cargoTxt){
+        errores.push({ fila, nombre, mensaje:'Falta el Cargo', correccion:'Elígelo del menú desplegable de la plantilla.' });
+        return;
+      }
+      const cat = cargoDelCatalogo(cargoTxt);
+      if(!cat) advertencias.push({ fila, nombre, mensaje:`El cargo "${cargoTxt}" no está en la lista`, correccion:'Se importa igual, pero sin descripción de labores para el contrato. Si es un error de tipeo, corrígelo en la ficha.' });
+      trabajador.empresa_propia_id = ep.id;
+      trabajador.funcion_cargo     = cat ? (sexo === 'Mujer' ? cat.f : cat.m) : cargoTxt;
+    }
+
+    datosExcel.push(trabajador);
+    trabPorFila[fila] = trabajador;
+  });
+
+  // Avisos confirmados en la ventana "Corregir" ya no bloquean
+  advertencias = advertencias.filter(a => !_avisosConfirmados.has(a.fila));
+  _filasPreviewExcel = rows.map((row, i) => ({ row, i })).filter(x => !x.row.__quitada).map(({ row, i }) => {
+    const fila = i + 2;
+    const errs = errores.filter(e => e.fila === fila), advs = advertencias.filter(a => a.fila === fila);
+    return { fila, indice: i, crudo: row, trabajador: trabPorFila[fila] || null, confirmada: _avisosConfirmados.has(fila),
+             estado: errs.length ? 'error' : advs.length ? 'adv' : 'ok', mensajes: [...errs, ...advs] };
+  });
+  _renderPreviewExcel();
+}
 
 function procesarExcel(event){
   const file = event.target.files[0];
@@ -779,267 +1064,9 @@ function procesarExcel(event){
       // en pantalla como antes.
       const cabecera = Object.keys(rows[0] || {});
       _loteDesdeArchivo = cabecera.includes('Empresa Contratista') && cabecera.includes('Cargo');
-      const _empresasActivas = (empresas_propias || []).filter(e => e.estado !== 'inactivo');
-      const _buscarEmpresaPropia = txt => {
-        const v = String(txt || '').trim().toLowerCase();
-        if(!v) return null;
-        return _empresasActivas.find(e => {
-          const rut = (e.rut || '').toLowerCase();
-          return (rut && v.includes(rut)) || [e.nombre, e.razon_social].filter(Boolean).some(n => n.toLowerCase() === v || v.startsWith(n.toLowerCase() + ' ·'));
-        }) || null;
-      };
-
-      // ✅ Opción B (carga masiva): el Excel se valida completo ANTES de
-      // pedir Empresa Contratista y Cargo — ese encabezado se pide recién
-      // al final, dentro de la previsualización (ver subirMasivo()).
-      // Mandante eliminado del encabezado — se define en Contratos.
-
-      const norm = v => (v||'').toString().trim()
-        .toLowerCase().replace(/^\w/, c => c.toUpperCase());
-
-      const mapNac   = {'chilena':'Chileno','haitiana':'Haitiano','colombiana':'Colombiano','venezolana':'Venezolano','peruana':'Peruano','boliviana':'Boliviano','argentina':'Argentino','ecuatoriana':'Ecuatoriano','paraguaya':'Paraguayo','paraguayo':'Paraguayo','otra':'Otro','chileno':'Chileno','colombiano':'Colombiano','peruano':'Peruano','boliviano':'Boliviano','venezolano':'Venezolano','ecuatoriano':'Ecuatoriano','haitiano':'Haitiano','argentino':'Argentino','otro':'Otro'};
-      const mapCivil = {'soltero':'Soltero','soltera':'Soltera','casado':'Casado','casada':'Casada','divorciado':'Divorciado','divorciada':'Divorciada','viudo':'Viudo','viuda':'Viuda','conviviente':'Conviviente'};
-      const mapSexo  = {'hombre':'Hombre','masculino':'Hombre','m':'Hombre','mujer':'Mujer','femenino':'Mujer','f':'Mujer'};
-      const mapAfp   = {'habitat':'Habitat','provida':'Provida','capital':'Capital','cuprum':'Cuprum','planvital':'Planvital','modelo':'Modelo','uno':'Uno','no cotiza':'No cotiza'};
-      const mapSalud = {'fonasa':'Fonasa','banmedica':'Isapre Banm\u00e9dica','cruz blanca':'Isapre Cruz Blanca','colmena':'Isapre Colmena','consalud':'Isapre Consalud','esencial':'Isapre Esencial','vida tres':'Isapre Vida Tres','isapre banmedica':'Isapre Banm\u00e9dica','isapre cruz blanca':'Isapre Cruz Blanca','isapre colmena':'Isapre Colmena','isapre consalud':'Isapre Consalud'};
-
-      (typeof PREVIRED_ISAPRES !== 'undefined' ? PREVIRED_ISAPRES : []).forEach(n => { mapSalud[n.toLowerCase()] = n; mapSalud[n.toLowerCase().replace(/^isapre /,'')] = n; });
-
-      const normalizar = (val, mapa) => {
-        const key = (val||'').toString().trim().toLowerCase();
-        return mapa[key] || norm(val);
-      };
-
-      const fmtFecha = v => {
-        if(!v) return null;
-        if(v instanceof Date) return fechaDesdeDate(v);
-        const str = v.toString().trim();
-        if(!str) return null;
-        // ✅ NUEVO — acepta también DD-MM-AAAA / DD/MM/AAAA (el formato
-        // que se usa día a día en Chile), sin ambigüedad posible: el
-        // año siempre tiene 4 dígitos, y ni el día ni el mes llegan
-        // nunca a 4 — así que no hay forma de confundirlos, sea cual
-        // sea el orden en que vengan. Si ya viene en AAAA-MM-DD (el
-        // formato esperado) se deja igual, sin tocar nada.
-        if(/^\d{4}-\d{1,2}-\d{1,2}$/.test(str)) return str;
-        const ddmmaaaa = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
-        if(ddmmaaaa){
-          const [, dd, mm, aaaa] = ddmmaaaa;
-          return `${aaaa}-${mm.padStart(2,'0')}-${dd.padStart(2,'0')}`;
-        }
-        return str; // formato no reconocido — queda igual, la validación de abajo lo rechaza con su mensaje de siempre
-      };
-
-      datosExcel = [];
-      errores = [];
-      advertencias = [];
-      const rutsVistosEnArchivo = new Set();
-      const trabPorFila = {};
-
-      rows.forEach((row, i) => {
-        const fila   = i + 2;
-        const rut    = (row['RUT'] || row['Rut'] || row['rut'] || '').toString().trim();
-        // ✅ 20-12-2026 — plantilla nueva: Nombres / Apellido Paterno / Apellido Materno.
-        // Plantilla antigua: un solo "Nombre" → los apellidos se separan solos (con aviso).
-        const txt = k => (row[k] || '').toString().trim().replace(/\s+/g, ' ');
-        let partes;
-        if(txt('Nombres') || txt('Apellido Paterno')){
-          partes = { nombres: txt('Nombres'), paterno: txt('Apellido Paterno'), materno: txt('Apellido Materno'), sugerido: false };
-        } else {
-          partes = partesNombreTrabajador({ nombre: txt('Nombre') || txt('NOMBRE') });
-        }
-        // ✅ 20-12-2026 — "JUAN PÉREZ" o "juan pérez" → "Juan Pérez"
-        partes.nombres = formatoNombrePropio(partes.nombres);
-        partes.paterno = formatoNombrePropio(partes.paterno);
-        partes.materno = formatoNombrePropio(partes.materno);
-        const nombre = [partes.nombres, partes.paterno, partes.materno].filter(Boolean).join(' ');
-
-        if(!rut || !nombre){
-          errores.push({ fila, nombre: nombre||'(sin nombre)', mensaje:`Falta ${!rut&&!nombre?'RUT y Nombre':!rut?'el RUT':'el Nombre'}`, correccion:'Completa ambas columnas — son obligatorias para poder crear el registro.' });
-          return;
-        }
-        if(!validarRUT(rut)){
-          errores.push({ fila, nombre, mensaje:`RUT "${rut}" inválido`, correccion:'Revisa el dígito verificador (después del guion). Ej: 12.345.678-5.' });
-          return;
-        }
-        const yaExiste = trabajadores.find(t => t.rut === rut);
-        if(yaExiste){
-          errores.push({ fila, nombre, mensaje:`El RUT "${rut}" ya está registrado (${yaExiste.nombre})`, correccion:'Esta fila no se importará para evitar sobrescribir al trabajador existente. Si necesitas actualizar sus datos, hazlo desde "Trabajadores" → "Editar ficha".' });
-          return;
-        }
-        if(rutsVistosEnArchivo.has(rut)){
-          errores.push({ fila, nombre, mensaje:`El RUT "${rut}" está repetido dentro de este mismo archivo`, correccion:'Deja una sola fila por trabajador en el Excel y vuelve a subirlo.' });
-          return;
-        }
-        rutsVistosEnArchivo.add(rut);
-        if(!partes.nombres || !partes.paterno){
-          errores.push({ fila, nombre, mensaje: !partes.nombres ? 'Faltan los Nombres' : 'Falta el Apellido Paterno', correccion:'Completa las columnas Nombres y Apellido Paterno (el materno es opcional).' });
-          return;
-        }
-        // ✅ 20-12-2026 — solo letras en nombres y apellidos; aviso si un campo trae dos apellidos
-        if([partes.nombres, partes.paterno, partes.materno].some(nombreConCaracteresInvalidos)){
-          errores.push({ fila, nombre, mensaje:'Nombres o apellidos con números o símbolos', correccion:'Deja solo letras en Nombres, Apellido Paterno y Apellido Materno.' });
-          return;
-        }
-        if(!partes.sugerido && pareceDosApellidos(partes.paterno))
-          advertencias.push({ fila, nombre, mensaje:`El Apellido Paterno trae dos palabras ("${partes.paterno}")`, correccion:'Si son los dos apellidos, pon el materno en su columna. Si es un apellido compuesto, está bien.' });
-        if(!partes.sugerido && pareceDosApellidos(partes.materno))
-          advertencias.push({ fila, nombre, mensaje:`El Apellido Materno trae dos palabras ("${partes.materno}")`, correccion:'Revisa que sea solo el apellido materno.' });
-        if(txt('Nombres').split(/\s+/).filter(Boolean).length >= 4)
-          advertencias.push({ fila, nombre, mensaje:`Nombres con 4 o más palabras ("${partes.nombres}")`, correccion:'Revisa que no incluya los apellidos: van en sus propias columnas.' });
-        if(partes.sugerido) advertencias.push({ fila, nombre, mensaje:`Apellidos separados automáticamente: ${partes.paterno}${partes.materno ? ' ' + partes.materno : ''}`, correccion:'Revísalos en la ficha del trabajador. La plantilla nueva trae columnas separadas para Nombres y Apellidos.' });
-
-        const fecha_nacimiento = fmtFecha(row['Fecha Nacimiento'] || row['fecha_nacimiento']);
-        if(!fecha_nacimiento){
-          errores.push({ fila, nombre, mensaje:'Falta la Fecha de Nacimiento', correccion:'Completa la columna "Fecha Nacimiento" como día-mes-año (ej. 15-05-1990) — es obligatoria.' });
-          return;
-        }
-        const anioNac = parseInt(fecha_nacimiento.split('-')[0], 10);
-        if(String(anioNac).length !== 4 || anioNac < 1900 || anioNac > new Date().getFullYear()){
-          errores.push({ fila, nombre, mensaje:`Fecha de Nacimiento inválida ("${fecha_nacimiento}")`, correccion:'Revisa que el año tenga 4 dígitos y esté dentro de un rango válido (1900–hoy).' });
-          return;
-        }
-
-        // ✅ NUEVO — Restricción de edad (Hallazgo Grande #10), adaptada al
-        // import masivo: sin confirm() por fila (sería inmanejable con
-        // muchos trabajadores), en su lugar bloquea directo bajo 15 años,
-        // y deja advertencia (no bloquea) para 15-17 y mayores de 80.
-        // ✅ Corregido — reusa _calcularEdadDesde() (mismo bug de zona
-        // horaria que el registro individual, ya arreglado ahí).
-        const _edadBulk = _calcularEdadDesde(fecha_nacimiento);
-        if(_edadBulk < 15){
-          errores.push({ fila, nombre, mensaje:`El trabajador tendría ${_edadBulk} años — el Código del Trabajo (Art. 13) prohíbe contratar menores de 15 años`, correccion:'Verifica la Fecha de Nacimiento; si es correcta, esta persona no puede registrarse.' });
-          return;
-        }
-        if(_edadBulk < 18){
-          advertencias.push({ fila, nombre, mensaje:`Es menor de edad (${_edadBulk} años)`, correccion:'Requiere autorización expresa de padres/tutor y límites de horario según el Código del Trabajo (Art. 13-16) — verifícalo antes de asignarle contrato.' });
-        } else if(_edadBulk > 80){
-          advertencias.push({ fila, nombre, mensaje:`Tendría ${_edadBulk} años según la fecha ingresada`, correccion:'Verifica que la Fecha de Nacimiento no tenga un error de tipeo.' });
-        }
-
-        const fecha_ingreso = fmtFecha(row['Fecha Ingreso'] || row['fecha_ingreso']);
-        if(!fecha_ingreso){
-          errores.push({ fila, nombre, mensaje:'Falta la Fecha de Ingreso', correccion:'Completa la columna "Fecha Ingreso" como día-mes-año (ej. 02-11-2026) — es obligatoria.' });
-          return;
-        }
-
-        const nacionalidad = normalizar(row['Nacionalidad'] || row['NACIONALIDAD'], mapNac);
-        const tipo_doc_migratorio   = (row['Situación Migratoria'] || row['Tipo Doc. Migratorio'] || row['tipo_doc_migratorio'] || '').toString().trim();
-        // N° de pasaporte o comprobante: solo cuenta en "Documento en trámite" u "Otro" (19-12-2026)
-        const num_doc_crudo         = (row['N° Pasaporte o Comprobante'] || row['N° Doc. Migratorio'] || row['num_doc_migratorio'] || '').toString().trim();
-        const num_doc_migratorio    = docMigratorioPideNumero(tipo_doc_migratorio) ? num_doc_crudo : '';
-        const fecha_venc_migratorio = fmtFecha(row['Fecha Venc. Documento'] || row['fecha_venc_migratorio']);
-
-        if(esNacionalidadExtranjera(nacionalidad)){
-          if(_fechaVencMigratorioObligatoria(tipo_doc_migratorio) && !fecha_venc_migratorio){
-            errores.push({ fila, nombre, mensaje:`Falta la fecha de vencimiento (obligatoria para "${tipo_doc_migratorio}")`, correccion:'Completa la columna "Fecha Venc. Documento" como día-mes-año (ej. 30-09-2027), o cambia la Situación Migratoria si no corresponde.' });
-            return;
-          }
-          if(!tipo_doc_migratorio){
-            advertencias.push({ fila, nombre, mensaje:'Trabajador extranjero sin Situación Migratoria indicada', correccion:'Completa la columna "Tipo Doc. Migratorio" cuando la tengas — mientras tanto se importará sin esa información.' });
-          } else if(_fechaVencMigratorioObligatoria(tipo_doc_migratorio) && !fecha_venc_migratorio){
-            // ✅ Corregido — antes avisaba "sin fecha de vencimiento" para
-            // CUALQUIER extranjero sin esa fecha, incluida Residencia
-            // Definitiva, que por diseño NO la necesita (ver
-            // _fechaVencMigratorioObligatoria) — generaba una advertencia
-            // confusa para un caso perfectamente correcto.
-            advertencias.push({ fila, nombre, mensaje:'Trabajador extranjero sin fecha de vencimiento de documento', correccion:'Agrega la fecha en la columna "Fecha Venc. Documento" — mientras falte, el semáforo de vencimiento no mostrará alertas para esta persona.' });
-          }
-        }
-
-        // RP-014: correo con formato inválido no bloquea la fila — se importa
-        // el trabajador igual, pero sin el correo, y queda como advertencia.
-        const correoRaw = (row['Correo'] || row['correo_electronico'] || '').toString().trim();
-        const correoValido = c => /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(c);
-        let correo_electronico = formatoCorreo(correoRaw);
-        if(correoRaw && !correoValido(correoRaw)){
-          advertencias.push({ fila, nombre, mensaje:`Correo "${correoRaw}" con formato inválido`, correccion:'No se importó ese correo (probablemente tiene tildes, ñ o espacios) — agrégalo manualmente después desde el formulario individual.' });
-          correo_electronico = '';
-        }
-        // ✅ 20-12-2026 — columna "No tiene correo" (Sí/No). Con la plantilla nueva el
-        // correo es obligatorio salvo "Sí"; con plantillas antiguas (sin la columna) solo avisa.
-        const tieneColSinCorreo = Object.prototype.hasOwnProperty.call(row, 'No tiene correo');
-        const sin_correo = !correo_electronico && /^s[ií]/i.test(String(row['No tiene correo'] || '').trim());
-        if(!correo_electronico && !sin_correo && !correoRaw){
-          if(tieneColSinCorreo){
-            errores.push({ fila, nombre, mensaje:'Falta el Correo', correccion:'Escribe el correo del trabajador, o elige "Sí" en la columna "No tiene correo".' });
-            return;
-          }
-          advertencias.push({ fila, nombre, mensaje:'Sin correo', correccion:'Agrégalo después en su ficha, o marca "El trabajador no tiene correo".' });
-        }
-
-        const sexoRaw = (row['Sexo'] || row['sexo'] || '').toString().trim().toLowerCase();
-        const sexo = mapSexo[sexoRaw] || '';
-        if(!sexo){
-          errores.push({ fila, nombre, mensaje:'Falta el Sexo (Hombre/Mujer)', correccion:'Completa la columna "Sexo" — es obligatoria.' });
-          return;
-        }
-
-        const civilBase = normalizar(row['Estado Civil'] || row['estado_civil'], mapCivil);
-        const filaCivil = ESTADO_CIVIL_PARES.find(p => p.includes(civilBase));
-        const estado_civil = filaCivil ? filaCivil[sexo === 'Mujer' ? 1 : 0] : civilBase;
-
-        const trabajador = {
-          id:                crypto.randomUUID(),
-          rut, nombre,
-          nombres:           partes.nombres,
-          apellido_paterno:  partes.paterno,
-          apellido_materno:  partes.materno,
-          nacionalidad,
-          fecha_nacimiento,
-          sexo,
-          estado_civil,
-          domicilio:         (row['Domicilio']  || '').toString().trim(),
-          correo_electronico:correo_electronico || null,
-          sin_correo,
-          afiliacion_afp:    normalizar(row['AFP']  || row['afp'],   mapAfp),
-          sistema_salud:     normalizar(row['Salud']|| row['salud'], mapSalud),
-          plan_isapre_uf:    ordenarPlanUF(row['Plan Isapre (UF)']),
-          // Si es chileno, lo que venga en las columnas migratorias se ignora
-          tipo_doc_migratorio:   esNacionalidadExtranjera(nacionalidad) ? (tipo_doc_migratorio || null) : null,
-          num_doc_migratorio:    esNacionalidadExtranjera(nacionalidad) ? (num_doc_migratorio || null) : null,
-          fecha_venc_migratorio: esNacionalidadExtranjera(nacionalidad) ? (fecha_venc_migratorio || null) : null,
-          // ✅ Empresa Propia y Cargo ya NO se leen aquí — se piden al
-          // final, en subirMasivo(), después de validar todo el Excel
-          // (Opción B). Mandante y Faena tampoco existen aquí: ambos se
-          // definen recién al generar el Contrato de cada persona.
-          fecha_ingreso,
-          estado:            'activo'
-        };
-
-        if(!String(trabajador.sistema_salud||'').toLowerCase().includes('isapre')) trabajador.plan_isapre_uf = null;
-        else trabajador.isapre_nombre = trabajador.sistema_salud !== 'Isapre' ? trabajador.sistema_salud : null;
-        if(trabajador.sistema_salud === 'Isapre') advertencias.push({ fila, nombre, mensaje:'Dice "Isapre" sin el nombre', correccion:'Elige la Isapre en la ficha del trabajador: Previred y el LRE la exigen.' });
-
-        if(_loteDesdeArchivo){
-          const ep = _buscarEmpresaPropia(row['Empresa Contratista']);
-          if(!ep){
-            errores.push({ fila, nombre, mensaje: row['Empresa Contratista'] ? `La empresa "${row['Empresa Contratista']}" no está registrada en Mis Empresas` : 'Falta la Empresa Contratista', correccion:'Elígela del menú desplegable de la plantilla (descarga una plantilla nueva si registraste la empresa después).' });
-            return;
-          }
-          const cargoTxt = (row['Cargo'] || '').toString().trim();
-          if(!cargoTxt){
-            errores.push({ fila, nombre, mensaje:'Falta el Cargo', correccion:'Elígelo del menú desplegable de la plantilla.' });
-            return;
-          }
-          const cat = cargoDelCatalogo(cargoTxt);
-          if(!cat) advertencias.push({ fila, nombre, mensaje:`El cargo "${cargoTxt}" no está en la lista`, correccion:'Se importa igual, pero sin descripción de labores para el contrato. Si es un error de tipeo, corrígelo en la ficha.' });
-          trabajador.empresa_propia_id = ep.id;
-          trabajador.funcion_cargo     = cat ? (sexo === 'Mujer' ? cat.f : cat.m) : cargoTxt;
-        }
-
-        datosExcel.push(trabajador);
-        trabPorFila[fila] = trabajador;
-      });
-
-      _filasPreviewExcel = rows.map((row, i) => {
-        const fila = i + 2;
-        const errs = errores.filter(e => e.fila === fila), advs = advertencias.filter(a => a.fila === fila);
-        return { fila, crudo: row, trabajador: trabPorFila[fila] || null,
-                 estado: errs.length ? 'error' : advs.length ? 'adv' : 'ok', mensajes: [...errs, ...advs] };
-      });
-
-      _renderPreviewExcel();
+      _rowsExcelCrudos = rows;
+      _avisosConfirmados = new Set();
+      _validarFilasExcel();
 
     } catch(err){
       toast('\u274c Error al leer el archivo Excel','error');
@@ -1050,6 +1077,9 @@ function procesarExcel(event){
 }
 
 /* Vista previa: todas las filas, con su estado; bloquea la importación si hay errores. */
+let _filtroPreviewExcel = 'todas';
+function filtrarPreviewExcel(f){ _filtroPreviewExcel = f; _renderPreviewExcel(); }
+
 function _renderPreviewExcel(){
   const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const fmt = f => /^\d{4}-\d{2}-\d{2}$/.test(f || '') ? f.split('-').reverse().join('-') : (f || '—');
@@ -1062,13 +1092,15 @@ function _renderPreviewExcel(){
     ${_loteDesdeArchivo ? '<th>Empresa</th><th>Cargo</th>' : ''}
     <th>Situación Mig.</th><th>N° Pasaporte / Comprob.</th><th>Venc. Doc. Mig.</th>
   </tr>`;
-  tbody.innerHTML = _filasPreviewExcel.map(f => {
+  const visibles = _filtroPreviewExcel === 'problemas' ? _filasPreviewExcel.filter(f => f.estado !== 'ok') : _filasPreviewExcel;
+  tbody.innerHTML = visibles.map(f => {
     const t = f.trabajador, c = f.crudo;
-    const pill = f.estado === 'error' ? '<span class="pill-mal">✕ Error</span>' : f.estado === 'adv' ? '<span class="pill-aviso">⚠ Revisar</span>' : '<span class="pill-ok">✓ Lista</span>';
+    const pill = (f.estado === 'error' ? '<span class="pill-mal">✕ Error</span>' : f.estado === 'adv' ? '<span class="pill-aviso">⚠ Revisar</span>' : `<span class="pill-ok">✓ ${f.confirmada ? 'Confirmada' : 'Lista'}</span>`)
+      + (f.estado !== 'ok' ? `<div><button class="btn btn-secondary btn-sm prev-btn-corregir" onclick="abrirCorreccionFilaExcel(${f.indice})"><i class="ti ti-pencil"></i> Corregir</button></div>` : '');
     const notas = f.mensajes.map(m => `<div class="prev-nota ${errores.includes(m) ? 'mal' : 'adv'}">${esc(m.mensaje)}</div>`).join('');
     if(t){
       const estMig = t.fecha_venc_migratorio ? estadoDocumentoMigratorio(t.fecha_venc_migratorio) : null;
-      return `<tr class="prev-${f.estado}">
+      return `<tr class="prev-${f.estado}"${f.estado !== 'ok' ? ` ondblclick="abrirCorreccionFilaExcel(${f.indice})"` : ''}>
         <td>${f.fila}</td><td>${pill}</td>
         <td class="rut-mono">${esc(t.rut)}</td><td><strong>${esc(t.nombre)}</strong>${notas}</td><td>${esc(t.nacionalidad||'—')}</td>
         <td>${fmt(t.fecha_nacimiento)}</td><td>${esc(t.sexo||'—')}</td><td>${esc(t.estado_civil||'—')}</td>
@@ -1081,7 +1113,7 @@ function _renderPreviewExcel(){
       </tr>`;
     }
     const nom = [c['Nombres'] || c['Nombre'], c['Apellido Paterno'], c['Apellido Materno']].filter(Boolean).join(' ');
-    return `<tr class="prev-error">
+    return `<tr class="prev-error" ondblclick="abrirCorreccionFilaExcel(${f.indice})">
       <td>${f.fila}</td><td>${pill}</td>
       <td class="rut-mono">${esc(crudo(c['RUT'] || c['Rut']))}</td><td><strong>${esc(nom || '—')}</strong>${notas}</td><td>${esc(crudo(c['Nacionalidad']))}</td>
       <td>${esc(crudo(c['Fecha Nacimiento']))}</td><td>${esc(crudo(c['Sexo']))}</td><td>${esc(crudo(c['Estado Civil']))}</td>
@@ -1092,20 +1124,20 @@ function _renderPreviewExcel(){
     </tr>`;
   }).join('');
 
-  const nOk = datosExcel.length, nErr = errores.length, nAdv = new Set(advertencias.map(a => a.fila)).size;
-  let countMsg = `${nOk} trabajador${nOk!==1?'es':''} listo${nOk!==1?'s':''}`;
-  if(nErr) countMsg += ` · ${nErr} fila${nErr!==1?'s':''} con error`;
-  if(nAdv) countMsg += ` · ${nAdv} para revisar`;
-  document.getElementById('preview-count').textContent = countMsg;
+  const nOk = _filasPreviewExcel.filter(f => f.estado === 'ok').length, nErr = new Set(errores.map(e => e.fila)).size, nAdv = new Set(advertencias.map(a => a.fila)).size;
+  const sinProblemas = !nErr && !nAdv;
+  document.getElementById('preview-count').innerHTML = `<strong>${nOk}</strong> trabajador${nOk!==1?'es':''} listo${nOk!==1?'s':''}`
+    + (nErr ? ` · <span style="color:var(--t-peligro);font-weight:700;">${nErr} con error</span>` : '')
+    + (nAdv ? ` · <span style="color:var(--t-aviso);font-weight:700;">${nAdv} aviso${nAdv!==1?'s':''}</span>` : '')
+    + (sinProblemas ? ' · <span style="color:var(--t-ok);font-weight:700;">todo listo para importar</span>' : ' — corrígelos para poder importar');
   document.getElementById('seccion-preview').style.display = 'block';
-  _renderAvisosImportacion(errores, advertencias);
+  _renderAvisosImportacion([], []);   // la lista de arriba ya no se usa: cada fila muestra su problema
   const bloqueLote = document.getElementById('bloque-lote-encabezado');
   if(bloqueLote) bloqueLote.style.display = _loteDesdeArchivo ? 'none' : '';
   const bloqueo = document.getElementById('masivo-bloqueo');
   if(bloqueo){
-    bloqueo.style.display = nErr ? 'flex' : 'none';
-    const txt = document.getElementById('masivo-bloqueo-texto');
-    if(txt) txt.innerHTML = `<strong>Hay ${nErr} fila${nErr!==1?'s':''} con error.</strong> Descarga la planilla con los errores, corrígela y vuelve a subirla. No se importa nada hasta que el archivo esté sin errores.`;
+    bloqueo.style.display = sinProblemas ? 'none' : 'flex';
+    ['todas','problemas'].forEach(k => document.getElementById(`prev-filtro-${k}`)?.classList.toggle('activo', k === _filtroPreviewExcel));
   }
   // El recuadro de carga se oculta: queda una barra con el archivo y "Cambiar archivo"
   const carga = document.getElementById('masivo-carga'), barra = document.getElementById('masivo-archivo-barra');
@@ -1116,6 +1148,7 @@ function _renderPreviewExcel(){
 
 /* Vuelve a mostrar el recuadro de carga (Cancelar, Cambiar archivo o después de importar). */
 function _mostrarCargaMasiva(){
+  _filtroPreviewExcel = 'todas';
   const carga = document.getElementById('masivo-carga'), barra = document.getElementById('masivo-archivo-barra');
   if(carga) carga.style.display = '';
   if(barra) barra.style.display = 'none';
@@ -1163,8 +1196,8 @@ function subirMasivo(){
   if(loteCargo === 'otro') loteCargo = document.getElementById('lote-cargo-otro').value.trim();
 
   // ✅ 20-12-2026 — con errores no se importa nada (antes permitía una importación parcial)
-  if((errores||[]).length){
-    toast(`⚠️ Hay ${errores.length} fila${errores.length!==1?'s':''} con error: descarga la planilla con los errores, corrígela y vuelve a subirla`, 'error');
+  if((errores||[]).length || (advertencias||[]).length){
+    toast('⚠️ Hay filas con error o aviso: corrígelas (botón "Corregir" en cada fila) antes de importar', 'error');
     return;
   }
 
@@ -1541,3 +1574,132 @@ if(document.readyState === 'loading'){
 
 // Selectores de cargo desde el catálogo al cargar (Paso A).
 try{ _poblarCargosLote(); _actualizarListasPorSexo(); }catch(e){}
+
+/* ════════════════════════════════════════════════════════
+   ✅ 20-12-2026 — CORREGIR UNA FILA DEL EXCEL EN PANTALLA
+   Ventana flotante con los datos de la fila (mismos menús de la plantilla).
+   Al guardar se vuelve a validar el archivo completo con las mismas reglas.
+   Avisos: se pueden confirmar ("Confirmo que está bien"). Errores: hay que
+   corregirlos o quitar la fila.
+   ════════════════════════════════════════════════════════ */
+let _filaExcelEnCorreccion = null;
+
+function _isoDesdeCeldaExcel(v){
+  if(!v) return '';
+  if(v instanceof Date) return fechaDesdeDate(v);
+  const t = String(v).trim();
+  if(/^\d{4}-\d{2}-\d{2}/.test(t)) return t.slice(0, 10);
+  const m = t.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  return m ? `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}` : '';
+}
+
+function abrirCorreccionFilaExcel(indice){
+  const row = _rowsExcelCrudos[indice];
+  const f = _filasPreviewExcel.find(x => x.indice === indice);
+  if(!row || !f) return;
+  _filaExcelEnCorreccion = indice;
+  const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const v = k => row[k] instanceof Date ? '' : String(row[k] ?? '').trim();
+  const sel = (id, opciones, valor) => {
+    const lista = [...opciones];
+    if(valor && !lista.includes(valor)) lista.unshift(valor);
+    return `<select id="${id}"><option value="">— Elegir —</option>${lista.map(o => `<option${o === valor ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+  };
+  const eps = (empresas_propias || []).filter(e => e.estado !== 'inactivo');
+  const textoEp = e => (typeof _textoEmpresaPlantilla === 'function') ? _textoEmpresaPlantilla(e) : `${e.nombre} · ${e.rut}`;
+  const epActual = eps.find(e => { const t = v('Empresa Contratista').toLowerCase(); return t && ((e.rut && t.includes(e.rut.toLowerCase())) || t === String(e.nombre || '').toLowerCase()); });
+  const cargos = (typeof CATALOGO_CARGOS !== 'undefined' ? CATALOGO_CARGOS : []).flatMap(c => c.m === c.f ? [c.m] : [c.m, c.f]);
+  const civiles = (typeof ESTADO_CIVIL_PARES !== 'undefined' ? ESTADO_CIVIL_PARES.flat() : []).filter((x, i, a) => a.indexOf(x) === i);
+  const soloAvisos = f.estado === 'adv';
+  const campo = (label, html, ancho) => `<div class="form-group"${ancho ? ` style="grid-column:span ${ancho};"` : ''}><label>${label}</label>${html}</div>`;
+  const inp = (id, val, extra = '') => `<input type="text" id="${id}" value="${esc(val)}" ${extra}>`;
+  const fecha = (id, val) => `<input type="date" id="${id}" value="${_isoDesdeCeldaExcel(val)}">`;
+
+  let m = document.getElementById('modal-corregir-fila');
+  if(!m){
+    m = document.createElement('div');
+    m.id = 'modal-corregir-fila'; m.className = 'modal-overlay';
+    m.onclick = e => { if(e.target === m) cerrarCorreccionFilaExcel(); };
+    document.body.appendChild(m);
+  }
+  m.innerHTML = `<div class="corr-fila-caja">
+    <div class="corr-fila-cab">
+      <div style="font-size:17px;font-weight:700;">Corregir fila ${f.fila}</div>
+      <button class="btn btn-secondary btn-sm" onclick="cerrarCorreccionFilaExcel()"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="corr-fila-problemas">${f.mensajes.map(x => `<div class="${errores.includes(x) ? 'mal' : 'adv'}"><strong>${esc(x.mensaje)}</strong><div>${esc(x.correccion)}</div></div>`).join('')}</div>
+    <div class="corr-fila-grid">
+      ${campo('RUT *', inp('cf-rut', v('RUT') || v('Rut')))}
+      ${campo('Nombres *', inp('cf-nombres', v('Nombres') || v('Nombre')))}
+      ${campo('Apellido paterno *', inp('cf-paterno', v('Apellido Paterno')))}
+      ${campo('Apellido materno', inp('cf-materno', v('Apellido Materno')))}
+      ${campo('Nacionalidad *', sel('cf-nac', typeof NACIONALIDADES_PLANTILLA !== 'undefined' ? NACIONALIDADES_PLANTILLA : [], v('Nacionalidad')))}
+      ${campo('Fecha nacimiento *', fecha('cf-fnac', row['Fecha Nacimiento']))}
+      ${campo('Sexo *', sel('cf-sexo', ['Hombre','Mujer'], v('Sexo')))}
+      ${campo('Estado civil *', sel('cf-civil', civiles, v('Estado Civil')))}
+      ${campo('Domicilio', inp('cf-dom', v('Domicilio')), 2)}
+      ${campo('Correo', inp('cf-correo', v('Correo')))}
+      ${campo('&nbsp;', `<label class="corr-chk"><input type="checkbox" id="cf-sin-correo"${/^s[ií]/i.test(v('No tiene correo')) ? ' checked' : ''}> No tiene correo</label>`)}
+      ${campo('AFP *', sel('cf-afp', typeof AFP_PLANTILLA !== 'undefined' ? AFP_PLANTILLA : [], v('AFP')))}
+      ${campo('Salud *', sel('cf-salud', typeof SALUD_PLANTILLA === 'function' ? SALUD_PLANTILLA() : ['Fonasa'], v('Salud')))}
+      ${campo('Plan Isapre (UF)', inp('cf-plan', String(v('Plan Isapre (UF)')).replace('.', ','), 'inputmode="decimal"'))}
+      ${campo('Fecha ingreso *', fecha('cf-fing', row['Fecha Ingreso']))}
+      ${campo('Empresa contratista *', sel('cf-emp', eps.map(textoEp), epActual ? textoEp(epActual) : v('Empresa Contratista')), 2)}
+      ${campo('Cargo *', sel('cf-cargo', cargos, v('Cargo')), 2)}
+      ${campo('Situación migratoria', sel('cf-mig', typeof SITUACION_MIG_PLANTILLA !== 'undefined' ? SITUACION_MIG_PLANTILLA : [], v('Situación Migratoria')), 2)}
+      ${campo('N° pasaporte o comprobante', inp('cf-numdoc', v('N° Pasaporte o Comprobante')))}
+      ${campo('Vencimiento documento', fecha('cf-venc', row['Fecha Venc. Documento']))}
+    </div>
+    ${soloAvisos ? `<label class="corr-chk corr-confirmar"><input type="checkbox" id="cf-confirmo"> <span><strong>Confirmo que está bien</strong> — el dato es correcto (por ejemplo, un apellido compuesto) y se importa tal cual.</span></label>` : ''}
+    <div class="corr-fila-pie">
+      <button class="btn btn-danger btn-sm" onclick="quitarFilaExcel()"><i class="ti ti-trash"></i> Quitar fila</button>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-secondary btn-sm" onclick="cerrarCorreccionFilaExcel()">Cancelar</button>
+        <button class="btn btn-primary btn-sm" onclick="guardarCorreccionFilaExcel()"><i class="ti ti-check"></i> Guardar y revisar</button>
+      </div>
+    </div>
+  </div>`;
+  m.style.display = 'flex';
+}
+
+function cerrarCorreccionFilaExcel(){
+  const m = document.getElementById('modal-corregir-fila');
+  if(m) m.style.display = 'none';
+  _filaExcelEnCorreccion = null;
+}
+
+function guardarCorreccionFilaExcel(){
+  const i = _filaExcelEnCorreccion;
+  const row = _rowsExcelCrudos[i];
+  if(!row) return;
+  const g = id => (document.getElementById(id)?.value ?? '').trim();
+  const fila = i + 2;
+  Object.assign(row, {
+    'RUT': g('cf-rut'), 'Nombres': g('cf-nombres'), 'Apellido Paterno': g('cf-paterno'), 'Apellido Materno': g('cf-materno'),
+    'Nacionalidad': g('cf-nac'), 'Fecha Nacimiento': g('cf-fnac'), 'Sexo': g('cf-sexo'), 'Estado Civil': g('cf-civil'),
+    'Domicilio': g('cf-dom'), 'Correo': document.getElementById('cf-sin-correo')?.checked ? '' : g('cf-correo'),
+    'No tiene correo': document.getElementById('cf-sin-correo')?.checked ? 'Sí' : '',
+    'AFP': g('cf-afp'), 'Salud': g('cf-salud'), 'Plan Isapre (UF)': g('cf-plan'), 'Fecha Ingreso': g('cf-fing'),
+    'Empresa Contratista': g('cf-emp'), 'Cargo': g('cf-cargo'),
+    'Situación Migratoria': g('cf-mig'), 'N° Pasaporte o Comprobante': g('cf-numdoc'), 'Fecha Venc. Documento': g('cf-venc'),
+  });
+  if('Nombre' in row) row['Nombre'] = '';   // plantilla antigua: ya vienen separados
+  if(document.getElementById('cf-confirmo')?.checked) _avisosConfirmados.add(fila);
+  else _avisosConfirmados.delete(fila);
+  _validarFilasExcel();
+  cerrarCorreccionFilaExcel();
+  const f = _filasPreviewExcel.find(x => x.indice === i);
+  if(f && f.estado === 'ok') toast(`✅ Fila ${fila} corregida`, 'exito');
+  else if(f) toast(`⚠️ La fila ${fila} todavía tiene un problema: ${f.mensajes[0]?.mensaje || ''}`, 'error');
+}
+
+function quitarFilaExcel(){
+  const i = _filaExcelEnCorreccion;
+  const row = _rowsExcelCrudos[i];
+  if(!row) return;
+  if(!confirm(`¿Quitar la fila ${i + 2} de esta carga? Ese trabajador no se importará.`)) return;
+  row.__quitada = true;
+  _validarFilasExcel();
+  cerrarCorreccionFilaExcel();
+  toast(`Fila ${i + 2} quitada de la carga`);
+}

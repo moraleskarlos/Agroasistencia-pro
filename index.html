@@ -498,10 +498,14 @@
             <button class="btn btn-secondary btn-sm" onclick="cambiarArchivoMasivo()"><i class="ti ti-replace"></i> Cambiar archivo</button>
           </div>
           <div class="card" id="seccion-preview" style="display:none;margin-top:14px;">
-              <div style="font-size:13px;font-weight:600;margin-bottom:10px;" id="preview-count"></div>
+              <div style="font-size:15.5px;margin-bottom:10px;" id="preview-count"></div>
               <div class="masivo-bloqueo" id="masivo-bloqueo" style="display:none;">
-                <div id="masivo-bloqueo-texto"></div>
-                <button class="btn btn-primary btn-sm" onclick="descargarPlanillaConErrores()"><i class="ti ti-file-download"></i> Descargar planilla con errores</button>
+                <div class="tabs" style="margin:0;border:0;">
+                  <button id="prev-filtro-todas" class="tab activo" onclick="filtrarPreviewExcel('todas')">Todas</button>
+                  <button id="prev-filtro-problemas" class="tab" onclick="filtrarPreviewExcel('problemas')">Con problemas</button>
+                </div>
+                <span style="flex:1;font-size:14px;color:var(--t-tinta-2);">Corrige cada fila con el botón <strong>Corregir</strong>, o descarga la planilla y corrígela en Excel.</span>
+                <button class="btn btn-secondary btn-sm" onclick="descargarPlanillaConErrores()"><i class="ti ti-file-download"></i> Descargar planilla con errores</button>
               </div>
               <div id="preview-avisos" style="margin-bottom:10px;"></div>
               <div class="tabla-wrap" style="overflow-x:auto;margin-bottom:14px;"><table class="tabla tabla-preview-excel" id="tabla-excel"><thead></thead><tbody></tbody></table></div>

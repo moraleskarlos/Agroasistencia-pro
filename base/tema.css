@@ -399,3 +399,20 @@ thead .plan-nom{z-index:3}
 .prev-nota{font-size:13px;font-weight:700;white-space:normal;margin-top:2px;max-width:320px}
 .prev-nota.mal{color:var(--t-peligro)}
 .prev-nota.adv{color:var(--t-aviso)}
+.masivo-bloqueo{border-color:var(--t-linea)}
+.prev-btn-corregir{margin-top:4px;padding:3px 10px!important;font-size:13px!important}
+.tabla-preview-excel tr.prev-error,.tabla-preview-excel tr.prev-adv{cursor:pointer}
+.corr-fila-caja{background:#fff;border-radius:var(--radius-lg);width:100%;max-width:860px;max-height:92vh;overflow:auto;padding:20px 22px}
+.corr-fila-cab{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.corr-fila-problemas>div{border-left:4px solid var(--t-peligro);background:#fff;padding:6px 10px;margin-bottom:6px;font-size:14px;color:var(--t-tinta-2)}
+.corr-fila-problemas>div strong{color:var(--t-peligro);display:block}
+.corr-fila-problemas>div.adv{border-left-color:var(--t-aviso)}
+.corr-fila-problemas>div.adv strong{color:var(--t-aviso)}
+.corr-fila-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 12px;margin:12px 0}
+@media (max-width:760px){.corr-fila-grid{grid-template-columns:1fr 1fr}}
+.corr-fila-grid .form-group{margin:0}
+.corr-fila-grid input,.corr-fila-grid select{width:100%}
+.corr-chk{display:flex;align-items:center;gap:8px;font-weight:400!important;cursor:pointer;min-height:40px}
+.corr-chk input{width:auto!important}
+.corr-confirmar{background:var(--t-aviso-sua);border-radius:8px;padding:10px 12px;margin-bottom:12px;align-items:flex-start}
+.corr-fila-pie{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--t-linea);padding-top:12px}
