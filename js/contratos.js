@@ -964,17 +964,17 @@ function construirDocumentoContrato(t, emp, mandante, datos){
       beneficios: <strong>${bens.join(', ')}</strong>.</p>`});
   }
   if(tipo !== 'indefinido'){
+    const elT = esMujer ? 'la trabajadora' : 'el trabajador';
     clausulas.push({tit:'Alojamiento, alimentación y movilización', body:`
-      <p>Conforme al artículo 95 del Código del Trabajo, el empleador proporcionará ${esMujer ? 'a la trabajadora' : 'al trabajador'}
-      condiciones higiénicas y adecuadas de alojamiento, de acuerdo con la zona, el clima y la
-      faena, salvo que acceda a su residencia o a otro alojamiento adecuado que le permita
-      desempeñar sus labores, y condiciones higiénicas para mantener, preparar y consumir sus
-      alimentos. Si por la distancia o las dificultades de transporte no le es posible
-      adquirirlos, el empleador deberá proporcionárselos. Si entre la faena y el lugar donde
-      aloja hay tres kilómetros o más y no existe transporte público, el empleador proporcionará
-      la movilización necesaria. Estas prestaciones son de costo del empleador y no son
-      compensables en dinero.${bens.length ? ` Además, el empleador otorgará los siguientes
-      beneficios: <strong>${bens.join(', ')}</strong>.` : ''}</p>`});
+      <p>Se deja constancia de que, conforme al artículo 95 del Código del Trabajo, ${elT} tiene
+      derecho, cuando corresponda, a: a) <strong>alojamiento</strong> en condiciones higiénicas y
+      adecuadas, solo si no puede acceder a su residencia u otro alojamiento adecuado; b) condiciones
+      higiénicas para mantener, preparar y consumir sus alimentos; c) <strong>alimentación</strong>,
+      solo si por la distancia o las dificultades de transporte no puede adquirirla; y
+      d) <strong>movilización</strong>, solo si entre la faena y el lugar donde aloja hay tres
+      kilómetros o más y no existe transporte público. Cuando corresponden, estas prestaciones son
+      de costo del empleador y no pueden reemplazarse por dinero.${datos.aloja_domicilio ? ` Se deja constancia de que ${elT} aloja en su domicilio${t?.domicilio ? `, ubicado en
+      <strong>${t.domicilio}</strong>` : ''}.` : ''}${bens.length ? ` Además, el empleador otorgará voluntariamente: <strong>${bens.join(', ')}</strong>.` : ''}</p>`});
   }
 
   clausulas.push({tit:'Inasistencias', body:`
