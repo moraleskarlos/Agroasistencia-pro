@@ -917,7 +917,10 @@ function construirDocumentoContrato(t, emp, mandante, datos){
     operacional de los servicios contratados.</p>
     <p>Cualquier destinación permanente a una empresa mandante distinta de las señaladas
     anteriormente deberá ser informada previamente al trabajador.</p>` : ''}
-    <p>Lo anterior es sin perjuicio de lo dispuesto en el artículo 12 del Código del Trabajo.</p>`});
+    <p>Conforme al artículo 12 del Código del Trabajo, el empleador podrá alterar, por causa
+    justificada, la naturaleza de los servicios o el sitio en que deban prestarse, siempre que se
+    trate de labores similares, que el nuevo sitio quede dentro de la misma localidad o área
+    agrícola y que ello no cause menoscabo ${esMujer ? 'a la trabajadora' : 'al trabajador'}.</p>`});
 
   clausulas.push({tit:'Jornada de trabajo', body:`
     <p>La jornada de trabajo será de <strong>${horasSem} horas semanales</strong>,
@@ -928,6 +931,13 @@ function construirDocumentoContrato(t, emp, mandante, datos){
     <p>La distribución de la jornada podrá ser modificada por necesidades de la faena,
     dentro de los límites legales.</p>`});
 
+  clausulas.push({tit:'Condiciones climáticas', body:`
+    <p>Conforme al artículo 89 del Código del Trabajo, si por lluvia u otras condiciones
+    climáticas ${elTrabajador} no pudiere realizar su labor habitual, deberá efectuar las labores
+    agrícolas compatibles con dichas condiciones que le encomiende el empleador, aun cuando no
+    sean las señaladas en este contrato, y tendrá derecho al total de su remuneración, siempre
+    que se presente al trabajo y no haya faltado injustificadamente el día anterior.</p>`});
+
   clausulas.push({tit:'Remuneración', body:`
     <p>${ElTrabajador} percibirá como remuneración la suma de
     <strong>${sueldoFmt} (${sueldoPalab})</strong>, correspondiente a una remuneración
@@ -937,6 +947,9 @@ function construirDocumentoContrato(t, emp, mandante, datos){
       transferencia:`mediante transferencia electrónica a la cuenta bancaria ${delTrabajador} ${trabajador_}, a su solicitud y sin costo para ${esMujer ? 'ella' : 'él'}`,
       cheque:`mediante cheque o vale vista bancario a nombre ${delTrabajador} ${trabajador_}, a su solicitud y sin costo para ${esMujer ? 'ella' : 'él'}`,
     })[datos.medio_pago] || 'en dinero efectivo'} (artículo 54 del Código del Trabajo).</p>
+    <p>De la remuneración se efectuarán los descuentos que dispone el artículo 58 del Código del
+    Trabajo, y se descontará el tiempo no trabajado por atrasos, inasistencias o permisos sin goce
+    de remuneración.</p>
     <p>En caso de corresponder, ${elTrabajador} tendrá derecho a percibir las demás
     remuneraciones, beneficios o asignaciones pactadas en el presente contrato, en sus
     anexos o las que procedan conforme a la legislación laboral vigente.</p>`});
@@ -970,27 +983,24 @@ function construirDocumentoContrato(t, emp, mandante, datos){
     de término del contrato, conforme al artículo 160 N°3 del Código del Trabajo.</p>`});
 
   clausulas.push({tit:'Horas extraordinarias', body:`
-    <p>Las horas que excedan la jornada ordinaria semanal deberán ser previamente autorizadas
-    por el empleador. Las horas extraordinarias tendrán carácter voluntario para ${elTrabajador},
-    no constituyendo una obligación su realización. En ningún caso podrán exceder de dos horas
-    extraordinarias por día, de conformidad con la normativa vigente. Las horas extraordinarias
-    se remunerarán con un recargo del 50% sobre el valor de la hora ordinaria. No se considerarán
-    horas extraordinarias aquellas que no hayan sido previamente autorizadas por el empleador.</p>`});
+    <p>Solo podrán trabajarse horas extraordinarias para atender necesidades o situaciones
+    temporales de la faena, mediante acuerdo escrito firmado por ambas partes antes de su
+    realización, con una vigencia no superior a tres meses, renovable. No podrán exceder de dos
+    horas por día y se pagarán con un recargo del 50% sobre el valor de la hora ordinaria,
+    junto con la remuneración del respectivo período. Las partes podrán acordar por escrito que
+    se compensen con días adicionales de feriado, conforme al artículo 32 del Código del Trabajo.
+    No se considerarán horas extraordinarias las trabajadas sin dicho acuerdo.</p>`});
 
   if(tipo === 'plazo_fijo'){
     clausulas.push({tit:'Plazo y duración del contrato', body:`
       <p>El presente contrato es de carácter plazo fijo, conforme a lo dispuesto en el
       artículo 159 N°4 del Código del Trabajo. Su vigencia se extiende desde el
       <strong>${fechaIngreso}</strong> hasta el <strong>${fechaTermino}</strong>.</p>
-      <p>El presente contrato solo admite una renovación. Una segunda renovación, o la
-      continuación de los servicios una vez expirado el plazo pactado, transformará la
-      relación laboral en un contrato de duración indefinida.</p>
-      <p>Se deja constancia de que la prestación de servicios discontinuos por doce meses
-      o más, dentro de un período de quince meses, hace presumir legalmente la existencia
-      de un contrato de duración indefinida.</p>
-      <p>La terminación anticipada del presente contrato, sin que medie causal legal
-      justificada, obligará al empleador a pagar al trabajador la totalidad de las
-      remuneraciones convenidas hasta la fecha de término establecida en este instrumento.</p>`});
+      <p>Solo admite una renovación: una segunda renovación, la continuación de los servicios
+      tras el vencimiento o la prestación de servicios discontinuos por doce meses o más en un
+      período de quince meses lo transforman en contrato de duración indefinida. Su término
+      anticipado sin causal legal obliga al empleador a pagar las remuneraciones convenidas
+      hasta la fecha de término.</p>`});
   } else if(tipo === 'indefinido'){
     clausulas.push({tit:'Vigencia del contrato', body:`
       <p>El presente contrato es de duración indefinida, comenzando a regir desde el
@@ -1028,25 +1038,7 @@ function construirDocumentoContrato(t, emp, mandante, datos){
       con fecha <strong>${fechaIngreso}</strong>.</p>`});
   }
 
-  if(tipo === 'indefinido'){
-    clausulas.push({tit:'Feriado anual', body:`
-      <p>${ElTrabajador} tendrá derecho a un feriado anual de quince días hábiles, con
-      goce de remuneración íntegra, después de un año de servicio, conforme a lo dispuesto
-      en el artículo 67 del Código del Trabajo. El feriado se otorgará de preferencia en
-      primavera o verano, considerando las necesidades del empleador y las de la faena.</p>`});
-
-    clausulas.push({tit:'Terminación del contrato', body:`
-      <p>El presente contrato podrá terminar por alguna de las causales establecidas en
-      los artículos 159, 160 y 161 del Código del Trabajo. En caso de término por
-      necesidades de la empresa u otra causal que así lo requiera, el empleador deberá
-      dar aviso previo de al menos treinta días, o pagar una indemnización sustitutiva
-      equivalente a la última remuneración mensual devengada, conforme al artículo 162.</p>
-      <p>Si correspondiere, ${elTrabajador} tendrá derecho a la indemnización por años
-      de servicio establecida en el artículo 163 del Código del Trabajo, equivalente a
-      treinta días de la última remuneración mensual devengada por cada año de servicio
-      y fracción superior a seis meses, con un máximo de trescientos treinta días de
-      remuneración.</p>`});
-  }
+  // Feriado y Terminación: se rigen por la ley (Arts. 67, 159-163); el modelo DT agrícola permanente no los incluye.
 
   // ✅ Paso B (18-12-2026) — Protección de datos personales (Ley N° 19.628,
   // modificada por la Ley N° 21.719, vigente desde el 01-12-2026). Sin
@@ -1100,9 +1092,9 @@ function construirDocumentoContrato(t, emp, mandante, datos){
   <title>Contrato — ${t?.nombre}</title>
   <style>
     :root{ --verde-doc:#111111; }  /* Diseño 2.0: títulos de cláusula en negro (antes verde #0F4C3A) */
-    @page{ size:letter; margin:1.6cm 2cm; }
+    @page{ size:letter; margin:1.5cm 1.9cm; }
     *{ box-sizing:border-box; }
-    body{ font-family:'Times New Roman',serif; font-size:11pt; line-height:1.35;
+    body{ font-family:'Times New Roman',serif; font-size:11pt; line-height:1.3;
       margin:0; padding:0; color:#1a1a1a; }
     .doc-wrap{ max-width:88ch; margin:0 auto; overflow-wrap:break-word; word-break:break-word; }
     h1{ font-size:13pt; text-align:center; text-transform:uppercase;
@@ -2376,9 +2368,9 @@ function _abrirVentanaContratosMasivo(contenidos){
   <title>Contratos masivos (${contenidos.length})</title>
   <style>
     :root{ --verde-doc:#111111; }  /* Diseño 2.0: títulos de cláusula en negro (antes verde #0F4C3A) */
-    @page{ size:letter; margin:1.6cm 2cm; }
+    @page{ size:letter; margin:1.5cm 1.9cm; }
     *{ box-sizing:border-box; }
-    body{ font-family:'Times New Roman',serif; font-size:11pt; line-height:1.35;
+    body{ font-family:'Times New Roman',serif; font-size:11pt; line-height:1.3;
       margin:0; padding:0; color:#1a1a1a; }
     .doc-wrap{ max-width:88ch; margin:0 auto; overflow-wrap:break-word; word-break:break-word; }
     h1{ font-size:13pt; text-align:center; text-transform:uppercase;
