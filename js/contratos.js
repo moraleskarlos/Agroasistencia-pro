@@ -2099,7 +2099,7 @@ function abrirConfigGrupoMasivo(){
   const cargo = cargos.join(', ');
 
   const gid = 'lote';
-  _configGruposActuales = [{ gid, mandanteId: '', mandanteNombre: '', cargo, trabajadores: trabsSel }];
+  _configGruposActuales = [{ gid, mandanteId: '', mandanteNombre: '', cargo, trabajadores: trabsSel, firmas: {} }];
 
   const epId = document.getElementById('c-empresa-propia')?.value || '';
   const emp  = (typeof getEmpresaEmpleadora === 'function' ? getEmpresaEmpleadora(epId) : null) || {};
@@ -2112,7 +2112,7 @@ function abrirConfigGrupoMasivo(){
       <div style="font-size:14.5px;font-weight:700;margin-bottom:4px;">${trabsSel.length} trabajador${trabsSel.length!==1?'es':''}</div>
       <div style="font-size:13.5px;color:var(--texto2);margin-bottom:12px;">Cargos: ${cargos.map(c => `${c} (${trabsSel.filter(t => _cargoMasivo(t) === c).length})`).join(' · ')}</div>
 
-      <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin-bottom:8px;">1 — Empresa Mandante y Faena</div>
+      <div class="cfg-seccion" style="border-top:none;padding-top:0;">1 — Empresa mandante y faena</div>
       <div class="fila-compacta" style="margin-bottom:10px;">
         <div class="f-group">
           <label class="form-label">Empresa Mandante *</label>
@@ -2128,63 +2128,59 @@ function abrirConfigGrupoMasivo(){
       <div id="cfg-aviso-faena-${gid}" class="aviso-horario" style="display:none;"></div>
       <div style="margin-bottom:10px;"></div>
 
-      <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin-bottom:8px;border-top:1px solid var(--borde);padding-top:12px;">2 — Fechas y horario</div>
-      <div class="nota-campo" style="margin-bottom:8px;">Cada contrato empieza en la fecha de ingreso de su ficha (ver la tabla de abajo).</div>
+      <div class="cfg-seccion">2 — Trabajadores y fechas</div>
+      <div class="nota-campo" style="margin-bottom:8px;">Cada contrato empieza en la fecha de ingreso de su ficha. La firma viene con la fecha de hoy y puedes cambiarla en cada fila.</div>
+      <input type="hidden" id="cfg-firma-${gid}" value="${hoyISO()}">
+      <div id="cfg-tabla-lote-${gid}" style="margin-bottom:6px;"></div>
+      <div id="cfg-aviso-firma-${gid}" style="display:none;font-size:14.5px;color:var(--danger);background:var(--t-peligro-sua);border-radius:6px;padding:6px 10px;margin-bottom:8px;"></div>
+
+      <div class="cfg-seccion">3 — Contrato y horario</div>
       <div class="fila-compacta" style="margin-bottom:8px;">
+        <div class="f-group"><label class="form-label">Tipo de contrato</label>
+          <select class="f-input" id="cfg-tipo-${gid}" onchange="_onCambioTipoConfigGrupo('${gid}')">
+            <option value="temporada">Contrato de Temporada</option>
+            <option value="plazo_fijo">Contrato a Plazo Fijo</option>
+            <option value="indefinido">Contrato Indefinido</option>
+          </select>
+        </div>
         <div class="f-group" id="cfg-campo-termino-${gid}"><label class="form-label">Fecha de término *</label><input class="f-input" type="date" id="cfg-termino-${gid}"></div>
         <div class="f-group" id="cfg-campo-temporada-${gid}"><label class="form-label">Temporada *</label><input class="f-input" id="cfg-temporada-${gid}" placeholder="Ej: 2026-2027"></div>
+      </div>
+      <div class="fila-compacta" style="margin-bottom:8px;">
+        <div class="f-group"><label class="form-label">Colación (minutos)</label><input class="f-input" id="cfg-colacion-${gid}" value="60" onchange="_actualizarHorasGrupo('${gid}')"></div>
         <div class="f-group"><label class="form-label">Horas semanales (auto)</label><input class="f-input" id="cfg-horas-${gid}" readonly style="background:var(--gris-bg);"></div>
       </div>
       <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin-bottom:6px;">Horario</div>
       <div id="cfg-jornada-${gid}" style="border:1px solid var(--borde);border-radius:8px;overflow:hidden;margin-bottom:8px;"></div>
       <div id="cfg-aviso-horario-${gid}" class="aviso-horario" style="display:none;"></div>
       <div style="margin-bottom:12px;"></div>
-      <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin-bottom:6px;">Fechas de cada contrato</div>
-      <div id="cfg-tabla-lote-${gid}" style="margin-bottom:6px;"></div>
-      <div id="cfg-aviso-firma-${gid}" style="display:none;font-size:14.5px;color:var(--danger);background:var(--t-peligro-sua);border-radius:6px;padding:6px 10px;margin-bottom:8px;"></div>
 
-      <details id="cfg-mas-${gid}" style="border-top:1px solid var(--borde);padding-top:12px;">
-        <summary style="cursor:pointer;font-size:13.5px;font-weight:700;color:var(--texto2);">Más opciones (ya vienen completas: tipo, ciudad, firma, colación, pago, sueldo y EPP)</summary>
-        <div style="margin-top:12px;">
-          <div class="fila-compacta" style="margin-bottom:8px;">
-            <div class="f-group"><label class="form-label">Tipo de Contrato</label>
-              <select class="f-input" id="cfg-tipo-${gid}" onchange="_onCambioTipoConfigGrupo('${gid}')">
-                <option value="temporada">Contrato de Temporada</option>
-                <option value="plazo_fijo">Contrato a Plazo Fijo</option>
-                <option value="indefinido">Contrato Indefinido</option>
-              </select>
-            </div>
-            <div class="f-group"><label class="form-label">Ciudad de firma</label><input class="f-input" id="cfg-ciudad-${gid}" data-fmt="ciudad" autocomplete="off" value="${ciudadDef}" placeholder="Ej: Santiago"></div>
-          </div>
-          <div class="fila-compacta" style="margin-bottom:8px;">
-            <div class="f-group"><label class="form-label">Fecha de Firma</label><input class="f-input" type="date" id="cfg-firma-${gid}" value="${hoyISO()}" onchange="_actualizarAvisoFirmaGrupo('${gid}')"></div>
-            <div class="f-group"><label class="form-label">Colación (minutos)</label><input class="f-input" id="cfg-colacion-${gid}" value="60" onchange="_actualizarHorasGrupo('${gid}')"></div>
-          </div>
-          <div class="fila-compacta" style="margin-bottom:8px;">
-            <div class="f-group"><label class="form-label">Forma de Pago</label>
-              <select class="f-input" id="cfg-formapago-${gid}">
-                <option value="mensual" selected>Mensual</option>
-                <option value="diaria">Diaria (Jornal)</option>
-              </select>
-            </div>
-            <div class="f-group"><label class="form-label">Sueldo ($)</label><input class="f-input" type="number" id="cfg-valor-${gid}" value="${sueldoDef}" placeholder="Sueldo mínimo vigente"></div>
-          </div>
-          <div class="fila-compacta" style="margin-bottom:8px;">
-            <div class="f-group"><label class="form-label">Medio de pago</label>
-              <select class="f-input" id="cfg-mediopago-${gid}" title="Art. 54: en efectivo, salvo que el trabajador pida otro medio">
-                <option value="efectivo" selected>Efectivo</option>
-                <option value="transferencia">Transferencia bancaria</option>
-                <option value="cheque">Cheque o vale vista</option>
-              </select>
-            </div>
-          </div>
-          <label class="check-linea" id="cfg-aloja-wrap-${gid}"><input type="checkbox" id="cfg-aloja-${gid}" checked> <span>Alojan en su domicilio <span style="color:var(--texto3);">(constancia en el contrato con la dirección de cada ficha)</span></span></label>
-          <label class="check-linea" style="margin-bottom:8px;"><input type="checkbox" id="cfg-constancias-${gid}" checked> <span>Incluir constancias (EPP, RIOHS e IRL) al final de cada contrato</span></label>
-          <div class="nota-campo" style="margin-bottom:8px;">En la cláusula de lugar de trabajo se nombran todas las otras mandantes activas. Si alguien no debe ir a alguna, hazle su contrato en Contrato Individual.</div>
-          <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin:8px 0;">Documentación y Prevención</div>
-          <div id="cfg-epp-${gid}"></div>
+      <div class="cfg-seccion">4 — Condiciones</div>
+      <div class="nota-campo" style="margin-bottom:8px;">Ya vienen completas; revísalas.</div>
+      <div class="fila-compacta" style="margin-bottom:8px;">
+        <div class="f-group"><label class="form-label">Ciudad de firma</label><input class="f-input" id="cfg-ciudad-${gid}" data-fmt="ciudad" autocomplete="off" value="${ciudadDef}" placeholder="Ej: Santiago"></div>
+        <div class="f-group"><label class="form-label">Forma de pago</label>
+          <select class="f-input" id="cfg-formapago-${gid}">
+            <option value="mensual" selected>Mensual</option>
+            <option value="diaria">Diaria (Jornal)</option>
+          </select>
         </div>
-      </details>
+      </div>
+      <div class="fila-compacta" style="margin-bottom:8px;">
+        <div class="f-group"><label class="form-label">Sueldo ($)</label><input class="f-input" type="number" id="cfg-valor-${gid}" value="${sueldoDef}" placeholder="Sueldo mínimo vigente"></div>
+        <div class="f-group"><label class="form-label">Medio de pago</label>
+          <select class="f-input" id="cfg-mediopago-${gid}" title="Art. 54: en efectivo, salvo que el trabajador pida otro medio">
+            <option value="efectivo" selected>Efectivo</option>
+            <option value="transferencia">Transferencia bancaria</option>
+            <option value="cheque">Cheque o vale vista</option>
+          </select>
+        </div>
+      </div>
+      <label class="check-linea" id="cfg-aloja-wrap-${gid}"><input type="checkbox" id="cfg-aloja-${gid}" checked> <span>Alojan en su domicilio <span style="color:var(--texto3);">(constancia en el contrato con la dirección de cada ficha)</span></span></label>
+      <label class="check-linea" style="margin-bottom:8px;"><input type="checkbox" id="cfg-constancias-${gid}" checked> <span>Incluir constancias (EPP, RIOHS e IRL) al final de cada contrato</span></label>
+      <div class="nota-campo" style="margin-bottom:8px;">En la cláusula de lugar de trabajo se nombran todas las otras mandantes activas. Si alguien no debe ir a alguna, hazle su contrato en Contrato Individual.</div>
+      <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin:8px 0;">Documentación y Prevención</div>
+      <div id="cfg-epp-${gid}"></div>
     </div>`;
 
   _renderJornadaDiasGrupo(gid, JORNADA_MASIVO_DEFECTO);
@@ -2269,6 +2265,18 @@ function _leerJornadaGrupo(gid){
   return { jornada_dias: j, horas_semanales: totalHoras, distribucion_jornada: distribucion };
 }
 
+/* Firma de cada trabajador del lote: la editada en su fila o la de hoy. */
+function _firmaDeTrabajadorLote(g, t){
+  return (t && g?.firmas?.[t.id]) || document.getElementById(`cfg-firma-${g?.gid}`)?.value || hoyISO();
+}
+function _cambiarFirmaLote(gid, id, valor){
+  const g = _configGruposActuales.find(x => x.gid === gid);
+  if(!g) return;
+  g.firmas = g.firmas || {};
+  if(valor) g.firmas[id] = valor; else delete g.firmas[id];
+  _actualizarAvisoFirmaGrupo(gid);
+}
+
 /* Art. 9 Código del Trabajo: 5 días para contratos de Temporada (obra/faena <30 días),
    15 días para Plazo Fijo/Indefinido, contados desde el ingreso real del trabajador. */
 function _actualizarAvisoFirmaGrupo(gid){
@@ -2277,13 +2285,13 @@ function _actualizarAvisoFirmaGrupo(gid){
   const tablaEl = document.getElementById(`cfg-tabla-lote-${gid}`);
   if(!g) return;
 
-  const firma = document.getElementById(`cfg-firma-${gid}`)?.value || '';
   const tipo = document.getElementById(`cfg-tipo-${gid}`)?.value;
   const limite = tipo === 'temporada' ? 5 : 15;
-  const diasDesde = f => (firma && f) ? Math.round((new Date(firma + 'T00:00:00') - new Date(f + 'T00:00:00')) / 86400000) : null;
+  let _tRow = null;
+  const diasDesde = f => { const firma = _firmaDeTrabajadorLote(g, _tRow); return (firma && f) ? Math.round((new Date(firma + 'T00:00:00') - new Date(f + 'T00:00:00')) / 86400000) : null; };
 
   const filas = g.trabajadores.slice().sort((a,b) => (a.fecha_ingreso||'').localeCompare(b.fecha_ingreso||'') || (a.nombre||'').localeCompare(b.nombre||''));
-  const atrasados = filas.filter(t => { const d = diasDesde(t.fecha_ingreso); return d !== null && d > limite; });
+  const atrasados = filas.filter(t => { _tRow = t; const d = diasDesde(t.fecha_ingreso); return d !== null && d > limite; });
 
   if(tablaEl){
     tablaEl.innerHTML = `
@@ -2292,11 +2300,12 @@ function _actualizarAvisoFirmaGrupo(gid){
           <table class="tabla" style="min-width:0;margin:0;">
             <thead><tr><th>Trabajador</th><th>Ingreso e inicio</th><th>Firma</th></tr></thead>
             <tbody>${filas.map(t => {
+              _tRow = t;
               const d = diasDesde(t.fecha_ingreso), tarde = d !== null && d > limite;
               return `<tr${tarde ? ' style="background:var(--t-peligro-sua);"' : ''}>
                 <td>${t.nombre}</td>
                 <td>${t.fecha_ingreso ? fmtFecha(t.fecha_ingreso) : '<span style="color:var(--t-peligro);">Sin fecha de ingreso</span>'}</td>
-                <td>${firma ? fmtFecha(firma) : '—'}${tarde ? ` <span style="color:var(--t-peligro);" title="Pasaron ${d} días desde el ingreso">⚠️ ${d} días</span>` : ''}</td>
+                <td style="white-space:nowrap;"><input type="date" class="f-input cfg-firma-fila" style="width:150px;padding:4px 8px;display:inline-block;" value="${_firmaDeTrabajadorLote(g, t)}" onchange="_cambiarFirmaLote('${gid}','${t.id}',this.value)">${tarde ? ` <span style="color:var(--t-peligro);" title="Pasaron ${d} días desde el ingreso">⚠️ ${d} días</span>` : ''}</td>
               </tr>`; }).join('')}</tbody>
           </table>
         </div>
@@ -2344,7 +2353,7 @@ function _construirDatosContratoMasivo(g, cfgCompleto, t, mandanteObj){
     empresa_propia_id: t.empresa_propia_id || '',
     tipo: cfgCompleto.tipo_contrato,
     ciudad_firma: cfgCompleto.ciudad_firma,
-    fecha_firma: cfgCompleto.fecha_firma,
+    fecha_firma: _firmaDeTrabajadorLote(g, t),
     funcion_cargo: _cargoMasivo(t),
     labor_cargo:   (typeof laborDeCargo === 'function') ? laborDeCargo(_cargoMasivo(t)) : '',
     nombre_faena: cfgCompleto.faena || '',
@@ -2374,8 +2383,8 @@ function _construirDatosContratoMasivo(g, cfgCompleto, t, mandanteObj){
     creado_en: new Date().toISOString(),
     epp_entregados: cfgCompleto.epp_entregados,
     epp_otro: cfgCompleto.epp_otro,
-    epp_fecha_entrega: cfgCompleto.epp_fecha_entrega,
-    irl_fecha_induccion: cfgCompleto.irl_fecha_induccion,
+    epp_fecha_entrega: _firmaDeTrabajadorLote(g, t),
+    irl_fecha_induccion: _firmaDeTrabajadorLote(g, t),
     irl_tipo: cfgCompleto.irl_tipo,
     irl_declarado: cfgCompleto.irl_declarado,
   };
@@ -2426,8 +2435,9 @@ function generarContratosGrupoMasivo(){
   if(!colacion){ toast(`⚠️ Ingresa la colación para "${g.cargo}"`, 'error'); return; }
   if(!firma){ toast(`⚠️ Ingresa la fecha de firma para "${g.cargo}"`, 'error'); return; }
   if(!formaPago){ toast(`⚠️ Selecciona la forma de pago para "${g.cargo}"`, 'error'); return; }
-  if(!valor || parseInt(valor) <= 0){ toast(`⚠️ Ingresa el sueldo en "Más opciones"`, 'error'); document.getElementById(`cfg-mas-${gid}`)?.setAttribute('open',''); return; }
-  if(cfg.inicio && termino && tipo !== 'indefinido' && termino < cfg.inicio){ toast('⚠️ La fecha de término es anterior a la de inicio', 'error'); return; }
+  if(!valor || parseInt(valor) <= 0){ toast(`⚠️ Ingresa el sueldo en "4 — Condiciones"`, 'error'); return; }
+  const terminaAntes = (tipo !== 'indefinido' && termino) ? g.trabajadores.filter(t => t.fecha_ingreso && termino < t.fecha_ingreso) : [];
+  if(terminaAntes.length){ toast(`⚠️ La fecha de término es anterior al ingreso de: ${terminaAntes.map(t => t.nombre).join(', ')}`, 'error'); return; }
 
   // Se eliminó la validación contra vigencia_contrato del Mandante:
   // el contrato de trabajo es exclusivamente entre el trabajador y la
@@ -2552,8 +2562,8 @@ function confirmarYGenerarContratosMasivo(){
       funcion_cargo: datos.funcion_cargo || t.funcion_cargo, // ✅ A2 — la ficha toma el cargo del contrato
       epp_entregados: cfgCompleto.epp_entregados,
       epp_otro: cfgCompleto.epp_otro,
-      epp_fecha_entrega: cfgCompleto.epp_fecha_entrega,
-      irl_fecha_induccion: cfgCompleto.irl_fecha_induccion,
+      epp_fecha_entrega: datos.epp_fecha_entrega,
+      irl_fecha_induccion: datos.irl_fecha_induccion,
       irl_tipo: cfgCompleto.irl_tipo,
       irl_declarado: cfgCompleto.irl_declarado,
     });
@@ -2564,7 +2574,7 @@ function confirmarYGenerarContratosMasivo(){
       empresa_propia_id: datos.empresa_propia_id || '',
       tipo:           'contrato',
       subtipo:        cfgCompleto.tipo_contrato,
-      fecha_firma:    cfgCompleto.fecha_firma,
+      fecha_firma:    datos.fecha_firma,
       descripcion:    `Contrato ${tipoTxt} — ${cfgCompleto.faena||''} (Masivo)`.trim(),
     });
 
