@@ -1907,7 +1907,7 @@ function renderBloquesMasivo(){
 
   const candidatos = _candidatosMasivoBase();
   // limpia selecciones de trabajadores que ya no están pendientes
-  [..._masivoSel].forEach(id => { if(!candidatos.some(t => t.id === id)) _masivoSel.delete(id); });
+  [..._masivoSel].forEach(id => { const t = candidatos.find(x => x.id === id); if(!t || _docMigratorioVencido(t)) _masivoSel.delete(id); });
   if(!candidatos.length){
     cont.innerHTML = '';
     if(vacio){ vacio.style.display = 'block'; vacio.textContent = 'Esta empresa no tiene trabajadores pendientes de contrato en este momento.'; }
@@ -1923,11 +1923,11 @@ function renderBloquesMasivo(){
     .slice().sort((a,b) => (a.nombre||'').localeCompare(b.nombre||''));
 
   if(resumen){
-    resumen.textContent = `${candidatos.length} trabajador${candidatos.length!==1?'es':''} pendiente${candidatos.length!==1?'s':''} de contrato. Marca los del lote, asigna el cargo y luego configura el contrato.`;
+    resumen.textContent = `${candidatos.length} trabajador${candidatos.length!==1?'es':''} pendiente${candidatos.length!==1?'s':''} de contrato. Marca los del lote; el cargo viene de su ficha y puedes cambiarlo en la fila.${candidatos.some(_docMigratorioVencido) ? ' Los que tienen el documento migratorio vencido no se pueden marcar hasta actualizar su ficha.' : ''}`;
   }
 
-  const cat = (typeof CATALOGO_CARGOS !== 'undefined') ? CATALOGO_CARGOS : [];
-  const todosMarcados = lista.length && lista.every(t => _masivoSel.has(t.id));
+  const marcables = lista.filter(t => !_docMigratorioVencido(t));
+  const todosMarcados = marcables.length && marcables.every(t => _masivoSel.has(t.id));
   cont.innerHTML = `
     <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px;">
       <div class="f-group" style="min-width:200px;">
@@ -1937,29 +1937,22 @@ function renderBloquesMasivo(){
           ${cargosFicha.map(c => `<option value="${c}" ${c===_masivoFiltroCargo?'selected':''}>${c}</option>`).join('')}
         </select>
       </div>
-      <div class="f-group" style="min-width:240px;">
-        <label class="form-label">Cargo para todos los marcados (labor masiva)</label>
-        <div style="display:flex;gap:6px;">
-          <select class="f-input" id="masivo-cargo-todos">
-            <option value="">— Elegir cargo —</option>
-            ${cat.map(c => `<option value="${c.m}">${c.m === c.f ? c.m : c.m + ' / ' + c.f}</option>`).join('')}
-          </select>
-          <button class="btn btn-secondary btn-sm" onclick="_aplicarCargoMasivo()">Aplicar</button>
-        </div>
       </div>
     </div>
     <div style="border:1px solid var(--borde);border-radius:8px;overflow:hidden;">
       <label style="display:flex;align-items:center;gap:8px;padding:8px 12px;font-size:14.5px;font-weight:600;background:#F5F8F9;border-bottom:1px solid var(--borde);cursor:pointer;">
-        <input type="checkbox" ${todosMarcados?'checked':''} onchange="_toggleTodosMasivo(this.checked)" style="width:auto;"> Marcar todos los visibles (${lista.length})
+        <input type="checkbox" ${todosMarcados?'checked':''} onchange="_toggleTodosMasivo(this.checked)" style="width:auto;"> Marcar todos los visibles (${marcables.length})
       </label>
       <div style="max-height:360px;overflow-y:auto;">
         ${lista.map(t => {
           const cargo = _cargoMasivo(t);
           const sinLabor = cargo && typeof laborDeCargo === 'function' && !laborDeCargo(cargo);
+          const vencido = _docMigratorioVencido(t);
+          const cambiaFicha = _masivoCargo[t.id] !== undefined && _masivoCargo[t.id] && _masivoCargo[t.id] !== t.funcion_cargo;
           return `
-          <div style="display:grid;grid-template-columns:auto 1fr 220px auto;gap:10px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--borde);font-size:14.5px;">
-            <input type="checkbox" data-id="${t.id}" ${_masivoSel.has(t.id)?'checked':''} onchange="_toggleCheckMasivo('${t.id}', this.checked)" style="width:auto;">
-            <span>${t.nombre} <span class="rut-mono">${t.rut}</span></span>
+          <div style="display:grid;grid-template-columns:auto 1fr 220px auto;gap:10px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--borde);font-size:14.5px;${vencido?'background:var(--t-peligro-sua);':''}">
+            <input type="checkbox" data-id="${t.id}" ${_masivoSel.has(t.id)?'checked':''} ${vencido?'disabled title="Documento migratorio vencido"':''} onchange="_toggleCheckMasivo('${t.id}', this.checked)" style="width:auto;">
+            <span>${t.nombre} <span class="rut-mono">${t.rut}</span>${vencido ? `<span class="masivo-nota" style="color:var(--t-peligro);"><i class="ti ti-alert-triangle"></i> Documento migratorio vencido el ${fmtFecha(t.fecha_venc_migratorio)}: actualiza su ficha en Registro Personal.</span>` : ''}${cambiaFicha ? `<span class="masivo-nota" style="color:var(--t-aviso);"><i class="ti ti-info-circle"></i> Su ficha dice "${t.funcion_cargo || 'sin cargo'}"; al generar el contrato quedará "${_masivoCargo[t.id]}".</span>` : ''}</span>
             <select class="f-input" style="padding:5px 8px;font-size:13.5px;${!cargo||sinLabor?'border-color:var(--t-aviso);':''}" onchange="_cambiarCargoMasivo('${t.id}', this.value)">${_opcionesCargoMasivo(t, cargo)}</select>
             <span style="font-size:13.5px;color:var(--texto3);white-space:nowrap;" title="Fecha de ingreso">${t.fecha_ingreso ? fmtFecha(t.fecha_ingreso) : '—'}</span>
           </div>`; }).join('')}
@@ -1971,25 +1964,25 @@ function renderBloquesMasivo(){
     </div>`;
 }
 
-function _toggleCheckMasivo(id, val){ if(val) _masivoSel.add(id); else _masivoSel.delete(id); renderBloquesMasivo(); }
+function _toggleCheckMasivo(id, val){
+  const t = trabajadores.find(x => x.id === id);
+  if(val && _docMigratorioVencido(t)){ toast('⚠️ Documento migratorio vencido: actualiza su ficha antes del contrato', 'error'); renderBloquesMasivo(); return; }
+  if(val) _masivoSel.add(id); else _masivoSel.delete(id); renderBloquesMasivo();
+}
+/* Documento migratorio vencido (mismo criterio que Registro Personal): no se
+   le puede hacer contrato hasta actualizar la ficha. */
+function _docMigratorioVencido(t){
+  return !!(t?.fecha_venc_migratorio && t.tipo_doc_migratorio !== 'Documento en trámite' && t.fecha_venc_migratorio < hoyISO());
+}
+
 function _toggleTodosMasivo(val){
   const norm = c => (typeof cargoDelCatalogo === 'function' && cargoDelCatalogo(c)?.m) || c || 'Sin cargo';
   _candidatosMasivoBase().filter(t => !_masivoFiltroCargo || norm(_cargoMasivo(t)) === _masivoFiltroCargo)
+    .filter(t => !_docMigratorioVencido(t))
     .forEach(t => { if(val) _masivoSel.add(t.id); else _masivoSel.delete(t.id); });
   renderBloquesMasivo();
 }
 function _cambiarCargoMasivo(id, cargo){ _masivoCargo[id] = cargo; renderBloquesMasivo(); }
-/* Labor masiva: aplica el cargo a todos los marcados, en la forma m/f de cada uno. */
-function _aplicarCargoMasivo(){
-  const base = document.getElementById('masivo-cargo-todos')?.value;
-  const c = typeof cargoDelCatalogo === 'function' ? cargoDelCatalogo(base) : null;
-  if(!c){ toast('⚠️ Elige el cargo a aplicar', 'error'); return; }
-  if(!_masivoSel.size){ toast('⚠️ Marca primero los trabajadores', 'error'); return; }
-  _candidatosMasivoBase().filter(t => _masivoSel.has(t.id)).forEach(t => { _masivoCargo[t.id] = t.sexo === 'Mujer' ? c.f : c.m; });
-  toast(`✅ Cargo "${c.m}" aplicado a ${_masivoSel.size} trabajador${_masivoSel.size!==1?'es':''}`, 'exito');
-  renderBloquesMasivo();
-}
-
 /* Valores por defecto del lote (Paso A2): ciudad de la empresa, sueldo
    mínimo vigente según Indicadores, jornada de 42 h, colación 60 min. */
 function _sueldoMinimoVigenteMasivo(){
@@ -2014,6 +2007,8 @@ function abrirConfigGrupoMasivo(){
   const candidatos = _candidatosMasivoBase();
   const trabsSel = candidatos.filter(t => _masivoSel.has(t.id));
   if(!trabsSel.length){ toast('⚠️ Marca al menos un trabajador', 'error'); return; }
+  const vencidos = trabsSel.filter(_docMigratorioVencido);
+  if(vencidos.length){ toast(`⚠️ Documento migratorio vencido: ${vencidos.map(t => t.nombre).join(', ')}`, 'error'); return; }
   const sinCargo = trabsSel.filter(t => !_cargoMasivo(t));
   if(sinCargo.length){ toast(`⚠️ Falta el cargo de: ${sinCargo.map(t => t.nombre).join(', ')}`, 'error'); return; }
   const cargos = [...new Set(trabsSel.map(_cargoMasivo))];

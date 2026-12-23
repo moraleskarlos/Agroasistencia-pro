@@ -447,3 +447,4 @@ thead .plan-nom{z-index:3}
 /* La columna de la vista previa ocupa todo el alto del formulario para que la tarjeta quede fija al bajar */
 #g2-contrato-cols > div:last-child{align-self:stretch}
 #g2-contrato-cols > div:last-child > .card{position:sticky;top:64px}
+.masivo-nota{display:block;font-size:13px;margin-top:2px;line-height:1.35}
