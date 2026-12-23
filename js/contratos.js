@@ -826,9 +826,10 @@ function construirDocumentoContrato(t, emp, mandante, datos){
   const colacion  = datos.colacion || '___';
 
   // Mandantes adicionales (máx 3)
-  const mandantesExtra = otrosMandantes.slice(0,3);
+  const _excl = new Set((datos.mandantes_excluidos || []).map(String));
+  const mandantesExtra = otrosMandantes.filter(m => !_excl.has(String(m.id)));
   const filaMandante = (m) => m
-    ? `<li><strong>${m.nombre}</strong> – RUT ${m.rut} – ${[m.direccion, m.comuna, m.region].filter(Boolean).join(', ')}</li>`
+    ? `<li><strong>${m.nombre}</strong>, RUT ${m.rut}, ${[m.direccion, m.comuna].filter(Boolean).join(', ')}</li>`
     : '';
 
   // Dirección mandante completa
@@ -886,12 +887,19 @@ function construirDocumentoContrato(t, emp, mandante, datos){
   // catálogo, que no trae labor_cargo) queda el texto anterior: así un
   // contrato antiguo se reimprime igual que como se firmó.
   const _labor = String(datos.labor_cargo ?? '').trim().replace(/\.+$/, '');
+  // Labores secundarias: se omiten las que ya figuran como principales (cargo + labor)
+  const _sinTilde = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const _principal = _sinTilde(_labor + ' ' + (datos.funcion_cargo || ''));
+  const _secundarias = [
+    ['cosecha', /cosech/], ['poda', /poda/], ['raleo', /raleo/], ['amarre', /amarr/],
+    ['packing', /packing|embala/], ['selección', /selecc/], ['mantención de huertos', /mantenc/],
+    ['control de malezas', /maleza/], ['apoyo operacional agrícola', /apoyo operacional/]
+  ].filter(([, re]) => !re.test(_principal)).map(([n]) => n);
   clausulas.push({tit:'Funciones del cargo', body:`
     <p>${ElTrabajador} desempeñará la función de <strong>${datos.funcion_cargo}</strong>,
     ${_labor ? `cuyas labores principales son ${_labor}.` : 'siendo sus labores principales aquellas propias de dicho cargo.'}</p>
-    <p>Sin perjuicio de lo anterior, podrá ejecutar labores agrícolas relacionadas con cosecha,
-    poda, raleo, amarre, packing, selección, mantención de huertos, control de malezas, apoyo
-    operacional agrícola y demás funciones afines que le encomiende el empleador, siempre que
+    <p>Sin perjuicio de lo anterior, podrá ejecutar labores agrícolas relacionadas con
+    ${_secundarias.length ? _secundarias.join(', ') + ' y ' : ''}demás funciones afines que le encomiende el empleador, siempre que
     sean compatibles con la naturaleza de su cargo y dentro de su área de trabajo.</p>
     <p>Sus obligaciones y prohibiciones son las del Reglamento Interno de Orden, Higiene y
     Seguridad, cuya copia recibe al firmar este contrato.</p>`});
@@ -907,16 +915,12 @@ function construirDocumentoContrato(t, emp, mandante, datos){
     en su calidad de contratista, ejecutando sus labores en régimen de subcontratación en las
     dependencias de la empresa mandante individualizada precedentemente.</p>
     ${mandantesExtra.length ? `
-    <p>Sin perjuicio de lo anterior, ${elTrabajador} podrá prestar servicios en otras faenas o
-    empresas mandantes con las cuales el empleador mantenga contratos vigentes, tales como:</p>
-    <ul>${mandantesExtra.map(m => filaMandante(m)).join('')}</ul>
-    <p>${ElTrabajador} podrá ser destinado a cualquiera de las empresas mandantes y faenas señaladas
-    precedentemente, manteniendo siempre las condiciones esenciales de su contrato de trabajo.</p>
-    <p>Asimismo, ${elTrabajador} podrá desempeñar funciones en distintas faenas agrícolas
-    desarrolladas por dichas empresas mandantes, cuando ello sea necesario para la continuidad
-    operacional de los servicios contratados.</p>
-    <p>Cualquier destinación permanente a una empresa mandante distinta de las señaladas
-    anteriormente deberá ser informada previamente al trabajador.</p>` : ''}
+    <p>Sin perjuicio de lo anterior, ${elTrabajador} podrá ser ${esMujer ? 'destinada' : 'destinado'} a prestar servicios en las faenas
+    agrícolas de las siguientes empresas mandantes con las que el empleador mantiene contratos
+    vigentes, manteniendo siempre las condiciones esenciales de este contrato:</p>
+    <ul style="margin:2px 0 4px;">${mandantesExtra.map(m => filaMandante(m)).join('')}</ul>
+    <p>La destinación a una empresa mandante no señalada en este contrato requerirá un anexo
+    firmado por ambas partes.</p>` : ''}
     <p>Conforme al artículo 12 del Código del Trabajo, el empleador podrá alterar, por causa
     justificada, la naturaleza de los servicios o el sitio en que deban prestarse, siempre que se
     trate de labores similares, que el nuevo sitio quede dentro de la misma localidad o área
@@ -974,7 +978,7 @@ function construirDocumentoContrato(t, emp, mandante, datos){
       d) <strong>movilización</strong>, solo si entre la faena y el lugar donde aloja hay tres
       kilómetros o más y no existe transporte público. Cuando corresponden, estas prestaciones son
       de costo del empleador y no pueden reemplazarse por dinero.${datos.aloja_domicilio ? ` Se deja constancia de que ${elT} aloja en su domicilio${t?.domicilio ? `, ubicado en
-      <strong>${t.domicilio}</strong>` : ''}.` : ''}${bens.length ? ` Además, el empleador otorgará voluntariamente: <strong>${bens.join(', ')}</strong>.` : ''}</p>`});
+      <strong>${t.domicilio}</strong>` : ''}.` : ''}${bens.length ? ` Además, el empleador proporcionará: <strong>${bens.join(', ')}</strong>.` : ''}</p>`});
   }
 
   clausulas.push({tit:'Inasistencias', body:`
@@ -1009,11 +1013,10 @@ function construirDocumentoContrato(t, emp, mandante, datos){
       en los artículos 159, 160 y 161 del Código del Trabajo.</p>`});
   } else {
     clausulas.push({tit:'Vigencia del contrato', body:`
-      <p>El presente contrato es de carácter transitorio y se celebra para atender necesidades propias
-      de la temporada agrícola <strong>${temporadaLimpia || '________'}</strong>, conforme a lo
-      dispuesto en el <strong>artículo 93 del Código del Trabajo</strong>.</p>
-      <p>Su vigencia se extenderá hasta el <strong>${fechaTermino}</strong>, o hasta que finalicen
-      las labores que le dieron origen, lo que ocurra primero.</p>
+      <p>El presente contrato es de temporada y se celebra para la temporada agrícola
+      <strong>${temporadaLimpia || '________'}</strong> (artículo 93 del Código del Trabajo).
+      Terminará el <strong>${fechaTermino}</strong>, o antes si finalizan las labores de la
+      temporada que le dieron origen.</p>
       <p>Al término del contrato, ${elTrabajador} tendrá derecho a feriado proporcional conforme
       al artículo 74 del Código del Trabajo, calculado en proporción al tiempo efectivamente
       trabajado durante la temporada.</p>`});
@@ -1060,13 +1063,8 @@ function construirDocumentoContrato(t, emp, mandante, datos){
     mediante comunicación escrita al empleador.</p>`});
 
   clausulas.push({tit:'Ejemplares del contrato', body:`
-    <p>${tipo !== 'indefinido'
-      ? `Conforme al artículo 94 del Código del Trabajo, el presente contrato se firma en cuatro ejemplares de igual tenor y fecha, dentro de los cinco días siguientes a la incorporación ${esMujer ? 'de la trabajadora' : 'del trabajador'}, quien declara recibir en este acto uno de ellos.`
-      : `El presente contrato se firma en dos ejemplares de igual tenor y fecha, quedando uno en poder de cada parte, declarando ${elTrabajador} haber recibido en este acto su ejemplar.`}</p>
-    <p>El empleador se obliga a mantener en el lugar de trabajo un ejemplar firmado del
-    presente contrato, y a registrarlo en el sitio electrónico de la Dirección del
-    Trabajo (www.direcciondeltrabajo.cl) dentro de los quince días siguientes a su
-    celebración, conforme a lo dispuesto en el artículo 9 bis del Código del Trabajo.</p>`});
+    <p>El presente contrato se firma en ${tipo !== 'indefinido' ? 'cuatro ejemplares de igual tenor y fecha (artículo 94 del Código del Trabajo)' : 'dos ejemplares de igual tenor y fecha'},
+    declarando ${elTrabajador} recibir uno en este acto.</p>`});
 
   clausulas.push({tit:'Domicilio para efectos legales', body:`
     <p>Para todos los efectos legales derivados del presente contrato, las partes fijan su
