@@ -865,6 +865,9 @@
               <div class="f-group"><label class="form-label">Región mandante</label><input class="f-input" id="cp-man-region" readonly style="background:var(--gris-bg);color:var(--texto2);"></div>
               <div class="f-group"><label class="form-label">Dirección mandante</label><input class="f-input" id="cp-man-direccion" readonly style="background:var(--gris-bg);color:var(--texto2);"></div>
             </div>
+            <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin:12px 0 4px;">Otras mandantes donde podrá trabajar</div>
+            <div class="nota-campo" style="margin-bottom:6px;">Se nombran en la cláusula de lugar de trabajo. Desmarca las que no correspondan; para enviarlo a una que no esté en el contrato se necesita un anexo.</div>
+            <div id="c-mandantes-extra"></div>
           </div>
           <div class="card card-formulario">
             <div class="card-title card-title-oscuro"><i class="ti ti-edit"></i> Datos del contrato <span class="badge badge-verde" style="margin-left:4px;">editable</span></div>
@@ -905,6 +908,7 @@
               <div class="f-group"><label class="form-label">Colación</label><input class="f-input" id="c-colacion" placeholder="30 minutos" oninput="onJornadaChange();actualizarPrevia()"></div>
             </div>
             <div id="jornada-dias" style="border:1px solid var(--borde);border-radius:var(--radius);overflow:hidden;"></div>
+            <div id="c-aviso-horario" class="aviso-horario" style="display:none;"></div>
             <input type="hidden" id="c-distribucion">
             <div class="form-section"><i class="ti ti-currency-dollar"></i> Remuneración</div>
             <div class="fila-compacta" style="margin-bottom:8px;">
@@ -915,7 +919,14 @@
             <div class="fila-ancha" style="margin-bottom:12px;">
               <div class="f-group"><label class="form-label">Monto en palabras</label><input class="f-input" id="c-sueldo-escrito" placeholder="Quinientos mil pesos" oninput="actualizarPrevia()"></div>
             </div>
-            <div class="form-section"><i class="ti ti-home"></i> Beneficios (opcional)</div>
+            <div class="fila-compacta" style="margin-bottom:12px;">
+              <div class="f-group"><label class="form-label">Medio de pago</label><select class="f-input" id="c-medio-pago" onchange="actualizarPrevia()" title="Art. 54: en efectivo, salvo que el trabajador pida otro medio"><option value="efectivo">Efectivo</option><option value="transferencia">Transferencia bancaria</option><option value="cheque">Cheque o vale vista</option></select></div>
+            </div>
+            <div class="form-section"><i class="ti ti-home"></i> Alojamiento y beneficios</div>
+            <div id="c-aloja-domicilio-wrap" style="margin-bottom:10px;">
+              <label class="check-linea"><input type="checkbox" id="c-aloja-domicilio" checked onchange="actualizarPrevia()"> <span>Aloja en su domicilio <span style="color:var(--texto3);">(se deja constancia en el contrato con la dirección de su ficha)</span></span></label>
+            </div>
+            <div class="nota-campo" style="margin-bottom:6px;">Opcional: marca solo lo que se dará además de la ley. Lo marcado queda en el contrato y no se puede quitar después sin acuerdo del trabajador.</div>
             <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:14px;">
               <label style="display:flex;align-items:center;gap:6px;font-size:14.5px;cursor:pointer;"><input type="checkbox" id="ben-alojamiento" onchange="actualizarPrevia()" style="accent-color:var(--verde);"> Alojamiento</label>
               <label style="display:flex;align-items:center;gap:6px;font-size:14.5px;cursor:pointer;"><input type="checkbox" id="ben-alimentacion" onchange="actualizarPrevia()" style="accent-color:var(--verde);"> Alimentación</label>
@@ -923,6 +934,7 @@
               <label style="display:flex;align-items:center;gap:6px;font-size:14.5px;cursor:pointer;"><input type="checkbox" id="ben-luz" onchange="actualizarPrevia()" style="accent-color:var(--verde);"> Luz</label>
             </div>
             <div id="epp-en-contrato"></div>
+            <label class="check-linea" style="margin:4px 0 12px;"><input type="checkbox" id="c-incluir-constancias" checked onchange="actualizarPrevia()"> <span>Incluir constancias (EPP, RIOHS e IRL) al final del contrato</span></label>
             <div style="display:flex;gap:8px;" id="botones-contrato-individual">
               <button class="btn btn-primary" style="flex:1;justify-content:center;" onclick="guardarContrato()"><i class="ti ti-device-floppy"></i> Guardar contrato</button>
               <button class="btn btn-secondary" onclick="limpiarContrato()"><i class="ti ti-refresh"></i> Limpiar</button>
@@ -930,7 +942,7 @@
           </div>
         </div>
         <div>
-          <div class="card" style="position:sticky;top:14px;">
+          <div class="card">
             <div class="card-title card-title-oscuro"><i class="ti ti-eye"></i> Vista previa</div>
             <div id="contrato-preview"><div style="text-align:center;padding:20px;color:var(--texto3);font-size:14.5px;">Selecciona un trabajador para ver la vista previa</div></div>
             <div style="margin-top:12px;" id="btn-ver-doc-individual"><button class="btn btn-primary btn-full" onclick="generarPDFContrato()"><i class="ti ti-file-type-pdf"></i> Ver documento completo</button></div>
@@ -1121,7 +1133,7 @@
 
           <!-- Columna derecha: vista previa + historial -->
           <div>
-            <div class="card" style="position:sticky;top:14px;">
+            <div class="card" style="position:sticky;top:64px;">
               <div class="card-title card-title-oscuro"><i class="ti ti-eye"></i> Vista Previa</div>
               <div id="anexo-preview"></div>
               <div style="margin-top:12px;" id="anexo-preview-btn-pdf"><button class="btn btn-primary btn-full" onclick="generarPDFAnexo()"><i class="ti ti-file-type-pdf"></i> Ver documento completo</button></div>

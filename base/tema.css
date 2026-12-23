@@ -416,3 +416,34 @@ thead .plan-nom{z-index:3}
 .corr-chk input{width:auto!important}
 .corr-confirmar{background:var(--t-aviso-sua);border-radius:8px;padding:10px 12px;margin-bottom:12px;align-items:flex-start}
 .corr-fila-pie{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--t-linea);padding-top:12px}
+
+/* ── Contrato: campos nuevos y vista previa (v6) ── */
+.nota-campo{font-size:13.5px;color:var(--texto3);line-height:1.4}
+.check-linea{display:flex;align-items:flex-start;gap:8px;font-size:14.5px;cursor:pointer;padding:3px 0;text-transform:none;letter-spacing:0;font-weight:400}
+.check-linea input{width:16px;height:16px;margin-top:2px;accent-color:var(--verde);flex-shrink:0}
+.aviso-horario{font-size:14px;color:var(--t-aviso);background:var(--t-aviso-sua);border-radius:6px;padding:7px 10px;margin:8px 0 4px}
+#contrato-preview .prev-scroll{position:relative;max-height:calc(100vh - 250px);min-height:380px;overflow-y:auto;background:#fff;padding:20px;border:1px solid var(--borde);border-top:none;border-radius:0 0 var(--radius) var(--radius)}
+#contrato-preview .doc-wrap{max-width:none;font-family:'Times New Roman',serif;font-size:9.5pt;line-height:1.5;color:#1a1a1a;overflow-wrap:break-word;word-break:break-word}
+#contrato-preview h1{font-size:11.5pt;text-align:center;text-transform:uppercase;margin:0 0 2px}
+#contrato-preview h2{font-size:9.5pt;text-align:center;text-transform:uppercase;font-weight:400;color:#555;margin:0 0 12px}
+#contrato-preview p{text-align:justify;margin:0 0 6px}
+#contrato-preview .clausula{margin:0 -6px 8px;padding:4px 6px;border-radius:6px;transition:background .3s}
+#contrato-preview .clausula-head{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+#contrato-preview .clausula-badge{font-family:Arial,sans-serif;background:#111;color:#fff;font-size:7.5pt;font-weight:700;width:18px;height:18px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+#contrato-preview .clausula-tit{font-family:Arial,sans-serif;font-size:9.5pt;font-weight:700}
+#contrato-preview .clausula.prev-foco{background:var(--t-aviso-sua);box-shadow:inset 3px 0 0 var(--t-aviso)}
+#contrato-preview .salto{border-top:2px dashed var(--borde);margin-top:18px;padding-top:14px}
+#contrato-preview .salto.prev-foco{background:var(--t-aviso-sua)}
+#contrato-preview .firma-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:14px}
+#contrato-preview .firma-linea{border-top:1px solid #000;margin:28px 0 4px}
+#contrato-preview .firma-nombre,#contrato-preview .firma-rol{font-size:8.5pt;text-align:center}
+#contrato-preview table{width:100%;border-collapse:collapse;margin:8px 0}
+#contrato-preview td,#contrato-preview th{border:1px solid #999;padding:3px 5px;font-size:8.5pt}
+#contrato-preview .check-item{display:inline-flex;align-items:center;gap:5px;font-size:8.5pt;margin-right:10px}
+#contrato-preview .checkbox{width:12px;height:12px;border:1.5px solid #000;display:inline-block;text-align:center;line-height:11px;font-size:9px;font-weight:700}
+#contrato-preview .checkbox.checked{background:#000;color:#fff}
+#contrato-preview .doc-folio{font-family:Arial,sans-serif;font-size:7pt;color:#999;text-align:right}
+#contrato-preview .doc-titulo{font-size:10.5pt;font-weight:700;text-align:center;margin:4px 0 10px}
+/* La columna de la vista previa ocupa todo el alto del formulario para que la tarjeta quede fija al bajar */
+#g2-contrato-cols > div:last-child{align-self:stretch}
+#g2-contrato-cols > div:last-child > .card{position:sticky;top:64px}

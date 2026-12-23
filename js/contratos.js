@@ -111,10 +111,44 @@ function _leerJornadaAnexo(){
 }
 
 function resumenJornadaTexto(){
-  const { jornada } = leerJornadaDias();
-  const activos = DIAS_JORNADA.filter(d => jornada[d].activo);
-  if(!activos.length) return 'Sin días asignados';
-  return activos.map(d => `${d.slice(0,3)} ${jornada[d].inicio}-${jornada[d].fin}`).join(', ');
+  return _distribucionEnPalabras(leerJornadaDias().jornada);
+}
+
+/* Distribución de la jornada redactada para el contrato, agrupando días
+   seguidos con el mismo horario: "lunes a viernes, de 08:00 a 16:54 horas" o
+   "lunes y martes, de 08:00 a 18:00 horas; miércoles a viernes, de 08:00 a 17:00 horas". */
+function _distribucionEnPalabras(j){
+  const tramos = [];
+  DIAS_JORNADA.forEach((d, i) => {
+    const x = j?.[d];
+    if(!x?.activo) return;
+    const hor = (x.inicio && x.fin) ? `de ${x.inicio} a ${x.fin} horas` : 'sin horario';
+    const ult = tramos[tramos.length - 1];
+    if(ult && ult.hor === hor && ult.hasta === i - 1){ ult.hasta = i; ult.dias.push(d); }
+    else tramos.push({ hor, desde: i, hasta: i, dias: [d] });
+  });
+  if(!tramos.length) return 'Sin días asignados';
+  const txt = tramos.map(t => {
+    const ds = t.dias.map(d => d.toLowerCase());
+    const dias = ds.length === 1 ? ds[0] : ds.length === 2 ? `${ds[0]} y ${ds[1]}` : `${ds[0]} a ${ds[ds.length-1]}`;
+    return `${dias}, ${t.hor}`;
+  }).join('; ');
+  return txt.charAt(0).toUpperCase() + txt.slice(1);
+}
+
+/* Días marcados sin hora de inicio o término (el contrato debe indicar el horario). */
+function _diasSinHorario(j){
+  return DIAS_JORNADA.filter(d => j?.[d]?.activo && !(j[d].inicio && j[d].fin));
+}
+
+function _avisoHorarioJornada(avisoId, j){
+  const el = document.getElementById(avisoId);
+  if(!el) return;
+  const faltan = _diasSinHorario(j);
+  el.style.display = faltan.length ? 'block' : 'none';
+  el.innerHTML = faltan.length
+    ? `<i class="ti ti-alert-triangle"></i> Falta la hora de inicio o de término en: <strong>${faltan.join(', ')}</strong>. El contrato debe indicar el horario de cada día.`
+    : '';
 }
 
 function onJornadaChange(){
@@ -123,6 +157,7 @@ function onJornadaChange(){
   const distEl  = document.getElementById('c-distribucion');
   if(horasEl) horasEl.value = totalHoras;
   if(distEl)  distEl.value  = resumenJornadaTexto();
+  _avisoHorarioJornada('c-aviso-horario', leerJornadaDias().jornada);
   actualizarPrevia();
 }
 
@@ -382,7 +417,37 @@ function _onCambioMandanteContrato(){
       : `<input class="f-input" id="c-faena" placeholder="${mandante ? mandante.nombre+' no tiene faenas registradas' : 'Selecciona primero la Empresa Mandante'}" oninput="actualizarPrevia()">`;
   }
 
+  // Conserva lo desmarcado si solo cambió el mandante principal
+  const _excl = Array.from(document.querySelectorAll('.c-mandante-extra:not(:checked)')).map(x => x.value);
+  _renderMandantesExtraContrato(_excl);
+
   if(typeof actualizarPrevia === 'function') actualizarPrevia();
+}
+
+/* Otras empresas mandantes que se nombran en la cláusula "Lugar de prestación
+   de servicios" (todas las activas, salvo la principal). Vienen marcadas; lo que
+   se desmarca se guarda en datos.mandantes_excluidos. */
+function _renderMandantesExtraContrato(excluidos){
+  const cont = document.getElementById('c-mandantes-extra');
+  if(!cont) return;
+  const principal = _mandanteSeleccionadoContrato();
+  const otros = empresas.filter(e => e.id !== principal?.id && e.estado !== 'inactivo');
+  const excl = new Set((excluidos || []).map(String));
+  if(!principal || !otros.length){
+    cont.innerHTML = principal ? '<div class="nota-campo">No hay otras empresas mandantes activas.</div>' : '';
+    return;
+  }
+  cont.innerHTML = otros.map(m => `
+    <label class="check-linea"><input type="checkbox" class="c-mandante-extra" value="${m.id}" ${excl.has(String(m.id)) ? '' : 'checked'} onchange="actualizarPrevia()">
+      <span><strong>${m.nombre}</strong>${m.comuna ? ` · ${m.comuna}` : ''}</span></label>`).join('');
+}
+
+/* Campos que dependen del tipo de contrato: "Aloja en su domicilio" solo
+   existe en temporada y plazo fijo (Art. 95). */
+function _onTipoContratoCamposNuevos(){
+  const tipo = document.getElementById('c-tipo')?.value;
+  const w = document.getElementById('c-aloja-domicilio-wrap');
+  if(w) w.style.display = tipo === 'indefinido' ? 'none' : '';
 }
 
 function cargarContratoEnFormulario(c){
@@ -411,6 +476,11 @@ function cargarContratoEnFormulario(c){
   document.getElementById('ben-alimentacion').checked = bens.includes('alimentacion');
   document.getElementById('ben-transporte').checked  = bens.includes('transporte');
   document.getElementById('ben-luz').checked         = bens.includes('luz');
+  const _mp = document.getElementById('c-medio-pago'); if(_mp) _mp.value = c.medio_pago || 'efectivo';
+  const _al = document.getElementById('c-aloja-domicilio'); if(_al) _al.checked = c.aloja_domicilio !== undefined ? !!c.aloja_domicilio : true;
+  const _ic = document.getElementById('c-incluir-constancias'); if(_ic) _ic.checked = c.incluir_constancias !== false;
+  _renderMandantesExtraContrato(c.mandantes_excluidos || []);
+  _onTipoContratoCamposNuevos();
   contratoEditandoId = c.id;
 }
 
@@ -483,7 +553,11 @@ const t = trabajadores.find(
     sueldo_monto:        document.getElementById('c-sueldo').value,
     gratificacion:       document.getElementById('c-gratificacion')?.value || '', // ✅ opcional (Art. 50 mensual)
     sueldo_escrito:      document.getElementById('c-sueldo-escrito').value.trim(),
+    medio_pago:          document.getElementById('c-medio-pago')?.value || 'efectivo',
     beneficios,
+    aloja_domicilio:     document.getElementById('c-tipo').value !== 'indefinido' && !!document.getElementById('c-aloja-domicilio')?.checked,
+    mandantes_excluidos: Array.from(document.querySelectorAll('.c-mandante-extra:not(:checked)')).map(x => x.value),
+    incluir_constancias: document.getElementById('c-incluir-constancias')?.checked !== false,
     estado:             'activo',
     creado_en:          new Date().toISOString(),
     // Estructura anexos (relacionados a este contrato):
@@ -676,6 +750,10 @@ function limpiarContrato(){
   ['ben-alojamiento','ben-alimentacion','ben-transporte','ben-luz'].forEach(id => {
     const el = document.getElementById(id); if(el) el.checked = false;
   });
+  const _mp = document.getElementById('c-medio-pago'); if(_mp) _mp.value = 'efectivo';
+  const _al = document.getElementById('c-aloja-domicilio'); if(_al) _al.checked = true;
+  const _ic = document.getElementById('c-incluir-constancias'); if(_ic) _ic.checked = true;
+  const _me = document.getElementById('c-mandantes-extra'); if(_me) _me.innerHTML = '';
   document.getElementById('c-trabajador').value = '';
   document.getElementById('c-tipo').value = 'temporada';
   document.getElementById('c-tipo-rem').value = '';
@@ -741,16 +819,65 @@ function actualizarPrevia(){
   const { htmlCompleto } = construirDocumentoContrato(t, emp, mandante, datos);
   const docHTML = _contenidoInternoDocumento(htmlCompleto);
 
+  const scrollPrevio = p.querySelector('.prev-scroll')?.scrollTop || 0;
   p.innerHTML = `
     <div style="background:var(--t-tinta);color:#fff;padding:9px 12px;border-radius:var(--radius) var(--radius) 0 0;font-size:13.5px;font-weight:600;text-align:center;">
       Vista previa del documento
     </div>
-    <div style="border:1px solid var(--borde);border-top:none;border-radius:0 0 var(--radius) var(--radius);
-      max-height:520px;overflow-y:auto;background:#fff;padding:20px;">
-      <style>#contrato-preview .doc-wrap{max-width:none;font-size:9.5pt;line-height:1.55;overflow-wrap:break-word;word-break:break-word;}</style>
-      <div class="doc-wrap">${docHTML}</div>
-    </div>`;
+    <div class="prev-scroll"><div class="doc-wrap">${docHTML}</div></div>`;
+  const sc = p.querySelector('.prev-scroll');
+  if(sc) sc.scrollTop = scrollPrevio;
+  if(_clausulaEnFoco) _marcarClausulaPrevia(_clausulaEnFoco, false);
 }
+
+/* Campo del formulario → cláusula de la vista previa que lo usa. La vista
+   previa salta a esa cláusula y la resalta mientras se completa el campo. */
+const _CAMPO_A_CLAUSULA = [
+  [/^c-(ciudad|fecha-firma)$/, ['@INICIO']],
+  [/^c-(cargo|labor)$/, ['Funciones del cargo']],
+  [/^(cp-mandante|c-faena)$|c-mandante-extra/, ['Lugar de prestación de servicios']],
+  [/^c-(temporada|fecha-termino)$/, ['Vigencia del contrato', 'Plazo y duración del contrato']],
+  [/^c-colacion$|^dia-/, ['Jornada de trabajo']],
+  [/^c-(tipo-rem|sueldo|sueldo-escrito|gratificacion|medio-pago)$/, ['Remuneración']],
+  [/^(ben-|c-aloja)/, ['Alojamiento, alimentación y movilización', 'Beneficios adicionales']],
+  [/^cepp-.*irl/, ['@IRL']],
+  [/^cepp-/, ['@EPP']],
+];
+let _clausulaEnFoco = null;
+
+function _clausulaDeCampo(el){
+  const id = el?.id || '', cls = String(el?.className || '');
+  for(const [re, tits] of _CAMPO_A_CLAUSULA){ if(re.test(id) || re.test(cls)) return tits; }
+  return null;
+}
+
+function _marcarClausulaPrevia(tits, desplazar){
+  const sc = document.querySelector('#contrato-preview .prev-scroll');
+  if(!sc) return;
+  sc.querySelectorAll('.prev-foco').forEach(x => x.classList.remove('prev-foco'));
+  let el = null;
+  for(const tit of tits){
+    if(tit === '@INICIO') el = sc.querySelector('h1');
+    else if(tit === '@EPP' || tit === '@IRL')
+      el = Array.from(sc.querySelectorAll('.salto')).find(x => (x.querySelector('.doc-titulo')?.textContent || '').includes(tit.slice(1)));
+    else el = Array.from(sc.querySelectorAll('.clausula')).find(x => x.dataset.tit === tit);
+    if(el) break;
+  }
+  if(!el) return;
+  if(el.tagName !== 'H1') el.classList.add('prev-foco');
+  if(desplazar){
+    const top = el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - 12;
+    sc.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+  }
+}
+
+document.addEventListener('focusin', e => {
+  if(!e.target.closest?.('#g2-contrato-cols')) return;
+  const tits = _clausulaDeCampo(e.target);
+  if(!tits) return;
+  _clausulaEnFoco = tits;
+  _marcarClausulaPrevia(tits, true);
+});
 
 
 function cambiarTipoContrato(){
@@ -760,6 +887,7 @@ function cambiarTipoContrato(){
   const lblFechaTermino = document.getElementById('lbl-fecha-termino');
 
   if(campoTemporada) campoTemporada.style.display = (tipo === 'temporada') ? '' : 'none';
+  _onTipoContratoCamposNuevos();
 
   if(campoFechaTermino){
     if(tipo === 'indefinido'){
@@ -1078,7 +1206,7 @@ function construirDocumentoContrato(t, emp, mandante, datos){
   const clausulasHTML = clausulas.map((c, i) => {
     const numBadge = String(i+1).padStart(2,'0');
     const ordinal  = ORDINALES[i] || `Cláusula ${i+1}`;
-    const bloque = `<div class="clausula">
+    const bloque = `<div class="clausula" data-tit="${c.tit}">
       <div class="clausula-head"><span class="clausula-badge">${numBadge}</span><span class="clausula-tit">${ordinal} — ${c.tit}</span></div>
       ${c.body}
     </div>`;
@@ -1207,7 +1335,7 @@ ${clausulasHTML}
 </div>
 </div>
 
-<!-- ══════════════════════════════════
+${datos.incluir_constancias === false ? '' : `<!-- ══════════════════════════════════
      EPP
 ══════════════════════════════════ -->
 <div class="salto">
@@ -1374,7 +1502,7 @@ ${clausulasHTML}
     </div>
   </div>
 </div>
-
+`}
 </div>
 </body></html>`;
 
@@ -1934,7 +2062,9 @@ function abrirConfigGrupoMasivo(){
         <div class="f-group"><label class="form-label">Horas semanales (auto)</label><input class="f-input" id="cfg-horas-${gid}" readonly style="background:var(--gris-bg);"></div>
       </div>
       <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin-bottom:6px;">Horario</div>
-      <div id="cfg-jornada-${gid}" style="border:1px solid var(--borde);border-radius:8px;overflow:hidden;margin-bottom:12px;"></div>
+      <div id="cfg-jornada-${gid}" style="border:1px solid var(--borde);border-radius:8px;overflow:hidden;margin-bottom:8px;"></div>
+      <div id="cfg-aviso-horario-${gid}" class="aviso-horario" style="display:none;"></div>
+      <div style="margin-bottom:12px;"></div>
       <div id="cfg-aviso-firma-${gid}" style="display:none;font-size:14.5px;color:var(--danger);background:var(--t-peligro-sua);border-radius:6px;padding:6px 10px;margin-bottom:8px;"></div>
 
       <details id="cfg-mas-${gid}" style="border-top:1px solid var(--borde);padding-top:12px;">
@@ -1963,6 +2093,18 @@ function abrirConfigGrupoMasivo(){
             </div>
             <div class="f-group"><label class="form-label">Sueldo ($)</label><input class="f-input" type="number" id="cfg-valor-${gid}" value="${sueldoDef}" placeholder="Sueldo mínimo vigente"></div>
           </div>
+          <div class="fila-compacta" style="margin-bottom:8px;">
+            <div class="f-group"><label class="form-label">Medio de pago</label>
+              <select class="f-input" id="cfg-mediopago-${gid}" title="Art. 54: en efectivo, salvo que el trabajador pida otro medio">
+                <option value="efectivo" selected>Efectivo</option>
+                <option value="transferencia">Transferencia bancaria</option>
+                <option value="cheque">Cheque o vale vista</option>
+              </select>
+            </div>
+          </div>
+          <label class="check-linea" id="cfg-aloja-wrap-${gid}"><input type="checkbox" id="cfg-aloja-${gid}" checked> <span>Alojan en su domicilio <span style="color:var(--texto3);">(constancia en el contrato con la dirección de cada ficha)</span></span></label>
+          <label class="check-linea" style="margin-bottom:8px;"><input type="checkbox" id="cfg-constancias-${gid}" checked> <span>Incluir constancias (EPP, RIOHS e IRL) al final de cada contrato</span></label>
+          <div class="nota-campo" style="margin-bottom:8px;">En la cláusula de lugar de trabajo se nombran todas las otras mandantes activas. Si alguien no debe ir a alguna, hazle su contrato en Contrato Individual.</div>
           <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin:8px 0;">Documentación y Prevención</div>
           <div id="cfg-epp-${gid}"></div>
         </div>
@@ -2014,6 +2156,8 @@ function _onCambioTipoConfigGrupo(gid){
   const campoTermino = document.getElementById(`cfg-campo-termino-${gid}`);
   if(campoTemp) campoTemp.style.display = tipo === 'temporada' ? '' : 'none';
   if(campoTermino) campoTermino.style.display = tipo === 'indefinido' ? 'none' : '';
+  const alojaW = document.getElementById(`cfg-aloja-wrap-${gid}`);
+  if(alojaW) alojaW.style.display = tipo === 'indefinido' ? 'none' : '';
   _actualizarAvisoFirmaGrupo(gid);
 }
 
@@ -2026,14 +2170,15 @@ function _renderJornadaDiasGrupo(gid, jornada){
 
 function _actualizarHorasGrupo(gid){
   const horasEl = document.getElementById(`cfg-horas-${gid}`);
-  if(horasEl) horasEl.value = _leerJornadaGrupo(gid).horas_semanales;
+  const lj = _leerJornadaGrupo(gid);
+  if(horasEl) horasEl.value = lj.horas_semanales;
+  _avisoHorarioJornada(`cfg-aviso-horario-${gid}`, lj.jornada_dias);
 }
 
 function _leerJornadaGrupo(gid){
   const colMin = parseInt(document.getElementById(`cfg-colacion-${gid}`)?.value) || 0;
   const { jornada: j, totalHoras } = _leerJornadaDiasBase((tipo,i) => `cfg-${tipo}-${gid}-${i}`, colMin);
-  const activos = DIAS_JORNADA.filter(d => j[d].activo);
-  const distribucion = activos.length ? activos.map(d => `${d.slice(0,3)} ${j[d].inicio}-${j[d].fin}`).join(', ') : 'Sin días asignados';
+  const distribucion = _distribucionEnPalabras(j);
   return { jornada_dias: j, horas_semanales: totalHoras, distribucion_jornada: distribucion };
 }
 
@@ -2099,6 +2244,9 @@ function _leerConfigGrupoMasivo(gid){
     valor:       document.getElementById(`cfg-valor-${gid}`)?.value,
     faena:       document.getElementById(`cfg-faena-${gid}`)?.value.trim(),
     inicio:      document.getElementById(`cfg-inicio-${gid}`)?.value || '',
+    medioPago:   document.getElementById(`cfg-mediopago-${gid}`)?.value || 'efectivo',
+    aloja:       tipo !== 'indefinido' && document.getElementById(`cfg-aloja-${gid}`)?.checked !== false,
+    constancias: document.getElementById(`cfg-constancias-${gid}`)?.checked !== false,
   };
 }
 
@@ -2135,6 +2283,9 @@ function _construirDatosContratoMasivo(g, cfgCompleto, t, mandanteObj){
     tipo_remuneracion: cfgCompleto.forma_pago,
     sueldo_monto: cfgCompleto.valor,
     sueldo_escrito: numeroALetras(cfgCompleto.valor).trim() + ' pesos',
+    medio_pago: cfgCompleto.medio_pago || 'efectivo',
+    aloja_domicilio: !!cfgCompleto.aloja_domicilio,
+    incluir_constancias: cfgCompleto.incluir_constancias !== false,
     beneficios: [],
     estado: 'activo',
     creado_en: new Date().toISOString(),
@@ -2164,6 +2315,9 @@ function _construirCfgCompletoMasivo(gid, cfg){
     jornada_dias, horas_semanales, distribucion_jornada,
     fecha_firma:    cfg.firma,
     forma_pago:     cfg.formaPago,
+    medio_pago:     cfg.medioPago || 'efectivo',
+    aloja_domicilio: !!cfg.aloja,
+    incluir_constancias: cfg.constancias !== false,
     valor:          parseInt(cfg.valor) || 0,
     epp_entregados: eppDatos.epp_entregados,
     epp_otro:       eppDatos.epp_otro,
