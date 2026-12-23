@@ -826,9 +826,10 @@ function construirDocumentoContrato(t, emp, mandante, datos){
   const colacion  = datos.colacion || '___';
 
   // Mandantes adicionales (máx 3)
-  const mandantesExtra = otrosMandantes.slice(0,3);
+  const _excl = new Set((datos.mandantes_excluidos || []).map(String));
+  const mandantesExtra = otrosMandantes.filter(m => !_excl.has(String(m.id)));
   const filaMandante = (m) => m
-    ? `<li><strong>${m.nombre}</strong> – RUT ${m.rut} – ${[m.direccion, m.comuna, m.region].filter(Boolean).join(', ')}</li>`
+    ? `<li><strong>${m.nombre}</strong>, RUT ${m.rut}, ${[m.direccion, m.comuna].filter(Boolean).join(', ')}</li>`
     : '';
 
   // Dirección mandante completa
@@ -886,49 +887,44 @@ function construirDocumentoContrato(t, emp, mandante, datos){
   // catálogo, que no trae labor_cargo) queda el texto anterior: así un
   // contrato antiguo se reimprime igual que como se firmó.
   const _labor = String(datos.labor_cargo ?? '').trim().replace(/\.+$/, '');
+  // Labores secundarias: se omiten las que ya figuran como principales (cargo + labor)
+  const _sinTilde = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const _principal = _sinTilde(_labor + ' ' + (datos.funcion_cargo || ''));
+  const _secundarias = [
+    ['cosecha', /cosech/], ['poda', /poda/], ['raleo', /raleo/], ['amarre', /amarr/],
+    ['packing', /packing|embala/], ['selección', /selecc/], ['mantención de huertos', /mantenc/],
+    ['control de malezas', /maleza/], ['apoyo operacional agrícola', /apoyo operacional/]
+  ].filter(([, re]) => !re.test(_principal)).map(([n]) => n);
   clausulas.push({tit:'Funciones del cargo', body:`
     <p>${ElTrabajador} desempeñará la función de <strong>${datos.funcion_cargo}</strong>,
     ${_labor ? `cuyas labores principales son ${_labor}.` : 'siendo sus labores principales aquellas propias de dicho cargo.'}</p>
-    <p>Sin perjuicio de lo anterior, podrá ejecutar labores agrícolas relacionadas con cosecha,
-    poda, raleo, amarre, packing, selección, mantención de huertos, control de malezas, apoyo
-    operacional agrícola y demás funciones afines que le encomiende el empleador, siempre que
+    <p>Sin perjuicio de lo anterior, podrá ejecutar labores agrícolas relacionadas con
+    ${_secundarias.length ? _secundarias.join(', ') + ' y ' : ''}demás funciones afines que le encomiende el empleador, siempre que
     sean compatibles con la naturaleza de su cargo y dentro de su área de trabajo.</p>
-    <p>En el desempeño de sus funciones, ${elTrabajador} se compromete a:</p>
-    <ol>
-      <li>Cumplir fiel y oportunamente las políticas, instrucciones, reglamentos y órdenes impartidas por el empleador o sus representantes.</li>
-      <li>Realizar todas las actividades que directa o indirectamente se relacionen con su labor y sean necesarias para su adecuado cumplimiento.</li>
-      <li>Desarrollar su trabajo con el debido cuidado, protegiendo su salud, integridad y seguridad, así como la de sus compañeros de trabajo.</li>
-      <li>Informar a su jefatura directa de cualquier anomalía que afecte el desarrollo normal de sus labores.</li>
-      <li>Guardar absoluta reserva sobre toda información o documentación de la empresa, tanto dentro como fuera de ella.</li>
-      <li>Mantener independencia entre las operaciones de la empresa y sus intereses personales o familiares.</li>
-      <li>Conocer y cumplir las normas del Reglamento Interno de Orden, Higiene y Seguridad, cuya copia se entrega al momento de la firma del presente contrato.</li>
-    </ol>
-    <p>El incumplimiento de estas obligaciones podrá ser considerado falta grave en los términos
-    del artículo 160 N°7 del Código del Trabajo, sin perjuicio de las demás acciones legales
-    que correspondan.</p>`});
+    <p>Sus obligaciones y prohibiciones son las del Reglamento Interno de Orden, Higiene y
+    Seguridad, cuya copia recibe al firmar este contrato.</p>`});
 
   clausulas.push({tit:'Lugar de prestación de servicios', body:`
-    <p>El trabajador prestará servicios en la faena agrícola denominada
+    <p>${ElTrabajador} prestará servicios en la faena agrícola denominada
     <strong>${datos.nombre_faena}</strong>${tipo==='temporada' ? `, correspondiente a la temporada <strong>${temporadaLimpia || '________'}</strong>,` : ','}
     ubicada en <strong>${dirMandante}</strong>,
     de la empresa mandante <strong>${mandante?.nombre || '______________'}</strong>,
     RUT <strong>${mandante?.rut || '___________'}</strong>.</p>
-    <p>Se deja expresa constancia de que el trabajador mantiene vínculo laboral, de subordinación
+    <p>Se deja expresa constancia de que ${elTrabajador} mantiene vínculo laboral, de subordinación
     y dependencia, con la empresa <strong>${emp.razon_social || '______________'}</strong>,
     en su calidad de contratista, ejecutando sus labores en régimen de subcontratación en las
     dependencias de la empresa mandante individualizada precedentemente.</p>
     ${mandantesExtra.length ? `
-    <p>Sin perjuicio de lo anterior, el trabajador podrá prestar servicios en otras faenas o
-    empresas mandantes con las cuales el empleador mantenga contratos vigentes, tales como:</p>
-    <ul>${mandantesExtra.map(m => filaMandante(m)).join('')}</ul>
-    <p>El trabajador podrá ser destinado a cualquiera de las empresas mandantes y faenas señaladas
-    precedentemente, manteniendo siempre las condiciones esenciales de su contrato de trabajo.</p>
-    <p>Asimismo, el trabajador podrá desempeñar funciones en distintas faenas agrícolas
-    desarrolladas por dichas empresas mandantes, cuando ello sea necesario para la continuidad
-    operacional de los servicios contratados.</p>
-    <p>Cualquier destinación permanente a una empresa mandante distinta de las señaladas
-    anteriormente deberá ser informada previamente al trabajador.</p>` : ''}
-    <p>Lo anterior es sin perjuicio de lo dispuesto en el artículo 12 del Código del Trabajo.</p>`});
+    <p>Sin perjuicio de lo anterior, ${elTrabajador} podrá ser ${esMujer ? 'destinada' : 'destinado'} a prestar servicios en las faenas
+    agrícolas de las siguientes empresas mandantes con las que el empleador mantiene contratos
+    vigentes, manteniendo siempre las condiciones esenciales de este contrato:</p>
+    <ul style="margin:2px 0 4px;">${mandantesExtra.map(m => filaMandante(m)).join('')}</ul>
+    <p>La destinación a una empresa mandante no señalada en este contrato requerirá un anexo
+    firmado por ambas partes.</p>` : ''}
+    <p>Conforme al artículo 12 del Código del Trabajo, el empleador podrá alterar, por causa
+    justificada, la naturaleza de los servicios o el sitio en que deban prestarse, siempre que se
+    trate de labores similares, que el nuevo sitio quede dentro de la misma localidad o área
+    agrícola y que ello no cause menoscabo ${esMujer ? 'a la trabajadora' : 'al trabajador'}.</p>`});
 
   clausulas.push({tit:'Jornada de trabajo', body:`
     <p>La jornada de trabajo será de <strong>${horasSem} horas semanales</strong>,
@@ -939,68 +935,76 @@ function construirDocumentoContrato(t, emp, mandante, datos){
     <p>La distribución de la jornada podrá ser modificada por necesidades de la faena,
     dentro de los límites legales.</p>`});
 
+  clausulas.push({tit:'Condiciones climáticas', body:`
+    <p>Conforme al artículo 89 del Código del Trabajo, si por lluvia u otras condiciones
+    climáticas ${elTrabajador} no pudiere realizar su labor habitual, deberá efectuar las labores
+    agrícolas compatibles con dichas condiciones que le encomiende el empleador, aun cuando no
+    sean las señaladas en este contrato, y tendrá derecho al total de su remuneración, siempre
+    que se presente al trabajo y no haya faltado injustificadamente el día anterior.</p>`});
+
   clausulas.push({tit:'Remuneración', body:`
-    <p>El trabajador percibirá como remuneración la suma de
+    <p>${ElTrabajador} percibirá como remuneración la suma de
     <strong>${sueldoFmt} (${sueldoPalab})</strong>, correspondiente a una remuneración
-    <strong>${formaRemTxt}</strong>, la que será pagada en moneda de curso legal dentro
-    de los plazos establecidos en el artículo 55 del Código del Trabajo, mediante el
-    sistema de pago acordado entre las partes.</p>
-    <p>En caso de corresponder, el trabajador tendrá derecho a percibir las demás
+    <strong>${formaRemTxt}</strong>, que se liquidará y pagará por períodos mensuales vencidos,
+    en proporción a los días efectivamente trabajados, dentro de los plazos del artículo 55
+    del Código del Trabajo, ${({
+      transferencia:`mediante transferencia electrónica a la cuenta bancaria ${delTrabajador} ${trabajador_}, a su solicitud y sin costo para ${esMujer ? 'ella' : 'él'}`,
+      cheque:`mediante cheque o vale vista bancario a nombre ${delTrabajador} ${trabajador_}, a su solicitud y sin costo para ${esMujer ? 'ella' : 'él'}`,
+    })[datos.medio_pago] || 'en dinero efectivo'} (artículo 54 del Código del Trabajo).</p>
+    <p>De la remuneración se efectuarán los descuentos que dispone el artículo 58 del Código del
+    Trabajo, y se descontará el tiempo no trabajado por atrasos, inasistencias o permisos sin goce
+    de remuneración.</p>
+    <p>En caso de corresponder, ${elTrabajador} tendrá derecho a percibir las demás
     remuneraciones, beneficios o asignaciones pactadas en el presente contrato, en sus
     anexos o las que procedan conforme a la legislación laboral vigente.</p>`});
 
-  clausulas.push({tit:'Prohibiciones', body:`
-    <p>${ElTrabajador} se obliga a no incurrir en las siguientes conductas:</p>
-    <ol>
-      <li>Registrar asistencia de otro trabajador.</li>
-      <li>Retirarse antes del término de la jornada sin autorización.</li>
-      <li>Realizar actividades ajenas a su función durante la jornada laboral.</li>
-      <li>Extraer de la empresa elementos, documentos o información sin autorización.</li>
-      <li>Ejecutar negociaciones dentro del giro del empleador sin autorización.</li>
-      <li>Realizar conductas contrarias a la normativa interna de la empresa.</li>
-    </ol>
-    <p>El incumplimiento de estas prohibiciones podrá dar lugar a las sanciones establecidas
-    en la legislación vigente.</p>`});
-
-  clausulas.push({tit:'Elementos de protección personal', body:`
-    <p>El empleador proporcionará a ${elTrabajador} los elementos de protección personal necesarios
-    para el desempeño de sus funciones, conforme a la Ley N°16.744 sobre Accidentes del Trabajo
-    y Enfermedades Profesionales.</p>
-    <p>${ElTrabajador} se obliga a utilizar correctamente dichos implementos y a mantenerlos
-    en buen estado. En caso de término de la relación laboral, el trabajador deberá restituir
-    los elementos de protección personal que le hayan sido entregados, en la medida que
-    corresponda.</p>`});
+  // Art. 95 — trabajadores agrícolas transitorios o de temporada (modelo DT, cláusula Quinta)
+  const BEN = { alojamiento:'alojamiento', alimentacion:'alimentación', transporte:'transporte', luz:'luz' };
+  const bens = (datos.beneficios || []).map(b => BEN[b]).filter(Boolean);
+  // Contrato indefinido: los beneficios marcados van en su propia cláusula (Art. 10 inc. 2°)
+  if(tipo === 'indefinido' && bens.length){
+    clausulas.push({tit:'Beneficios adicionales', body:`
+      <p>Además de la remuneración, el empleador otorgará ${esMujer ? 'a la trabajadora' : 'al trabajador'} los siguientes
+      beneficios: <strong>${bens.join(', ')}</strong>.</p>`});
+  }
+  if(tipo !== 'indefinido'){
+    const elT = esMujer ? 'la trabajadora' : 'el trabajador';
+    clausulas.push({tit:'Alojamiento, alimentación y movilización', body:`
+      <p>Se deja constancia de que, conforme al artículo 95 del Código del Trabajo, ${elT} tiene
+      derecho, cuando corresponda, a: a) <strong>alojamiento</strong> en condiciones higiénicas y
+      adecuadas, solo si no puede acceder a su residencia u otro alojamiento adecuado; b) condiciones
+      higiénicas para mantener, preparar y consumir sus alimentos; c) <strong>alimentación</strong>,
+      solo si por la distancia o las dificultades de transporte no puede adquirirla; y
+      d) <strong>movilización</strong>, solo si entre la faena y el lugar donde aloja hay tres
+      kilómetros o más y no existe transporte público. Cuando corresponden, estas prestaciones son
+      de costo del empleador y no pueden reemplazarse por dinero.${datos.aloja_domicilio ? ` Se deja constancia de que ${elT} aloja en su domicilio${t?.domicilio ? `, ubicado en
+      <strong>${t.domicilio}</strong>` : ''}.` : ''}${bens.length ? ` Además, el empleador proporcionará: <strong>${bens.join(', ')}</strong>.` : ''}</p>`});
+  }
 
   clausulas.push({tit:'Inasistencias', body:`
-    <p>Se deja constancia de que:</p>
-    <ul>
-      <li>La inasistencia injustificada del trabajador por tres días consecutivos podrá ser considerada abandono de trabajo, conforme a la normativa vigente.</li>
-      <li>La inasistencia injustificada reiterada, tales como dos días lunes consecutivos o tres inasistencias en un mismo mes calendario sin aviso previo ni justificación, podrá ser considerada incumplimiento grave de las obligaciones del contrato de trabajo.</li>
-      <li>En caso de enfermedad o impedimento para asistir, el trabajador deberá dar aviso a su jefatura directa, verbal o escrito, dentro del mismo día de ocurrida la inasistencia.</li>
-    </ul>`});
+    <p>Los días no trabajados sin causa justificada no se remuneran. La falta injustificada
+    durante dos días seguidos, dos lunes en el mes o un total de tres días en el mes es causal
+    de término del contrato, conforme al artículo 160 N°3 del Código del Trabajo.</p>`});
 
   clausulas.push({tit:'Horas extraordinarias', body:`
-    <p>Las horas que excedan la jornada ordinaria semanal deberán ser previamente autorizadas
-    por el empleador. Las horas extraordinarias tendrán carácter voluntario para el trabajador,
-    no constituyendo una obligación su realización. En ningún caso podrán exceder de dos horas
-    extraordinarias por día, de conformidad con la normativa vigente. Las horas extraordinarias
-    se remunerarán con un recargo del 50% sobre el valor de la hora ordinaria. No se considerarán
-    horas extraordinarias aquellas que no hayan sido previamente autorizadas por el empleador.</p>`});
+    <p>Solo podrán trabajarse horas extraordinarias para atender necesidades o situaciones
+    temporales de la faena, mediante acuerdo escrito firmado por ambas partes antes de su
+    realización, con una vigencia no superior a tres meses, renovable. No podrán exceder de dos
+    horas por día y se pagarán con un recargo del 50% sobre el valor de la hora ordinaria,
+    junto con la remuneración del respectivo período. Las partes podrán acordar por escrito que
+    se compensen con días adicionales de feriado, conforme al artículo 32 del Código del Trabajo.
+    No se considerarán horas extraordinarias las trabajadas sin dicho acuerdo.</p>`});
 
   if(tipo === 'plazo_fijo'){
     clausulas.push({tit:'Plazo y duración del contrato', body:`
       <p>El presente contrato es de carácter plazo fijo, conforme a lo dispuesto en el
       artículo 159 N°4 del Código del Trabajo. Su vigencia se extiende desde el
       <strong>${fechaIngreso}</strong> hasta el <strong>${fechaTermino}</strong>.</p>
-      <p>El presente contrato solo admite una renovación. Una segunda renovación, o la
-      continuación de los servicios una vez expirado el plazo pactado, transformará la
-      relación laboral en un contrato de duración indefinida.</p>
-      <p>Se deja constancia de que la prestación de servicios discontinuos por doce meses
-      o más, dentro de un período de quince meses, hace presumir legalmente la existencia
-      de un contrato de duración indefinida.</p>
-      <p>La terminación anticipada del presente contrato, sin que medie causal legal
-      justificada, obligará al empleador a pagar al trabajador la totalidad de las
-      remuneraciones convenidas hasta la fecha de término establecida en este instrumento.</p>`});
+      <p>Solo admite una renovación: una segunda renovación, la continuación de los servicios
+      tras el vencimiento o la prestación de servicios discontinuos por doce meses o más en un
+      período de quince meses lo transforman en contrato de duración indefinida. Su término
+      anticipado sin causal legal obliga al empleador a pagar las remuneraciones convenidas
+      hasta la fecha de término.</p>`});
   } else if(tipo === 'indefinido'){
     clausulas.push({tit:'Vigencia del contrato', body:`
       <p>El presente contrato es de duración indefinida, comenzando a regir desde el
@@ -1009,63 +1013,41 @@ function construirDocumentoContrato(t, emp, mandante, datos){
       en los artículos 159, 160 y 161 del Código del Trabajo.</p>`});
   } else {
     clausulas.push({tit:'Vigencia del contrato', body:`
-      <p>El presente contrato es de carácter transitorio y se celebra para atender necesidades propias
-      de la temporada agrícola <strong>${temporadaLimpia || '________'}</strong>, conforme a lo
-      dispuesto en el <strong>artículo 93 del Código del Trabajo</strong>.</p>
-      <p>Su vigencia se extenderá hasta el <strong>${fechaTermino}</strong>, o hasta que finalicen
-      las labores que le dieron origen, lo que ocurra primero.</p>
-      <p>Al término del contrato, el trabajador tendrá derecho a feriado proporcional conforme
+      <p>El presente contrato es de temporada y se celebra para la temporada agrícola
+      <strong>${temporadaLimpia || '________'}</strong> (artículo 93 del Código del Trabajo).
+      Terminará el <strong>${fechaTermino}</strong>, o antes si finalizan las labores de la
+      temporada que le dieron origen.</p>
+      <p>Al término del contrato, ${elTrabajador} tendrá derecho a feriado proporcional conforme
       al artículo 74 del Código del Trabajo, calculado en proporción al tiempo efectivamente
       trabajado durante la temporada.</p>`});
   }
 
   clausulas.push({tit:'Descanso semanal', body:`
-    <p>El trabajador gozará de descanso semanal los días domingos y festivos, conforme a lo
+    <p>${ElTrabajador} gozará de descanso semanal los días domingos y festivos, conforme a lo
     dispuesto en el artículo 35 del Código del Trabajo. En casos de excepción calificados
     por la naturaleza de la faena, el descanso podrá distribuirse en otra forma, sin perjuicio
     de las compensaciones que correspondan.</p>`});
 
   clausulas.push({tit:'Régimen previsional', body:`
-    <p>El trabajador cotizará en el sistema previsional chileno, afiliado a la AFP
-    <strong>${t?.afiliacion_afp || '___________'}</strong>, siendo responsabilidad del empleador
+    <p>${ElTrabajador} cotizará en el sistema previsional chileno, afiliado a la AFP
+    <strong>${t?.afiliacion_afp || '___________'}</strong> y al sistema de salud
+    <strong>${t?.sistema_salud || '___________'}</strong>${t?.plan_isapre_uf ? ` (plan pactado de ${String(t.plan_isapre_uf).replace('.', ',')} UF)` : ''}, siendo responsabilidad del empleador
     efectuar las retenciones legales y enterarlas oportunamente en las instituciones
     correspondientes.</p>`});
 
-  clausulas.push({tit:'Trabajadores extranjeros', body:`
-    <p>Si el trabajador fuese extranjero, podrá iniciar sus funciones una vez que cuente con
-    la autorización legal correspondiente para trabajar en Chile.</p>`});
-
-  if(tipo !== 'temporada'){
+  {
     clausulas.push({tit:'Fecha de ingreso', body:`
       <p>Se deja constancia de que ${elTrabajador} ingresó al servicio del empleador
       con fecha <strong>${fechaIngreso}</strong>.</p>`});
   }
 
-  if(tipo === 'indefinido'){
-    clausulas.push({tit:'Feriado anual', body:`
-      <p>${ElTrabajador} tendrá derecho a un feriado anual de quince días hábiles, con
-      goce de remuneración íntegra, después de un año de servicio, conforme a lo dispuesto
-      en el artículo 67 del Código del Trabajo. El feriado se otorgará de preferencia en
-      primavera o verano, considerando las necesidades del empleador y las de la faena.</p>`});
-
-    clausulas.push({tit:'Terminación del contrato', body:`
-      <p>El presente contrato podrá terminar por alguna de las causales establecidas en
-      los artículos 159, 160 y 161 del Código del Trabajo. En caso de término por
-      necesidades de la empresa u otra causal que así lo requiera, el empleador deberá
-      dar aviso previo de al menos treinta días, o pagar una indemnización sustitutiva
-      equivalente a la última remuneración mensual devengada, conforme al artículo 162.</p>
-      <p>Si correspondiere, ${elTrabajador} tendrá derecho a la indemnización por años
-      de servicio establecida en el artículo 163 del Código del Trabajo, equivalente a
-      treinta días de la última remuneración mensual devengada por cada año de servicio
-      y fracción superior a seis meses, con un máximo de trescientos treinta días de
-      remuneración.</p>`});
-  }
+  // Feriado y Terminación: se rigen por la ley (Arts. 67, 159-163); el modelo DT agrícola permanente no los incluye.
 
   // ✅ Paso B (18-12-2026) — Protección de datos personales (Ley N° 19.628,
   // modificada por la Ley N° 21.719, vigente desde el 01-12-2026). Sin
   // huella dactilar (decisión del usuario).
   clausulas.push({tit:'Protección de datos personales', body:`
-    <p>El empleador tratará los datos personales de ${elTrabajador} (de identificación,
+    <p>El empleador tratará los datos personales ${esMujer ? 'de la trabajadora' : 'del trabajador'} (de identificación,
     contacto, domicilio, previsión, salud previsional, cuenta bancaria y los que se generen
     con ocasión de la relación laboral) con la sola finalidad de cumplir el presente contrato
     y las obligaciones legales del empleador, tales como el pago de remuneraciones y
@@ -1081,14 +1063,8 @@ function construirDocumentoContrato(t, emp, mandante, datos){
     mediante comunicación escrita al empleador.</p>`});
 
   clausulas.push({tit:'Ejemplares del contrato', body:`
-    <p>El presente contrato se firma en dos ejemplares de igual tenor y fecha, quedando
-    uno en poder de cada parte, declarando el trabajador haber recibido en este acto su
-    ejemplar correspondiente, pudiendo emitirse copias adicionales para fines
-    administrativos o legales.</p>
-    <p>El empleador se obliga a mantener en el lugar de trabajo un ejemplar firmado del
-    presente contrato, y a registrarlo en el sitio electrónico de la Dirección del
-    Trabajo (www.direcciondeltrabajo.cl) dentro de los quince días hábiles siguientes a su
-    celebración, conforme a lo dispuesto en el artículo 9 bis del Código del Trabajo.</p>`});
+    <p>El presente contrato se firma en ${tipo !== 'indefinido' ? 'cuatro ejemplares de igual tenor y fecha (artículo 94 del Código del Trabajo)' : 'dos ejemplares de igual tenor y fecha'},
+    declarando ${elTrabajador} recibir uno en este acto.</p>`});
 
   clausulas.push({tit:'Domicilio para efectos legales', body:`
     <p>Para todos los efectos legales derivados del presente contrato, las partes fijan su
@@ -1114,17 +1090,17 @@ function construirDocumentoContrato(t, emp, mandante, datos){
   <title>Contrato — ${t?.nombre}</title>
   <style>
     :root{ --verde-doc:#111111; }  /* Diseño 2.0: títulos de cláusula en negro (antes verde #0F4C3A) */
-    @page{ size:letter; margin:2.2cm 2.4cm; }
+    @page{ size:letter; margin:1.5cm 1.9cm; }
     *{ box-sizing:border-box; }
-    body{ font-family:'Times New Roman',serif; font-size:11pt; line-height:1.75;
+    body{ font-family:'Times New Roman',serif; font-size:11pt; line-height:1.3;
       margin:0; padding:0; color:#1a1a1a; }
-    .doc-wrap{ max-width:76ch; margin:0 auto; overflow-wrap:break-word; word-break:break-word; }
+    .doc-wrap{ max-width:88ch; margin:0 auto; overflow-wrap:break-word; word-break:break-word; }
     h1{ font-size:13pt; text-align:center; text-transform:uppercase;
       letter-spacing:1.2px; margin:0 0 4px; font-weight:bold; }
     h2{ font-size:11pt; text-align:center; text-transform:uppercase;
       letter-spacing:0.5px; margin:0 0 16px; font-weight:normal; color:#555; }
-    p{ text-align:justify; margin:0 0 9px; orphans:3; widows:3; }
-    .clausula{ margin-bottom:18px; }
+    p{ text-align:justify; margin:0 0 6px; orphans:3; widows:3; }
+    .clausula{ margin-bottom:11px; }
     .clausula-head{ display:flex; align-items:center; gap:8px; margin-bottom:6px;
       page-break-after:avoid; break-after:avoid; }
     .clausula-badge{ font-family:Arial,Helvetica,sans-serif; background:var(--verde-doc);
@@ -1134,10 +1110,10 @@ function construirDocumentoContrato(t, emp, mandante, datos){
       color:var(--verde-doc); letter-spacing:-0.01em; }
     ul, ol{ margin:6px 0 10px 20px; }
     ul li, ol li{ margin-bottom:5px; page-break-inside:avoid; break-inside:avoid; }
-    .firma-grid{ display:grid; grid-template-columns:1fr 1fr; gap:50px; margin-top:28px; break-inside:avoid; page-break-inside:avoid; }
+    .firma-grid{ display:grid; grid-template-columns:1fr 1fr; gap:50px; margin-top:16px; break-inside:avoid; page-break-inside:avoid; }
     .firma-cierre{ page-break-inside:avoid; break-inside:avoid; }
     .firma-box{ text-align:center; }
-    .firma-linea{ border-top:1px solid #000; padding-top:6px; margin-top:28px; }
+    .firma-linea{ border-top:1px solid #000; padding-top:6px; margin-top:22px; }
     .firma-nombre{ font-weight:bold; font-size:10pt; }
     .firma-rol{ font-size:9pt; color:#444; margin-top:1px; }
     .separador{ border:none; border-top:2px solid #000; margin:36px 0; }
@@ -1148,7 +1124,7 @@ function construirDocumentoContrato(t, emp, mandante, datos){
       text-transform:uppercase; letter-spacing:0.8px; margin-bottom:14px; color:var(--verde-doc); }
     .doc-subtitulo{ font-size:10pt; text-align:center; margin-bottom:18px; color:#555; }
     table{ width:100%; border-collapse:collapse; margin:10px 0; break-inside:avoid; page-break-inside:avoid; }
-    table td{ padding:6px 10px; border:1px solid #ccc; font-size:10pt; vertical-align:top; }
+    table td{ padding:4px 8px; border:1px solid #ccc; font-size:9.5pt; vertical-align:top; }
     table td:first-child{ font-weight:bold; width:45%; background:#f7f7f7; }
     .check-row{ display:flex; gap:12px; flex-wrap:wrap; margin:8px 0; }
     .check-item{ display:flex; align-items:center; gap:6px; font-size:10pt; }
@@ -1282,7 +1258,7 @@ ${clausulasHTML}
   <strong>${emp.razon_social || '______________'}</strong>,
   RUT <strong>${emp.rut || '___________'}</strong>,
   representada por don(ña) <strong>${emp.representante || '______________'}</strong>,
-  en su calidad de representante legal, hace entrega a ${elTrabajador}
+  en su calidad de representante legal, hace entrega ${esMujer ? 'a la trabajadora' : 'al trabajador'}
   <strong>${t?.nombre || '______________'}</strong>,
   RUT <strong>${t?.rut || '___________'}</strong>,
   de un ejemplar del Reglamento Interno de Orden, Higiene y Seguridad, en cumplimiento
@@ -1340,7 +1316,7 @@ ${clausulasHTML}
   a implementar y los métodos o procedimientos de trabajo seguros.</p>
 
   <p><strong>1. Tipo de Inducción</strong> (marque con una X la opción correspondiente)</p>
-  <div style="margin:10px 0 16px;">
+  <div style="margin:6px 0 8px;">
     ${[
       ['nueva', 'Persona trabajadora nueva'],
       ['ausencia_prolongada', 'Persona trabajadora con ausencia prolongada'],
@@ -1348,7 +1324,7 @@ ${clausulasHTML}
       ['cambio_proceso', 'Por cambio de proceso, tecnología, materiales o sustancias'],
     ].map(([valor, etiqueta]) => {
       const marcado = (datos.irl_tipo || t?.irl_tipo || 'nueva') === valor;
-      return `<div style="margin-bottom:8px;" class="check-item"><span class="checkbox${marcado?' checked':''}">${marcado?'X':''}</span> &nbsp;${etiqueta}</div>`;
+      return `<div style="margin-bottom:2px;" class="check-item"><span class="checkbox${marcado?' checked':''}">${marcado?'X':''}</span> &nbsp;${etiqueta}</div>`;
     }).join('\n    ')}
   </div>
 
@@ -1361,7 +1337,7 @@ ${clausulasHTML}
     <tr><td>Fecha</td><td>${fmtCorta(datos?.irl_fecha_induccion || t?.fecha_ingreso)}</td></tr>
   </table>
 
-  <p style="margin-top:16px;"><strong>3. Identificación del Relator(a)</strong></p>
+  <p style="margin-top:10px;"><strong>3. Identificación del Relator(a)</strong></p>
   <table>
     <tr><td>Nombre del relator(a)</td><td>${emp.representante || '—'}</td></tr>
     <tr><td>Empresa</td><td>${emp.razon_social || '—'}</td></tr>
@@ -1370,7 +1346,7 @@ ${clausulasHTML}
     <tr><td>Hora término</td><td>&nbsp;</td></tr>
   </table>
 
-  <p style="margin-top:16px;"><strong>4. Declaración de Recepción de IRL</strong>
+  <p style="margin-top:10px;"><strong>4. Declaración de Recepción de IRL</strong>
     <!-- ✅ Corregido — leía t?.irl_declarado (trabajador, nunca poblado),
          mismo patrón que el EPP de arriba — ahora lee datos?.irl_declarado
          (el contrato, donde realmente se guarda). -->
@@ -1383,7 +1359,7 @@ ${clausulasHTML}
   las cuales se encuentran contenidas en el Reglamento Interno de Orden, Higiene y Seguridad
   y en el Reglamento Especial para Empresas Contratistas y Subcontratistas.</p>
 
-  <div class="firma-grid" style="margin-top:40px;">
+  <div class="firma-grid" style="margin-top:6px;">
     <div class="firma-box">
       <div class="firma-linea"></div>
       <div class="firma-nombre">${emp.representante || '______________'}</div>
@@ -2390,17 +2366,17 @@ function _abrirVentanaContratosMasivo(contenidos){
   <title>Contratos masivos (${contenidos.length})</title>
   <style>
     :root{ --verde-doc:#111111; }  /* Diseño 2.0: títulos de cláusula en negro (antes verde #0F4C3A) */
-    @page{ size:letter; margin:2.2cm 2.4cm; }
+    @page{ size:letter; margin:1.5cm 1.9cm; }
     *{ box-sizing:border-box; }
-    body{ font-family:'Times New Roman',serif; font-size:11pt; line-height:1.75;
+    body{ font-family:'Times New Roman',serif; font-size:11pt; line-height:1.3;
       margin:0; padding:0; color:#1a1a1a; }
-    .doc-wrap{ max-width:76ch; margin:0 auto; overflow-wrap:break-word; word-break:break-word; }
+    .doc-wrap{ max-width:88ch; margin:0 auto; overflow-wrap:break-word; word-break:break-word; }
     h1{ font-size:13pt; text-align:center; text-transform:uppercase;
       letter-spacing:1.2px; margin:0 0 4px; font-weight:bold; }
     h2{ font-size:11pt; text-align:center; text-transform:uppercase;
       letter-spacing:0.5px; margin:0 0 16px; font-weight:normal; color:#555; }
-    p{ text-align:justify; margin:0 0 9px; orphans:3; widows:3; }
-    .clausula{ margin-bottom:18px; }
+    p{ text-align:justify; margin:0 0 6px; orphans:3; widows:3; }
+    .clausula{ margin-bottom:11px; }
     .clausula-head{ display:flex; align-items:center; gap:8px; margin-bottom:6px;
       page-break-after:avoid; break-after:avoid; }
     .clausula-badge{ font-family:Arial,Helvetica,sans-serif; background:var(--verde-doc);
@@ -2410,10 +2386,10 @@ function _abrirVentanaContratosMasivo(contenidos){
       color:var(--verde-doc); letter-spacing:-0.01em; }
     ul, ol{ margin:6px 0 10px 20px; }
     ul li, ol li{ margin-bottom:5px; page-break-inside:avoid; break-inside:avoid; }
-    .firma-grid{ display:grid; grid-template-columns:1fr 1fr; gap:50px; margin-top:28px; break-inside:avoid; page-break-inside:avoid; }
+    .firma-grid{ display:grid; grid-template-columns:1fr 1fr; gap:50px; margin-top:16px; break-inside:avoid; page-break-inside:avoid; }
     .firma-cierre{ page-break-inside:avoid; break-inside:avoid; }
     .firma-box{ text-align:center; }
-    .firma-linea{ border-top:1px solid #000; padding-top:6px; margin-top:28px; }
+    .firma-linea{ border-top:1px solid #000; padding-top:6px; margin-top:22px; }
     .firma-nombre{ font-weight:bold; font-size:10pt; }
     .firma-rol{ font-size:9pt; color:#444; margin-top:1px; }
     .separador{ border:none; border-top:2px solid #000; margin:36px 0; }
@@ -2424,7 +2400,7 @@ function _abrirVentanaContratosMasivo(contenidos){
       text-transform:uppercase; letter-spacing:0.8px; margin-bottom:14px; color:var(--verde-doc); }
     .doc-subtitulo{ font-size:10pt; text-align:center; margin-bottom:18px; color:#555; }
     table{ width:100%; border-collapse:collapse; margin:10px 0; break-inside:avoid; page-break-inside:avoid; }
-    table td{ padding:6px 10px; border:1px solid #ccc; font-size:10pt; vertical-align:top; }
+    table td{ padding:4px 8px; border:1px solid #ccc; font-size:9.5pt; vertical-align:top; }
     table td:first-child{ font-weight:bold; width:45%; background:#f7f7f7; }
     .check-row{ display:flex; gap:12px; flex-wrap:wrap; margin:8px 0; }
     .check-item{ display:flex; align-items:center; gap:6px; font-size:10pt; }
