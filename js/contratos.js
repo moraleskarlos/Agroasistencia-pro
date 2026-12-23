@@ -386,6 +386,11 @@ function precargarContrato(){
   if(contratoExistente) cargarContratoEnFormulario(contratoExistente);
 
   actualizarPrevia();
+  if(_docMigratorioVencido(t)) toast(_mensajeDocVencido(t), 'error');
+}
+
+function _mensajeDocVencido(t){
+  return `⚠️ El documento migratorio de ${t.nombre} venció el ${fmtFecha(t.fecha_venc_migratorio)}. Actualiza su ficha en Registro Personal antes de hacer el contrato (si está renovando, elige "Documento en trámite").`;
 }
 
 /* ✅ Bypass de Mandante — al elegir un Mandante en el selector del
@@ -569,6 +574,10 @@ const t = trabajadores.find(
 function guardarContrato(){
   const id = document.getElementById('c-trabajador').value;
   if(!id){ toast('⚠️ Selecciona un trabajador','error'); return; }
+
+  // Documento migratorio vencido: mismo bloqueo que Contrato masivo
+  const _tVenc = trabajadores.find(x => x.id === id || x.rut === id);
+  if(_docMigratorioVencido(_tVenc)){ toast(_mensajeDocVencido(_tVenc), 'error'); return; }
 
   const cargo = document.getElementById('c-cargo').value.trim();
   if(!cargo){ toast('⚠️ Ingresa la función/cargo','error'); return; }
