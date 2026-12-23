@@ -366,7 +366,10 @@ function precargarContrato(){
   // sincronizado de un Contrato anterior — pero sigue siendo 100%
   // editable acá, es el selector el que manda.
   const mandanteSel = document.getElementById('cp-mandante');
-  if(mandanteSel) mandanteSel.value = contratoPrevio?.mandante_id || t.mandante_id || '';
+  if(mandanteSel){
+    mandanteSel.innerHTML = _opcionesMandantePorCargo([t.funcion_cargo], '— Seleccionar mandante —');
+    mandanteSel.value = contratoPrevio?.mandante_id || t.mandante_id || '';
+  }
   _onCambioMandanteContrato();
 
   // Precargar Cargo automáticamente desde el trabajador (viene de Registro Personal)
@@ -416,8 +419,7 @@ function _onCambioMandanteContrato(){
     const faenas = mandante?.faenas || [];
     wrapFaena.innerHTML = faenas.length
       ? `<select class="f-input" id="c-faena" onchange="actualizarPrevia()">
-          <option value="">— Seleccionar faena —</option>
-          ${faenas.map(f => `<option value="${f.nombre||f}">${f.nombre||f}</option>`).join('')}
+          ${_opcionesFaenaPorCargo(faenas, [_cargoActualContrato()], '')}
         </select>`
       : `<input class="f-input" id="c-faena" placeholder="${mandante ? mandante.nombre+' no tiene faenas registradas' : 'Selecciona primero la Empresa Mandante'}" oninput="actualizarPrevia()">`;
   }
@@ -453,6 +455,78 @@ function _onTipoContratoCamposNuevos(){
   const tipo = document.getElementById('c-tipo')?.value;
   const w = document.getElementById('c-aloja-domicilio-wrap');
   if(w) w.style.display = tipo === 'indefinido' ? 'none' : '';
+}
+
+
+/* ════ Cargo ↔ faena del mandante (solo ayuda, nunca bloquea) ════
+   Empareja el cargo con las faenas por palabras del nombre de la faena.
+   Cargos generales (Operario Agrícola, Jefe de Cuadrilla, Chofer…) no tienen
+   palabras: sirven en cualquier faena y no se filtran. */
+const _PALABRAS_FAENA_CARGO = [
+  [/cosech/, /cosech|vendimi/],
+  [/podador/, /poda/],
+  [/raleador/, /raleo/],
+  [/amarrador/, /amarr/],
+  [/seleccionador|packing/, /packing|selecci|embala/],
+  [/riego/, /riego/],
+  [/aplicador|agroquim|fumig/, /aplicaci|fumig|agroquim|sanitari/],
+];
+const _sinTildeFaena = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/* Regex de faenas que calzan con el cargo, o null si el cargo es general. */
+function _palabrasFaenaDeCargo(cargo){
+  const c = _sinTildeFaena(cargo);
+  const par = _PALABRAS_FAENA_CARGO.find(([re]) => re.test(c));
+  return par ? par[1] : null;
+}
+/* true = calza · false = no calza · null = cargo general o sin datos */
+function _faenaCalzaCargo(faena, cargo){
+  const re = _palabrasFaenaDeCargo(cargo);
+  if(!re || !faena) return null;
+  return re.test(_sinTildeFaena(faena));
+}
+function _faenasQueCalzan(mandante, cargos){
+  const lista = (mandante?.faenas || []).map(f => f.nombre || f);
+  return lista.filter(f => cargos.some(c => _faenaCalzaCargo(f, c) === true));
+}
+/* <option>s de mandantes: primero las que tienen faena para el cargo (con ✓). */
+function _opcionesMandantePorCargo(cargos, placeholder){
+  cargos = (cargos || []).filter(Boolean);
+  const conRe = cargos.filter(c => _palabrasFaenaDeCargo(c));
+  const op = e => `<option value="${e.id||e.rut}">${e.nombre}</option>`;
+  if(!conRe.length) return `<option value="">${placeholder}</option>` + empresas.map(op).join('');
+  const si = empresas.filter(e => _faenasQueCalzan(e, conRe).length);
+  const no = empresas.filter(e => !si.includes(e));
+  const nombreCargo = conRe.length === 1 ? conRe[0] : 'este lote';
+  return `<option value="">${placeholder}</option>`
+    + (si.length ? `<optgroup label="Con faena para ${nombreCargo}">${si.map(e => `<option value="${e.id||e.rut}">✓ ${e.nombre} — ${_faenasQueCalzan(e, conRe).join(', ')}</option>`).join('')}</optgroup>` : '')
+    + (no.length ? `<optgroup label="${si.length ? 'Otras mandantes' : `Ninguna mandante tiene faena para ${nombreCargo}`}">${no.map(op).join('')}</optgroup>` : '');
+}
+/* <option>s de faenas con ✓ en las que calzan; preselecciona si calza una sola. */
+function _opcionesFaenaPorCargo(faenas, cargos, valorActual){
+  const nombres = faenas.map(f => f.nombre || f);
+  const calzan = nombres.filter(f => cargos.some(c => _faenaCalzaCargo(f, c) === true));
+  const elegida = valorActual || (calzan.length === 1 ? calzan[0] : '');
+  return `<option value="">— Seleccionar faena —</option>` + nombres.map(f =>
+    `<option value="${f}" ${f === elegida ? 'selected' : ''}>${calzan.includes(f) ? '✓ ' : ''}${f}</option>`).join('');
+}
+function _textoAvisoFaena(faena, cargos){
+  const malos = (cargos || []).filter(c => _faenaCalzaCargo(faena, c) === false);
+  return malos.length
+    ? `<i class="ti ti-info-circle"></i> El cargo <strong>${malos.join(', ')}</strong> no parece corresponder a la faena "${faena}". Revisa si es correcto (es solo un aviso).`
+    : '';
+}
+function _cargoActualContrato(){
+  const v = document.getElementById('c-cargo')?.value.trim();
+  if(v) return v;
+  const id = document.getElementById('c-trabajador')?.value;
+  return trabajadores.find(x => x.id === id)?.funcion_cargo || '';
+}
+function _avisoFaenaContrato(){
+  const el = document.getElementById('c-aviso-faena');
+  if(!el) return;
+  const html = _textoAvisoFaena(document.getElementById('c-faena')?.value || '', [_cargoActualContrato()]);
+  el.innerHTML = html; el.style.display = html ? 'block' : 'none';
 }
 
 function cargarContratoEnFormulario(c){
@@ -815,6 +889,7 @@ function numeroALetras(n){
 }
 
 function actualizarPrevia(){
+  _avisoFaenaContrato();
   const id = document.getElementById('c-trabajador')?.value;
   const p  = document.getElementById('contrato-preview');
   if(!id || !p){ limpiarPreview(); return; }
@@ -2043,15 +2118,16 @@ function abrirConfigGrupoMasivo(){
         <div class="f-group">
           <label class="form-label">Empresa Mandante *</label>
           <select class="f-input" id="cfg-mandante-${gid}" onchange="_onCambioMandanteConfigGrupo('${gid}')">
-            <option value="">— Seleccionar mandante —</option>
-            ${empresas.map(e => `<option value="${e.id||e.rut}">${e.nombre}</option>`).join('')}
+            ${_opcionesMandantePorCargo(cargos, '— Seleccionar mandante —')}
           </select>
         </div>
       </div>
-      <div class="f-group" id="cfg-faena-wrap-${gid}" style="margin-bottom:14px;">
+      <div class="f-group" id="cfg-faena-wrap-${gid}" style="margin-bottom:4px;">
         <label class="form-label">Faena *</label>
         <input class="f-input" id="cfg-faena-${gid}" placeholder="Selecciona primero la Empresa Mandante">
       </div>
+      <div id="cfg-aviso-faena-${gid}" class="aviso-horario" style="display:none;"></div>
+      <div style="margin-bottom:10px;"></div>
 
       <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin-bottom:8px;border-top:1px solid var(--borde);padding-top:12px;">2 — Fechas y horario</div>
       <div class="fila-compacta" style="margin-bottom:4px;">
@@ -2143,11 +2219,22 @@ function _onCambioMandanteConfigGrupo(gid){
   if(!wrap) return;
   const faenas = mandante?.faenas || [];
   wrap.innerHTML = `<label class="form-label">Faena *</label>` + (faenas.length
-    ? `<select class="f-input" id="cfg-faena-${gid}">
-        <option value="">— Seleccionar faena —</option>
-        ${faenas.map(f => `<option value="${f.nombre||f}">${f.nombre||f}</option>`).join('')}
+    ? `<select class="f-input" id="cfg-faena-${gid}" onchange="_avisoFaenaGrupo('${gid}')">
+        ${_opcionesFaenaPorCargo(faenas, _cargosDelGrupo(g), '')}
       </select>`
-    : `<input class="f-input" id="cfg-faena-${gid}" placeholder="${mandante ? mandante.nombre+' no tiene faenas registradas' : 'Selecciona primero la Empresa Mandante'}">`);
+    : `<input class="f-input" id="cfg-faena-${gid}" placeholder="${mandante ? mandante.nombre+' no tiene faenas registradas' : 'Selecciona primero la Empresa Mandante'}" oninput="_avisoFaenaGrupo('${gid}')">`);
+  _avisoFaenaGrupo(gid);
+}
+
+function _cargosDelGrupo(g){
+  return [...new Set((g?.trabajadores || []).map(_cargoMasivo).filter(Boolean))];
+}
+function _avisoFaenaGrupo(gid){
+  const el = document.getElementById(`cfg-aviso-faena-${gid}`);
+  if(!el) return;
+  const g = _configGruposActuales.find(x => x.gid === gid);
+  const html = _textoAvisoFaena(document.getElementById(`cfg-faena-${gid}`)?.value || '', _cargosDelGrupo(g));
+  el.innerHTML = html; el.style.display = html ? 'block' : 'none';
 }
 
 function cerrarModalConfigGruposMasivo(){
