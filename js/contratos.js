@@ -178,6 +178,7 @@ function initContratos(rutPreseleccionado){
     if(sel && t){ sel.value = t.id; precargarContrato(); }
   }
   renderJornadaDias();
+  if(rutPreseleccionado) _tomarBasePrevia();
 }
 
 function poblarSelectTrabajadoresContrato(){
@@ -309,6 +310,7 @@ function precargarContrato(){
   const id = document.getElementById('c-trabajador').value;
   const eppCont = document.getElementById('epp-en-contrato');
   if(!id){ limpiarPreview(); if(eppCont) eppCont.innerHTML = ''; return; }
+  _basePrevia = null;
 
   const t = trabajadores.find(x => x.rut === id || x.id === id);
   if(!t) return;
@@ -388,7 +390,9 @@ function precargarContrato(){
   const contratoExistente = contratos.find(c => _mismoTrabajador(c.trabajador_id, id));
   if(contratoExistente) cargarContratoEnFormulario(contratoExistente);
 
+  _basePrevia = null;
   actualizarPrevia();
+  _tomarBasePrevia();
   if(_docMigratorioVencido(t)) toast(_mensajeDocVencido(t), 'error');
 }
 
@@ -816,6 +820,7 @@ function guardarContrato(){
 
 function limpiarContrato(){
   contratoEditandoId = null;
+  _basePrevia = null;
   const campos = ['c-ciudad','c-fecha-firma','c-cargo','c-faena',
     'c-temporada','c-fecha-termino','c-horas','c-distribucion','c-colacion',
     'c-sueldo','c-sueldo-escrito','cp-rut','cp-nombre','cp-nacionalidad',
@@ -911,7 +916,41 @@ function actualizarPrevia(){
     <div class="prev-scroll"><div class="doc-wrap">${docHTML}</div></div>`;
   const sc = p.querySelector('.prev-scroll');
   if(sc) sc.scrollTop = scrollPrevio;
+  _marcarAgregadoPrevia();
   if(_clausulaEnFoco) _marcarClausulaPrevia(_clausulaEnFoco, false);
+}
+
+/* Lo que el usuario va completando queda en amarillo en la vista previa
+   (solo en pantalla; el PDF no cambia). Se compara contra cómo quedó la
+   vista previa al elegir al trabajador (datos que vienen solos). */
+let _basePrevia = null;
+const _txtPrev = el => (el.textContent || '').replace(/\s+/g, ' ').trim();
+/* Cada dato de la vista previa con su "lugar": cláusula (o párrafo) + orden
+   dentro de ella. Así se compara cada dato con el mismo lugar de antes, aunque
+   el mismo texto aparezca en otra parte (ej. fecha de ingreso = fecha de firma). */
+function _datosPrevia(sc){
+  const saltos = Array.from(sc.querySelectorAll('.salto'));
+  const cont = {}, out = [];
+  sc.querySelectorAll('strong, .dato').forEach(el => {
+    if(el.parentElement?.closest('strong, .dato')) return;
+    const cl = el.closest('.clausula'), sa = el.closest('.salto');
+    const blk = cl ? 'c:' + cl.dataset.tit : sa ? 's:' + saltos.indexOf(sa) : 'intro';
+    cont[blk] = (cont[blk] || 0) + 1;
+    out.push({ el, key: blk + '#' + cont[blk], txt: _txtPrev(el) });
+  });
+  return out;
+}
+function _tomarBasePrevia(){
+  const sc = document.querySelector('#contrato-preview .prev-scroll');
+  _basePrevia = sc ? new Map(_datosPrevia(sc).map(d => [d.key, d.txt])) : null;
+}
+function _marcarAgregadoPrevia(){
+  if(!_basePrevia) return;
+  const sc = document.querySelector('#contrato-preview .prev-scroll');
+  if(!sc) return;
+  _datosPrevia(sc).forEach(d => {
+    if(d.txt && !/^[_\s$().,-]*$/.test(d.txt) && _basePrevia.get(d.key) !== d.txt) d.el.classList.add('prev-nuevo');
+  });
 }
 
 /* Campo del formulario → cláusula de la vista previa que lo usa. La vista
@@ -1159,10 +1198,10 @@ function construirDocumentoContrato(t, emp, mandante, datos){
     <strong>${sueldoFmt} (${sueldoPalab})</strong>, correspondiente a una remuneración
     <strong>${formaRemTxt}</strong>, que se liquidará y pagará por períodos mensuales vencidos,
     en proporción a los días efectivamente trabajados, dentro de los plazos del artículo 55
-    del Código del Trabajo, ${({
+    del Código del Trabajo, <span class="dato">${({
       transferencia:`mediante transferencia electrónica a la cuenta bancaria ${delTrabajador} ${trabajador_}, a su solicitud y sin costo para ${esMujer ? 'ella' : 'él'}`,
       cheque:`mediante cheque o vale vista bancario a nombre ${delTrabajador} ${trabajador_}, a su solicitud y sin costo para ${esMujer ? 'ella' : 'él'}`,
-    })[datos.medio_pago] || 'en dinero efectivo'} (artículo 54 del Código del Trabajo).</p>
+    })[datos.medio_pago] || 'en dinero efectivo'}</span> (artículo 54 del Código del Trabajo).</p>
     <p>De la remuneración se efectuarán los descuentos que dispone el artículo 58 del Código del
     Trabajo, y se descontará el tiempo no trabajado por atrasos, inasistencias o permisos sin goce
     de remuneración.</p>
@@ -1189,8 +1228,8 @@ function construirDocumentoContrato(t, emp, mandante, datos){
       solo si por la distancia o las dificultades de transporte no puede adquirirla; y
       d) <strong>movilización</strong>, solo si entre la faena y el lugar donde aloja hay tres
       kilómetros o más y no existe transporte público. Cuando corresponden, estas prestaciones son
-      de costo del empleador y no pueden reemplazarse por dinero.${datos.aloja_domicilio ? ` Se deja constancia de que ${elT} aloja en su domicilio${t?.domicilio ? `, ubicado en
-      <strong>${t.domicilio}</strong>` : ''}.` : ''}${bens.length ? ` Además, el empleador proporcionará: <strong>${bens.join(', ')}</strong>.` : ''}</p>`});
+      de costo del empleador y no pueden reemplazarse por dinero.${datos.aloja_domicilio ? ` <span class="dato">Se deja constancia de que ${elT} aloja en su domicilio${t?.domicilio ? `, ubicado en
+      <strong>${t.domicilio}</strong>` : ''}.</span>` : ''}${bens.length ? ` Además, el empleador proporcionará: <strong>${bens.join(', ')}</strong>.` : ''}</p>`});
   }
 
   clausulas.push({tit:'Inasistencias', body:`
@@ -1377,7 +1416,7 @@ function construirDocumentoContrato(t, emp, mandante, datos){
 <h2>${subtituloDoc}</h2>
 
 <p>En la ciudad de <strong>${datos.ciudad_firma || emp.ciudad || '______________'}</strong>,
-a ${fechaFirma}, entre la empresa
+a <span class="dato">${fechaFirma}</span>, entre la empresa
 <strong>${emp.razon_social || '______________'}</strong>,
 RUT <strong>${emp.rut || '___________'}</strong>,
 representada legalmente por don(ña) <strong>${emp.representante || '______________'}</strong>,
@@ -2196,7 +2235,16 @@ function abrirConfigGrupoMasivo(){
     if(eppFechaInput) eppFechaInput.closest('.form-group').style.display = 'none';
   }
 
-  document.getElementById('modal-config-grupos-masivo').style.display = 'flex';
+  _abrirModalArriba('modal-config-grupos-masivo');
+}
+
+/* Abre un cuadro flotante siempre desde arriba (si antes se bajó, no queda abajo). */
+function _abrirModalArriba(id){
+  const m = document.getElementById(id);
+  if(!m) return;
+  m.style.display = 'flex';
+  m.scrollTop = 0;
+  m.querySelectorAll('*').forEach(el => { if(el.scrollTop) el.scrollTop = 0; });
 }
 
 /* Bloque 1 — al elegir Mandante, trae su Faena automáticamente (mismo
@@ -2489,7 +2537,7 @@ function abrirConfirmacionMasivo(g){
   _previewContratosMasivoIdx = 0;
   _renderPreviewContratoMasivo();
 
-  document.getElementById('modal-confirmacion-masivo').style.display = 'flex';
+  _abrirModalArriba('modal-confirmacion-masivo');
 }
 
 function _renderPreviewContratoMasivo(){
