@@ -2099,7 +2099,6 @@ function abrirConfigGrupoMasivo(){
   const cargo = cargos.join(', ');
 
   const gid = 'lote';
-  const ingresos = [...new Set(trabsSel.map(t => t.fecha_ingreso).filter(Boolean))];
   _configGruposActuales = [{ gid, mandanteId: '', mandanteNombre: '', cargo, trabajadores: trabsSel }];
 
   const epId = document.getElementById('c-empresa-propia')?.value || '';
@@ -2130,21 +2129,18 @@ function abrirConfigGrupoMasivo(){
       <div style="margin-bottom:10px;"></div>
 
       <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin-bottom:8px;border-top:1px solid var(--borde);padding-top:12px;">2 — Fechas y horario</div>
-      <div class="fila-compacta" style="margin-bottom:4px;">
-        <div class="f-group"><label class="form-label">Fecha de inicio</label>
-          <input class="f-input" type="date" id="cfg-inicio-${gid}" value="${ingresos.length === 1 ? ingresos[0] : ''}" onchange="_actualizarAvisoFirmaGrupo('${gid}')">
-          <div style="font-size:14.5px;color:var(--texto3);margin-top:3px;">Vacía = la fecha de ingreso de cada ficha.</div>
-        </div>
-        <div class="f-group" id="cfg-campo-termino-${gid}"><label class="form-label">Fecha de término *</label><input class="f-input" type="date" id="cfg-termino-${gid}"></div>
-      </div>
+      <div class="nota-campo" style="margin-bottom:8px;">Cada contrato empieza en la fecha de ingreso de su ficha (ver la tabla de abajo).</div>
       <div class="fila-compacta" style="margin-bottom:8px;">
-        <div class="f-group" id="cfg-campo-temporada-${gid}"><label class="form-label">Temporada *</label><input class="f-input" id="cfg-temporada-${gid}" placeholder="Ej: 2026-2027 (sin escribir la palabra Temporada)"></div>
+        <div class="f-group" id="cfg-campo-termino-${gid}"><label class="form-label">Fecha de término *</label><input class="f-input" type="date" id="cfg-termino-${gid}"></div>
+        <div class="f-group" id="cfg-campo-temporada-${gid}"><label class="form-label">Temporada *</label><input class="f-input" id="cfg-temporada-${gid}" placeholder="Ej: 2026-2027"></div>
         <div class="f-group"><label class="form-label">Horas semanales (auto)</label><input class="f-input" id="cfg-horas-${gid}" readonly style="background:var(--gris-bg);"></div>
       </div>
       <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin-bottom:6px;">Horario</div>
       <div id="cfg-jornada-${gid}" style="border:1px solid var(--borde);border-radius:8px;overflow:hidden;margin-bottom:8px;"></div>
       <div id="cfg-aviso-horario-${gid}" class="aviso-horario" style="display:none;"></div>
       <div style="margin-bottom:12px;"></div>
+      <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin-bottom:6px;">Fechas de cada contrato</div>
+      <div id="cfg-tabla-lote-${gid}" style="margin-bottom:6px;"></div>
       <div id="cfg-aviso-firma-${gid}" style="display:none;font-size:14.5px;color:var(--danger);background:var(--t-peligro-sua);border-radius:6px;padding:6px 10px;margin-bottom:8px;"></div>
 
       <details id="cfg-mas-${gid}" style="border-top:1px solid var(--borde);padding-top:12px;">
@@ -2278,43 +2274,39 @@ function _leerJornadaGrupo(gid){
 function _actualizarAvisoFirmaGrupo(gid){
   const g = _configGruposActuales.find(x => x.gid === gid);
   const avisoEl = document.getElementById(`cfg-aviso-firma-${gid}`);
-  if(!g || !avisoEl) return;
+  const tablaEl = document.getElementById(`cfg-tabla-lote-${gid}`);
+  if(!g) return;
 
-  const firma = document.getElementById(`cfg-firma-${gid}`)?.value;
+  const firma = document.getElementById(`cfg-firma-${gid}`)?.value || '';
   const tipo = document.getElementById(`cfg-tipo-${gid}`)?.value;
-  if(!firma){ avisoEl.style.display = 'none'; return; }
-
   const limite = tipo === 'temporada' ? 5 : 15;
-  const fFirma = new Date(firma + 'T00:00:00');
-  let peor = null, peorDias = 0;
+  const diasDesde = f => (firma && f) ? Math.round((new Date(firma + 'T00:00:00') - new Date(f + 'T00:00:00')) / 86400000) : null;
 
-  const inicioLote = document.getElementById(`cfg-inicio-${gid}`)?.value || '';
-  g.trabajadores.forEach(t => {
-    const fIni = inicioLote || t.fecha_ingreso;
-    if(!fIni) return;
-    const fIngreso = new Date(fIni + 'T00:00:00');
-    const dias = Math.round((fFirma - fIngreso) / 86400000);
-    if(dias > limite && dias > peorDias){ peorDias = dias; peor = t; }
-  });
+  const filas = g.trabajadores.slice().sort((a,b) => (a.fecha_ingreso||'').localeCompare(b.fecha_ingreso||'') || (a.nombre||'').localeCompare(b.nombre||''));
+  const atrasados = filas.filter(t => { const d = diasDesde(t.fecha_ingreso); return d !== null && d > limite; });
 
-  if(peor){
-    avisoEl.style.display = 'block';
-    avisoEl.style.color = 'var(--danger)';
-    avisoEl.style.background = 'var(--t-peligro-sua)';
-    avisoEl.textContent = `⚠️ ${peor.nombre} ingresó el ${fmtFecha(inicioLote || peor.fecha_ingreso)} — la ley exige firmar dentro de ${limite} días desde el ingreso, y ya pasaron ${peorDias}.`;
-    return;
+  if(tablaEl){
+    tablaEl.innerHTML = `
+      <div style="border:1px solid var(--borde);border-radius:8px;overflow:hidden;">
+        <div style="max-height:220px;overflow-y:auto;">
+          <table class="tabla" style="min-width:0;margin:0;">
+            <thead><tr><th>Trabajador</th><th>Ingreso e inicio</th><th>Firma</th></tr></thead>
+            <tbody>${filas.map(t => {
+              const d = diasDesde(t.fecha_ingreso), tarde = d !== null && d > limite;
+              return `<tr${tarde ? ' style="background:var(--t-peligro-sua);"' : ''}>
+                <td>${t.nombre}</td>
+                <td>${t.fecha_ingreso ? fmtFecha(t.fecha_ingreso) : '<span style="color:var(--t-peligro);">Sin fecha de ingreso</span>'}</td>
+                <td>${firma ? fmtFecha(firma) : '—'}${tarde ? ` <span style="color:var(--t-peligro);" title="Pasaron ${d} días desde el ingreso">⚠️ ${d} días</span>` : ''}</td>
+              </tr>`; }).join('')}</tbody>
+          </table>
+        </div>
+      </div>`;
   }
 
-  // Sin infracciones — igual se muestra la fecha de ingreso más antigua del
-  // grupo como referencia neutral, mismo criterio informativo que ya tiene
-  // Contrato Individual.
-  const conIngreso = g.trabajadores.filter(t => t.fecha_ingreso);
-  if(conIngreso.length){
-    const masAntiguo = conIngreso.reduce((a,b) => a.fecha_ingreso < b.fecha_ingreso ? a : b);
+  if(!avisoEl) return;
+  if(atrasados.length){
     avisoEl.style.display = 'block';
-    avisoEl.style.color = 'var(--texto3)';
-    avisoEl.style.background = 'var(--gris-bg)';
-    avisoEl.textContent = `ℹ️ Fecha de ingreso más antigua del grupo: ${fmtFecha(masAntiguo.fecha_ingreso)} (${masAntiguo.nombre})`;
+    avisoEl.textContent = `⚠️ ${atrasados.length} de ${filas.length} contrato${filas.length!==1?'s':''} se firma${atrasados.length!==1?'n':''} después del plazo legal de ${limite} días desde el ingreso (artículo 9 del Código del Trabajo).`;
   } else {
     avisoEl.style.display = 'none';
   }
@@ -2334,7 +2326,7 @@ function _leerConfigGrupoMasivo(gid){
     formaPago:   document.getElementById(`cfg-formapago-${gid}`)?.value,
     valor:       document.getElementById(`cfg-valor-${gid}`)?.value,
     faena:       document.getElementById(`cfg-faena-${gid}`)?.value.trim(),
-    inicio:      document.getElementById(`cfg-inicio-${gid}`)?.value || '',
+    inicio:      '', // cada contrato empieza en la fecha de ingreso de su ficha
     medioPago:   document.getElementById(`cfg-mediopago-${gid}`)?.value || 'efectivo',
     aloja:       tipo !== 'indefinido' && document.getElementById(`cfg-aloja-${gid}`)?.checked !== false,
     constancias: document.getElementById(`cfg-constancias-${gid}`)?.checked !== false,
