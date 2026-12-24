@@ -1205,8 +1205,10 @@ function construirDocumentoContrato(t, emp, mandante, datos){
     <p><strong>${detHorario}</strong></p>
     <p>La jornada diaria se interrumpirá con un intervalo de
     <strong>${colacion} minutos</strong> de colación, no imputables a la jornada.</p>
-    <p>La distribución de la jornada podrá ser modificada por necesidades de la faena,
-    dentro de los límites legales.</p>`});
+    <p>Conforme al artículo 12 del Código del Trabajo, el empleador podrá alterar la
+    distribución de la jornada hasta en sesenta minutos, anticipando o postergando la hora
+    de ingreso, por circunstancias que afecten a la faena, avisando con treinta días de
+    anticipación.</p>`});
 
   clausulas.push({tit:'Condiciones climáticas', body:`
     <p>Conforme al artículo 89 del Código del Trabajo, si por lluvia u otras condiciones
