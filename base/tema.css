@@ -469,3 +469,15 @@ thead .plan-nom{z-index:3}
 .ce-chip b{margin-left:4px}
 .ce-limpiar{background:none;border:none;color:var(--t-acento);font-weight:600;cursor:pointer;font-size:14px;padding:0;font-family:inherit}
 @media (max-width:900px){.ce-grid{grid-template-columns:1fr 1fr}.ce-span2{grid-column:span 2}}
+/* EPP: cabecera con título y modo al costado; buscador de trabajador que abre hacia abajo */
+.epp-cabecera{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+.epp-titulo{font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
+.epp-buscador{position:relative}
+.epp-buscador .ti-search{position:absolute;left:13px;top:38px;color:var(--texto3);font-size:16px;pointer-events:none}
+.epp-buscador input.f-input{padding-left:38px}
+.epp-buscador-lista{position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:30;background:#fff;border:1px solid var(--borde);border-radius:8px;box-shadow:0 8px 24px rgba(11,18,24,.12);max-height:300px;overflow-y:auto}
+.epp-buscador-item{padding:9px 12px;cursor:pointer;font-size:14.5px;display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--borde)}
+.epp-buscador-item:last-child{border-bottom:none}
+.epp-buscador-item:hover,.epp-buscador-item.activo{background:var(--t-acento-sua)}
+.epp-buscador-item .rut-mono{color:var(--texto3)}
+.epp-buscador-vacio{padding:10px 12px;color:var(--texto3);font-size:14px}

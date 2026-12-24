@@ -1159,9 +1159,16 @@
       <!-- SUBMÓDULO EPP -->
       <div id="sub-tab-epp" style="display:none;">
 
-        <!-- ✅ Nuevo — mismo título que ya se agregó en Anexos. -->
-        <div style="font-size:15px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:8px;">
-          <i class="ti ti-shield-check"></i> Crea EPP
+        <div class="epp-cabecera">
+          <div class="epp-titulo"><i class="ti ti-shield-check"></i> Entrega de EPP</div>
+          <div style="display:flex;gap:4px;">
+            <button id="btn-epp-modo-individual" class="btn btn-primary btn-sm" onclick="cambiarModoEpp('individual')">
+              <i class="ti ti-user"></i> Individual
+            </button>
+            <button id="btn-epp-modo-masivo" class="btn btn-secondary btn-sm" onclick="cambiarModoEpp('masivo')">
+              <i class="ti ti-users"></i> Masivo
+            </button>
+          </div>
         </div>
 
         <div class="f-group" style="max-width:320px;margin-bottom:12px;">
@@ -1169,24 +1176,15 @@
           <select class="f-input" id="epp-f-empresa" onchange="_onCambioEmpresaEpp()"><option value="">Todas las empresas</option></select>
         </div>
 
-        <div style="display:flex;gap:4px;margin-bottom:14px;">
-          <button id="btn-epp-modo-individual" class="btn btn-primary btn-sm" onclick="cambiarModoEpp('individual')">
-            <i class="ti ti-user"></i> Individual
-          </button>
-          <button id="btn-epp-modo-masivo" class="btn btn-secondary btn-sm" onclick="cambiarModoEpp('masivo')">
-            <i class="ti ti-users"></i> Masivo
-          </button>
-        </div>
-
         <!-- INDIVIDUAL -->
         <div id="bloque-epp-individual" class="card" style="margin-bottom:14px;">
-          <div class="fila-compacta" style="margin-bottom:14px;">
-            <div class="f-group">
-              <label class="form-label">Trabajador</label>
-              <select class="f-input" id="epp-sel-trabajador" onchange="cargarEppTrabajador()">
-                <option value="">— Seleccionar trabajador —</option>
-              </select>
-            </div>
+          <div class="f-group epp-buscador" style="max-width:560px;margin-bottom:14px;">
+            <label class="form-label">Trabajador</label>
+            <i class="ti ti-search"></i>
+            <input class="f-input" id="epp-buscar-trabajador" autocomplete="off" placeholder="Escribe un nombre o un RUT…"
+              oninput="_filtrarBuscadorEpp()" onfocus="_filtrarBuscadorEpp()" onkeydown="_teclaBuscadorEpp(event)">
+            <input type="hidden" id="epp-sel-trabajador" value="">
+            <div id="epp-buscador-lista" class="epp-buscador-lista" style="display:none;"></div>
           </div>
           <div id="epp-form-individual" style="display:none;"></div>
         </div>

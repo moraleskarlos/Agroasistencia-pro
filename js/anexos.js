@@ -773,6 +773,7 @@ function guardarAnexo(){
     folio:          _folioAnexo(t),
     fecha_firma:    fechaVig,
     descripcion:    `Anexo — ${TIPOS_ANEXO[tipo] || tipo}`,
+    ref_id:         'anexo:' + nuevoAnexo.id, // cada anexo es un documento propio (dos del mismo tipo y día no se pisan)
   });
 
   toast(`✅ Anexo "${TIPOS_ANEXO[tipo]}" guardado`, 'exito');
@@ -863,6 +864,12 @@ ${docHTML}
 </body></html>`);
   win.document.close();
 
+  // Solo un anexo GUARDADO queda en la Carpeta (al guardarlo ya se registró;
+  // reimprimirlo actualiza ese mismo documento). Un PDF de un anexo sin guardar no se registra.
+  if(!contexto.anexoId){
+    toast('ℹ️ Recuerda guardar el anexo para que quede en la Carpeta Laboral', 'info');
+    return;
+  }
   registrarDocumentoCarpeta({
     trabajador_id:  contexto.t?.id || '',
     trabajador_rut: contexto.t?.rut || '',
@@ -872,6 +879,7 @@ ${docHTML}
     folio:          contexto.folio,
     fecha_firma:    contexto.fechaVig || '',
     descripcion:    `Anexo — ${TIPOS_ANEXO[contexto.tipo] || contexto.tipo}`,
+    ref_id:         'anexo:' + contexto.anexoId,
   });
 }
 
@@ -918,7 +926,7 @@ function generarPDFAnexoPorId(id){
   const folioLinea = `Doc. N° ${_folioAnexo(t)} · ${t?.nombre||'—'} · RUT ${t?.rut||'—'} · Emitido el ${new Date().toLocaleDateString('es-CL')}`;
   const docHTML    = construirDocumentoAnexo({ ...ctx, folioLinea });
 
-  _abrirVentanaAnexo(docHTML, `Anexo — ${a.tipo_texto} — ${t?.nombre}`, { ...ctx, folio: a.folio || _folioAnexo(t) });
+  _abrirVentanaAnexo(docHTML, `Anexo — ${a.tipo_texto} — ${t?.nombre}`, { ...ctx, folio: a.folio || _folioAnexo(t), anexoId: a.id });
 }
 
 /* ───────── Modo Individual / Masivo ───────── */
@@ -1104,6 +1112,7 @@ function generarAnexosMasivo(){
       folio:          _folioAnexo(t),
       fecha_firma:    fechaVig,
       descripcion:    `Anexo — ${TIPOS_ANEXO[tipo]}`,
+      ref_id:         'anexo:' + nuevoAnexo.id,
     });
 
     const folioLinea = `Doc. N° ${_folioAnexo(t)} · ${t.nombre} · RUT ${t.rut} · Emitido el ${new Date().toLocaleDateString('es-CL')}`;

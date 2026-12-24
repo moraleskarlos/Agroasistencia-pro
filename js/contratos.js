@@ -286,11 +286,9 @@ function irAContratoEpp(rut){
   setTimeout(() => {
     if(typeof switchTabContratos === 'function') switchTabContratos('epp');
     setTimeout(() => {
-      const sel = document.getElementById('epp-sel-trabajador');
-      if(sel){
-        sel.value = rut;
-        if(typeof cargarEppTrabajador === 'function') cargarEppTrabajador();
-      }
+      // El buscador guarda el id del trabajador (antes se asignaba el RUT y no lo encontraba)
+      const t = trabajadores.find(x => x.rut === rut || x.id === rut);
+      if(t && typeof _elegirTrabajadorEpp === 'function') _elegirTrabajadorEpp(t.id);
     }, 80);
   }, 80);
 }
@@ -2774,21 +2772,70 @@ function initEppTab(){
   renderListaEppMasivo();
 }
 
+/* Buscador de trabajador (Entrega de EPP, individual): se escribe nombre o
+   RUT y la lista aparece siempre debajo. El trabajador elegido queda en el
+   campo oculto #epp-sel-trabajador (su id), que usa el resto del código. */
 function _poblarSelectEppTrabajador(){
-  const sel = document.getElementById('epp-sel-trabajador');
-  if(!sel) return;
-  const val = sel.value;
-  const epFiltro = document.getElementById('epp-f-empresa')?.value || '';
-
-  let lista = trabajadores.slice();
-  if(epFiltro) lista = lista.filter(t => (t.empresa_propia_id || '') === epFiltro);
-
-  // ✅ Corregido — RUT vs ID: el valor de cada opción ahora es el id
-  // del trabajador, no su RUT, mismo criterio que el resto del sistema.
-  sel.innerHTML = '<option value="">— Seleccionar trabajador —</option>' +
-    lista.map(t => `<option value="${t.id}">${t.nombre} — ${t.rut}</option>`).join('');
-  if(val) sel.value = val;
+  const hid = document.getElementById('epp-sel-trabajador');
+  const inp = document.getElementById('epp-buscar-trabajador');
+  if(!hid || !inp) return;
+  const t = trabajadores.find(x => x.id === hid.value);
+  inp.value = t ? `${t.nombre} — ${t.rut}` : '';
 }
+let _eppBuscadorIdx = -1;
+function _candidatosBuscadorEpp(){
+  const epFiltro = document.getElementById('epp-f-empresa')?.value || '';
+  const q = (document.getElementById('epp-buscar-trabajador')?.value || '').toLowerCase().trim();
+  const sel = trabajadores.find(x => x.id === document.getElementById('epp-sel-trabajador')?.value);
+  const qn = (sel && q === `${sel.nombre} — ${sel.rut}`.toLowerCase()) ? '' : q;   // si muestra el elegido, lista todos
+  const limpio = x => String(x || '').toLowerCase().replace(/[.\-\s]/g, '');
+  return trabajadores
+    .filter(t => !epFiltro || (t.empresa_propia_id || '') === epFiltro)
+    .filter(t => t.estado !== 'inactivo' && t.estado !== 'finiquitado')
+    .filter(t => !qn || (t.nombre || '').toLowerCase().includes(qn) || limpio(t.rut).includes(limpio(qn)))
+    .sort((a,b) => (a.nombre || '').localeCompare(b.nombre || ''));
+}
+function _filtrarBuscadorEpp(){
+  const lista = document.getElementById('epp-buscador-lista');
+  if(!lista) return;
+  const cands = _candidatosBuscadorEpp();
+  _eppBuscadorIdx = -1;
+  lista.style.display = 'block';
+  lista.innerHTML = cands.length
+    ? cands.slice(0, 60).map(t => `<div class="epp-buscador-item" data-id="${t.id}" onmousedown="_elegirTrabajadorEpp('${t.id}')"><span>${t.nombre}</span><span class="rut-mono">${t.rut}</span></div>`).join('')
+      + (cands.length > 60 ? `<div class="epp-buscador-vacio">Hay ${cands.length - 60} más: escribe más letras para acotar.</div>` : '')
+    : '<div class="epp-buscador-vacio">Sin trabajadores que coincidan.</div>';
+}
+function _teclaBuscadorEpp(e){
+  const items = Array.from(document.querySelectorAll('#epp-buscador-lista .epp-buscador-item'));
+  if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){
+    e.preventDefault();
+    if(!items.length) return;
+    _eppBuscadorIdx = (_eppBuscadorIdx + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    items.forEach((x, i) => x.classList.toggle('activo', i === _eppBuscadorIdx));
+    items[_eppBuscadorIdx].scrollIntoView({ block:'nearest' });
+  } else if(e.key === 'Enter'){
+    e.preventDefault();
+    const it = items[_eppBuscadorIdx >= 0 ? _eppBuscadorIdx : 0];
+    if(it) _elegirTrabajadorEpp(it.dataset.id);
+  } else if(e.key === 'Escape'){
+    document.getElementById('epp-buscador-lista').style.display = 'none';
+  }
+}
+function _elegirTrabajadorEpp(id){
+  const hid = document.getElementById('epp-sel-trabajador');
+  if(hid) hid.value = id || '';
+  _poblarSelectEppTrabajador();
+  const lista = document.getElementById('epp-buscador-lista');
+  if(lista) lista.style.display = 'none';
+  cargarEppTrabajador();
+}
+document.addEventListener('click', e => {
+  if(!e.target.closest?.('.epp-buscador')){
+    const l = document.getElementById('epp-buscador-lista');
+    if(l) l.style.display = 'none';
+  }
+});
 
 /* BL-005 resuelto — Al cambiar la Empresa en EPP: refiltra el select
    Individual y la lista Masivo, y si el trabajador ya seleccionado en
@@ -2806,6 +2853,7 @@ function _onCambioEmpresaEpp(){
     selTrabajador.value = '';
     cargarEppTrabajador();
   }
+  const lst = document.getElementById('epp-buscador-lista'); if(lst) lst.style.display = 'none';
 
   _poblarSelectEppTrabajador();
   renderListaEppMasivo();
@@ -2928,6 +2976,7 @@ function guardarEppIndividual(){
   if(typeof _bloqueaPorMesCerrado === 'function' && _bloqueaPorMesCerrado(t.rut, datos.epp_fecha_entrega)) return;
 
   const itemsTxt = datos.epp_entregados.map(i => (i==='Otro' && datos.epp_otro) ? `Otro (${datos.epp_otro})` : i).join(', ');
+  const folioEpp = 'EPP-' + Date.now().toString(36).toUpperCase();
 
   registrarDocumentoCarpeta({
     trabajador_id:  t.id,
@@ -2935,9 +2984,10 @@ function guardarEppIndividual(){
     empresa_propia_id: t.empresa_propia_id || '',
     tipo:           'epp_riohs_irl', // ✅ Corregido — era 'epp', no coincidía con el mapa de íconos de Carpeta Laboral
     subtipo:        'entrega',
-    folio:          'EPP-' + Date.now().toString(36).toUpperCase(),
+    folio:          folioEpp,
     fecha_firma:    datos.epp_fecha_entrega,
     descripcion:    `Entrega de EPP — ${itemsTxt}`,
+    ref_id:         'epp:' + folioEpp, // cada entrega es un documento propio
   });
 
   toast(`✅ Entrega de EPP registrada en la Carpeta Laboral de ${t.nombre}`, 'exito');
@@ -3019,6 +3069,7 @@ function guardarEppMasivo(){
   const itemsTxt = datos.epp_entregados.map(i => (i==='Otro' && datos.epp_otro) ? `Otro (${datos.epp_otro})` : i).join(', ');
 
   let aplicados = 0;
+  const folioLote = 'EPP-' + Date.now().toString(36).toUpperCase();
   trabajadoresSel.forEach(t => {
     registrarDocumentoCarpeta({
       trabajador_id:  t.id,
@@ -3026,9 +3077,10 @@ function guardarEppMasivo(){
       empresa_propia_id: t.empresa_propia_id || '',
       tipo:           'epp_riohs_irl', // ✅ Corregido — era 'epp', no coincidía con el mapa de íconos de Carpeta Laboral
       subtipo:        'entrega',
-      folio:          'EPP-' + Date.now().toString(36).toUpperCase() + '-' + t.id,
+      folio:          folioLote + '-' + t.id,
       fecha_firma:    datos.epp_fecha_entrega,
       descripcion:    `Entrega de EPP — ${itemsTxt}`,
+      ref_id:         'epp:' + folioLote + '-' + t.id,
     });
     aplicados++;
   });
