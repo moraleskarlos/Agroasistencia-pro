@@ -969,17 +969,21 @@
 
       <!-- SUBMÓDULO CONTRATOS EMITIDOS -->
       <div id="sub-tab-ct-emitidos" style="display:none;">
-        <div class="card" style="margin-bottom:14px;">
-          <div class="fila-compacta" style="margin-bottom:10px;">
+        <div class="card ce-filtros" style="margin-bottom:14px;">
+          <div class="ce-titulo">Buscar contratos</div>
+          <div class="ce-grid">
+            <div class="f-group ce-span2 ce-buscar" style="margin:0;"><label class="form-label">Trabajador o RUT</label><i class="ti ti-search"></i><input class="f-input" id="ce-f-buscar" oninput="renderContratosEmitidos()" placeholder="Escribe un nombre o un RUT…"></div>
             <div class="f-group" style="margin:0;"><label class="form-label">Empresa</label><select class="f-input" id="ce-f-empresa" onchange="renderContratosEmitidos()"><option value="">Todas</option></select></div>
             <div class="f-group" style="margin:0;"><label class="form-label">Mandante</label><select class="f-input" id="ce-f-mandante" onchange="renderContratosEmitidos()"><option value="">Todos</option></select></div>
-            <div class="f-group" style="margin:0;"><label class="form-label">Tipo de contrato</label><select class="f-input" id="ce-f-tipo" onchange="renderContratosEmitidos()"><option value="">Todos</option><option value="temporada">Temporada</option><option value="plazo_fijo">Plazo Fijo</option><option value="indefinido">Indefinido</option></select></div>
-            <div class="f-group" style="margin:0;"><label class="form-label">Estado</label><select class="f-input" id="ce-f-estado" onchange="renderContratosEmitidos()"><option value="">Todos</option><option value="vigente">Vigente</option><option value="vencido">Vencido</option><option value="rectificado">Rectificado</option><option value="con_anexo">Con Anexo</option></select></div>
+            <div class="f-group ce-span2" style="margin:0;"><label class="form-label">Tipo de contrato</label><select class="f-input" id="ce-f-tipo" onchange="renderContratosEmitidos()"><option value="">Todos</option><option value="temporada">Temporada</option><option value="plazo_fijo">Plazo Fijo</option><option value="indefinido">Indefinido</option></select></div>
+            <div class="f-group ce-span2" style="margin:0;"><label class="form-label">Vigencia del contrato (inicio – término)</label>
+              <div class="ce-fechas"><input class="f-input" type="date" id="ce-f-inicio" onchange="renderContratosEmitidos()" title="Inicio desde"><span>a</span><input class="f-input" type="date" id="ce-f-termino" onchange="renderContratosEmitidos()" title="Término hasta"></div>
+            </div>
           </div>
-          <div class="fila-adaptable">
-            <div class="f-group campo-flex" style="margin:0;"><label class="form-label">Trabajador / RUT</label><input class="f-input" id="ce-f-buscar" oninput="renderContratosEmitidos()" placeholder="Nombre o RUT..."></div>
-            <div class="f-group" style="margin:0;"><label class="form-label">Fecha inicio desde</label><input class="f-input" type="date" id="ce-f-inicio" onchange="renderContratosEmitidos()"></div>
-            <div class="f-group" style="margin:0;"><label class="form-label">Fecha término hasta</label><input class="f-input" type="date" id="ce-f-termino" onchange="renderContratosEmitidos()"></div>
+          <input type="hidden" id="ce-f-estado" value="">
+          <div class="ce-pie">
+            <div class="ce-chips" id="ce-chips"></div>
+            <div id="ce-contador"></div>
           </div>
         </div>
         <div class="card">

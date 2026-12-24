@@ -1754,7 +1754,13 @@ function _initTabContratosEmitidos(){
 function _estadoTagsContrato(c, t){
   const tags = [];
   const hoy = hoyISO();
-  if(c.tipo === 'indefinido' || !c.fecha_termino || c.fecha_termino >= hoy) tags.push({txt:'Vigente', bg:'var(--t-ok-sua)', fg:'var(--t-ok)'});
+  if(c.tipo === 'indefinido' || !c.fecha_termino || c.fecha_termino >= hoy){
+    tags.push({txt:'Vigente', bg:'var(--t-ok-sua)', fg:'var(--t-ok)'});
+    // Por vencer: término dentro de los próximos 30 días
+    const en30 = new Date(hoy + 'T12:00:00'); en30.setDate(en30.getDate() + 30);
+    if(c.tipo !== 'indefinido' && c.fecha_termino && c.fecha_termino <= en30.toISOString().slice(0,10))
+      tags.push({txt:'Por vencer', bg:'var(--t-aviso-sua)', fg:'var(--t-aviso)'});
+  }
   else tags.push({txt:'Vencido', bg:'var(--t-peligro-sua)', fg:'var(--t-peligro)'});
 
   const yaRectificado = (carpeta||[]).some(d => _mismoTrabajador(d.trabajador_id, c.trabajador_id) && d.tipo === 'rectificacion_contrato');
@@ -1784,12 +1790,25 @@ function renderContratosEmitidos(){
   if(fEmpresa)  lista = lista.filter(({c}) => (c.empresa_propia_id||'') === fEmpresa);
   if(fMandante) lista = lista.filter(({mandante}) => mandante?.id === fMandante);
   if(fTipo)     lista = lista.filter(({c}) => c.tipo === fTipo);
-  if(fEstado)   lista = lista.filter(({tags}) => tags.some(tg =>
-    (fEstado==='vigente' && tg.txt==='Vigente') || (fEstado==='vencido' && tg.txt==='Vencido') ||
-    (fEstado==='rectificado' && tg.txt==='Rectificado') || (fEstado==='con_anexo' && tg.txt==='Con Anexo')));
   if(fBuscar)   lista = lista.filter(({t}) => t?.nombre?.toLowerCase().includes(fBuscar) || t?.rut?.toLowerCase().includes(fBuscar));
   if(fInicio)   lista = lista.filter(({c}) => !c.fecha_inicio || c.fecha_inicio >= fInicio);
   if(fTermino)  lista = lista.filter(({c}) => !c.fecha_termino || c.fecha_termino <= fTermino);
+
+  // Botones rápidos por estado, con la cantidad según los demás filtros
+  const ESTADOS_CE = [['', 'Todos'], ['Vigente', 'Vigentes'], ['Por vencer', 'Por vencer (30 días)'], ['Vencido', 'Vencidos'], ['Con Anexo', 'Con anexo'], ['Rectificado', 'Rectificados']];
+  const conTag = (l, tx) => tx ? l.filter(({tags}) => tags.some(tg => tg.txt === tx)) : l;
+  const chipsEl = document.getElementById('ce-chips');
+  if(chipsEl){
+    chipsEl.innerHTML = ESTADOS_CE.map(([tx, lab]) => {
+      const n = conTag(lista, tx).length;
+      if(tx && !n && fEstado !== tx) return '';
+      return `<button type="button" class="ce-chip ${fEstado === tx ? 'on' : ''}" onclick="_filtrarEstadoCE('${tx}')">${lab} <b>${n}</b></button>`;
+    }).join('');
+  }
+  lista = conTag(lista, fEstado);
+  const hayFiltro = fEmpresa || fMandante || fTipo || fEstado || fBuscar || fInicio || fTermino;
+  const contEl = document.getElementById('ce-contador');
+  if(contEl) contEl.innerHTML = `Mostrando <b>${lista.length}</b> de ${contratos.length} contrato${contratos.length !== 1 ? 's' : ''}${hayFiltro ? ' · <button type="button" class="ce-limpiar" onclick="_limpiarFiltrosCE()">Limpiar filtros</button>' : ''}`;
 
   lista.sort((a,b) => (b.c.creado_en||'').localeCompare(a.c.creado_en||''));
 
@@ -1827,6 +1846,18 @@ function renderContratosEmitidos(){
         <button class="btn btn-secondary btn-sm" title="Carpeta Laboral" onclick="verPerfilTrabajador('${t?.id||''}')"><i class="ti ti-folder"></i></button>
       </td>
     </tr>`).join('');
+}
+
+function _filtrarEstadoCE(tx){
+  const el = document.getElementById('ce-f-estado');
+  if(el) el.value = tx;
+  renderContratosEmitidos();
+}
+function _limpiarFiltrosCE(){
+  ['ce-f-empresa','ce-f-mandante','ce-f-tipo','ce-f-estado','ce-f-buscar','ce-f-inicio','ce-f-termino'].forEach(id => {
+    const el = document.getElementById(id); if(el) el.value = '';
+  });
+  renderContratosEmitidos();
 }
 
 /* ── RECTIFICACIÓN ADMINISTRATIVA ─────────────────────────

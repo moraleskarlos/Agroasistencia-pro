@@ -451,3 +451,21 @@ thead .plan-nom{z-index:3}
 .cfg-seccion{font-size:14.5px;font-weight:700;color:var(--texto3);margin:4px 0 8px;border-top:1px solid var(--borde);padding-top:12px}
 /* Vista previa: lo que el usuario va completando, en amarillo (solo pantalla) */
 #contrato-preview .prev-nuevo{background:#FFE97A;border-radius:3px;padding:0 2px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+/* Contratos emitidos: filtros alineados en 4 columnas */
+.ce-titulo{font-size:15px;font-weight:700;margin:0 0 12px;color:var(--texto)}
+.ce-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 16px}
+.ce-span2{grid-column:span 2}
+.ce-buscar{position:relative}
+.ce-buscar .ti-search{position:absolute;left:13px;bottom:13px;color:var(--texto3);font-size:16px;pointer-events:none}
+.ce-buscar input{padding-left:38px}
+.ce-fechas{display:flex;align-items:center;gap:8px}
+.ce-fechas input{flex:1;min-width:0}
+.ce-fechas span{color:var(--texto3)}
+.ce-pie{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--borde);font-size:14px;color:var(--texto2)}
+.ce-chips{display:flex;gap:8px;flex-wrap:wrap}
+.ce-chip{border:1px solid var(--borde);border-radius:999px;padding:5px 12px;font-size:13.5px;background:#fff;color:var(--texto2);cursor:pointer;font-family:inherit}
+.ce-chip:hover{border-color:var(--t-acento)}
+.ce-chip.on{background:var(--t-acento);color:#fff;border-color:var(--t-acento)}
+.ce-chip b{margin-left:4px}
+.ce-limpiar{background:none;border:none;color:var(--t-acento);font-weight:600;cursor:pointer;font-size:14px;padding:0;font-family:inherit}
+@media (max-width:900px){.ce-grid{grid-template-columns:1fr 1fr}.ce-span2{grid-column:span 2}}
