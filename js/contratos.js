@@ -2005,11 +2005,44 @@ function _cargarValorAnteriorRectificacion(){
   // hasta el vencimiento). Ahora usa un selector de calendario real
   // cuando el campo elegido es una fecha, igual que el resto del
   // sistema.
-  const inputNuevo = document.getElementById('rect-valor-nuevo');
-  if(inputNuevo){
-    inputNuevo.type = esCampoFecha ? 'date' : 'text';
-    inputNuevo.value = '';
+  // Control según el campo: listas para cargo, faena y forma de pago (antes
+  // texto libre: "Diaria" con mayúscula dejaba el contrato como mensual).
+  const wrap = document.getElementById('rect-valor-nuevo-wrap');
+  const ayuda = document.getElementById('rect-ayuda');
+  if(ayuda) ayuda.textContent = '';
+  if(wrap){
+    let html = '<input type="text" id="rect-valor-nuevo">';
+    if(esCampoFecha) html = '<input type="date" id="rect-valor-nuevo">';
+    else if(campo === 'sueldo_monto') html = '<input type="number" id="rect-valor-nuevo" min="0" step="1" placeholder="Ej: 560000">';
+    else if(campo === 'tipo_remuneracion') html = '<select id="rect-valor-nuevo"><option value="">— Elegir —</option><option value="mensual">Mensual</option><option value="diaria">Diaria (Jornal)</option></select>';
+    else if(campo === 'funcion_cargo'){
+      const cargos = [...new Set((typeof CARGOS_PARES !== 'undefined' ? CARGOS_PARES : []).flat())].sort();
+      html = '<select id="rect-valor-nuevo" onchange="_ayudaRectCargo()"><option value="">— Elegir cargo —</option>' + cargos.map(x => `<option value="${x}">${x}</option>`).join('') + '</select>';
+    } else if(campo === 'nombre_faena'){
+      const m = empresas.find(e => e.id === c.mandante_id);
+      const fa = (m?.faenas || []).map(f => f.nombre || f);
+      html = fa.length ? '<select id="rect-valor-nuevo"><option value="">— Elegir faena —</option>' + fa.map(x => `<option value="${x}">${x}</option>`).join('') + '</select>'
+                       : '<input type="text" id="rect-valor-nuevo" placeholder="El mandante no tiene faenas registradas">';
+      if(ayuda) ayuda.textContent = m ? `Faenas de ${m.nombre}.` : '';
+    } else if(campo === 'ciudad_firma') html = '<input type="text" id="rect-valor-nuevo" data-fmt="ciudad" autocomplete="off" placeholder="Ej: Linares">';
+    wrap.innerHTML = html;
+    if(campo === 'fecha_termino' && c.fecha_termino_original && ayuda)
+      ayuda.textContent = `Este contrato tiene prórroga hasta el ${fmtFecha(c.fecha_termino)}: se corrige el término original del contrato; la prórroga se mantiene.`;
   }
+}
+
+function _textoValorRect(campo, v){
+  if(campo === 'tipo_remuneracion') return ({ mensual:'Mensual', diaria:'Diaria (Jornal)' })[v] || v;
+  if(campo === 'sueldo_monto') return '$' + (parseInt(String(v).replace(/\D/g,'')) || 0).toLocaleString('es-CL');
+  if((campo === 'fecha_firma' || campo === 'fecha_termino') && /^\d{4}-\d{2}-\d{2}$/.test(v)) return fmtFecha(v);
+  return v;
+}
+
+function _ayudaRectCargo(){
+  const v = document.getElementById('rect-valor-nuevo')?.value;
+  const lab = (typeof laborDeCargo === 'function' && v) ? laborDeCargo(v) : '';
+  const ay = document.getElementById('rect-ayuda');
+  if(ay) ay.textContent = lab ? `Labor: ${lab}` : '';
 }
 
 function guardarRectificacion(){
@@ -2031,15 +2064,36 @@ function guardarRectificacion(){
     toast('⚠️ La fecha no tiene un formato válido — selecciónala con el calendario','error'); return;
   }
 
+  const t = trabajadores.find(x => _mismoTrabajador(x.id, c.trabajador_id));
+
+  // Mismas reglas que al crear el contrato
+  if(campo === 'sueldo_monto'){
+    const monto = parseInt(String(valorNuevo).replace(/\D/g,'')) || 0;
+    const periodo = (c.fecha_firma || hoyISO()).slice(0, 7);
+    const min = (typeof _sueldoMinimoAplicable === 'function') ? _sueldoMinimoAplicable(t, periodo) : null;
+    const refMax = (typeof _jornadaMaximaLegal === 'function') ? _jornadaMaximaLegal(c.fecha_firma || hoyISO()) : 42;
+    const hs = parseFloat(c.horas_semanales) || refMax;
+    const prop = min ? Math.round(min.monto * Math.min(hs, refMax) / refMax) : 0;
+    if(c.tipo_remuneracion !== 'diaria' && prop && monto < prop){
+      toast(`⛔ El sueldo ($${monto.toLocaleString('es-CL')}) es menor al ingreso mínimo legal para ${hs} horas semanales: $${prop.toLocaleString('es-CL')}`, 'error'); return;
+    }
+  }
+  if(campo === 'fecha_termino' && t?.fecha_ingreso && valorNuevo < t.fecha_ingreso){
+    toast(`⛔ La fecha de término es anterior al ingreso (${fmtFecha(t.fecha_ingreso)})`, 'error'); return;
+  }
+
   cargarContratos();
   const idx = contratos.findIndex(x => x.id === _rectContratoId);
   if(idx < 0){ toast('⚠️ Contrato no encontrado', 'error'); return; }
 
-  // Sueldo se guarda como número; el resto como texto tal cual se ingresó
-  contratos[idx][campo] = (campo === 'sueldo_monto') ? (parseInt(valorNuevo.replace(/\D/g,'')) || 0) : valorNuevo;
+  const cc = contratos[idx];
+  if(campo === 'sueldo_monto') cc.sueldo_monto = parseInt(String(valorNuevo).replace(/\D/g,'')) || 0;
+  else if(campo === 'fecha_termino' && cc.fecha_termino_original) cc.fecha_termino_original = valorNuevo; // la prórroga se mantiene
+  else cc[campo] = valorNuevo;
+  // Cargo: la labor del contrato sigue al cargo del catálogo
+  if(campo === 'funcion_cargo' && typeof laborDeCargo === 'function' && laborDeCargo(valorNuevo)) cc.labor_cargo = laborDeCargo(valorNuevo);
   guardarContratos();
 
-  const t = trabajadores.find(x => _mismoTrabajador(x.id, c.trabajador_id));
   registrarDocumentoCarpeta({
     trabajador_id:  c.trabajador_id,
     trabajador_rut: c.trabajador_rut,
@@ -2047,7 +2101,8 @@ function guardarRectificacion(){
     tipo:           'rectificacion_contrato',
     subtipo:        campo,
     fecha_firma:    hoyISO(),
-    descripcion:    `Rectificación — ${RECT_CAMPOS_TXT[campo]||campo}: "${valorAnteriorTxt}" → "${valorNuevo}". Motivo: ${motivo}`,
+    ref_id:         'rect:' + Date.now().toString(36) + ':' + campo, // cada rectificación es un documento propio
+    descripcion:    `Rectificación — ${RECT_CAMPOS_TXT[campo]||campo}: "${valorAnteriorTxt}" → "${_textoValorRect(campo, valorNuevo)}". Motivo: ${motivo}`,
   });
 
   toast(`✅ Rectificación guardada para ${t?.nombre||''}`, 'exito');
