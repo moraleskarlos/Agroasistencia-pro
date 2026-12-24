@@ -1204,7 +1204,8 @@ function construirDocumentoContrato(t, emp, mandante, datos){
     distribuidas de la siguiente forma:</p>
     <p><strong>${detHorario}</strong></p>
     <p>La jornada diaria se interrumpirá con un intervalo de
-    <strong>${colacion} minutos</strong> de colación, no imputables a la jornada.</p>
+    <strong>${colacion} minutos</strong> de colación, no imputables a la jornada.</p>${_esJornadaParcial(datos.horas_semanales, datos.fecha_firma) ? `
+    <p>Se trata de una jornada parcial conforme al artículo 40 bis del Código del Trabajo.</p>` : ''}
     <p>Conforme al artículo 12 del Código del Trabajo, el empleador podrá alterar la
     distribución de la jornada hasta en sesenta minutos, anticipando o postergando la hora
     de ingreso, por circunstancias que afecten a la faena, avisando con treinta días de
@@ -1887,6 +1888,14 @@ function _limpiarFiltrosCE(){
 
 
 /* ════ Reglas legales del contrato (trampas del Paso 4) ════ */
+
+/* Jornada parcial (Art. 40 bis): no superior a dos tercios de la jornada ordinaria máxima. */
+function _esJornadaParcial(horas, fecha){
+  const h = parseFloat(horas);
+  if(!(h > 0)) return false;
+  const max = (typeof _jornadaMaximaLegal === 'function') ? _jornadaMaximaLegal(fecha || hoyISO()) : 42;
+  return h <= Math.floor(max * 2 / 3);
+}
 
 /* Edad cumplida a una fecha (AAAA-MM-DD). null si no hay fecha de nacimiento. */
 function _edadAFecha(fechaNac, fecha){
