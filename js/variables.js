@@ -719,6 +719,12 @@ function _validarDistribucionJornada(jornada_dias, colacionMin, fecha){
    el aviso de sueldo mínimo). true = seguir guardando. */
 function _confirmarJornadaLegal(problemas, contexto){
   if(!problemas || !problemas.length) return true;
+  // Sobre el máximo legal semanal o diario: no se puede guardar (decisión de Carlos, 23-12-2026)
+  const bloq = problemas.filter(p => /horas semanales\. La jornada máxima legal|horas ordinarias diarias/.test(p));
+  if(bloq.length){
+    toast(`⛔ No se puede guardar${contexto ? ' el ' + contexto : ''}: ${bloq.join(' ')}`, 'error');
+    return false;
+  }
   return confirm(`⚠️ Revisa la jornada${contexto ? ' — ' + contexto : ''}:\n\n• ${problemas.join('\n• ')}\n\nSi corresponde a un régimen especial autorizado, puedes continuar. ¿Guardar igual?`);
 }
 

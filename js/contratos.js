@@ -324,7 +324,7 @@ function precargarContrato(){
   }
 
   if(contratos.some(c => _mismoTrabajador(c.trabajador_id, t.id))){
-    toast(`⚠️ ${t.nombre} ya tiene contrato — se sobrescribirá al guardar. Para un cambio puntual usa "Rectificar" en Contratos Emitidos, o un Anexo si es una condición laboral nueva`, 'error');
+    toast(`ℹ️ ${t.nombre} ya tiene contrato: se muestra para verlo o imprimirlo. Para corregirlo usa "Rectificar" en Contratos emitidos; para cambiar una condición, un Anexo.`, 'info');
   }
 
   if(eppCont){
@@ -657,6 +657,17 @@ function guardarContrato(){
   const _tVenc = trabajadores.find(x => x.id === id || x.rut === id);
   if(_docMigratorioVencido(_tVenc)){ toast(_mensajeDocVencido(_tVenc), 'error'); return; }
 
+  // Contrato repetido: si ya tiene uno vigente en el mismo período, no se crea otro ni se reemplaza
+  if(contratoEditandoId){
+    const cv = contratos.find(c => c.id === contratoEditandoId);
+    toast(`⛔ ${_tVenc?.nombre || 'Este trabajador'} ya tiene el contrato ${cv?.numero_contrato ? 'Nº ' + cv.numero_contrato : ''} vigente${cv?.fecha_termino ? ' hasta el ' + fmtFecha(cv.fecha_termino) : ''}. Para corregirlo usa "Rectificar" en Contratos emitidos; para cambiar una condición, un Anexo.`, 'error');
+    return;
+  }
+  if(_tVenc && _contratoQueSeSuperpone(_tVenc, _tVenc.fecha_ingreso)){
+    toast(`⛔ ${_tVenc.nombre} ya tiene un contrato que cubre su fecha de ingreso. Para un contrato nuevo, primero debe terminar el anterior (finiquito) y registrar el nuevo ingreso.`, 'error');
+    return;
+  }
+
   const cargo = document.getElementById('c-cargo').value.trim();
   if(!cargo){ toast('⚠️ Ingresa la función/cargo','error'); return; }
 
@@ -668,6 +679,9 @@ function guardarContrato(){
 
   const termino = document.getElementById('c-fecha-termino').value;
   if(!termino){ toast('⚠️ Ingresa la fecha de término','error'); return; }
+  if(termino && _tVenc?.fecha_ingreso && document.getElementById('c-tipo').value !== 'indefinido' && termino < _tVenc.fecha_ingreso){
+    toast(`⛔ La fecha de término (${fmtFecha(termino)}) es anterior al ingreso de ${_tVenc.nombre} (${fmtFecha(_tVenc.fecha_ingreso)})`, 'error'); return;
+  }
 
   const formaRem = document.getElementById('c-tipo-rem').value;
   if(!formaRem){ toast('⚠️ Selecciona la forma de remuneración (Mensual o Diaria)','error'); return; }
@@ -679,6 +693,16 @@ function guardarContrato(){
     const fechaJ  = document.getElementById('c-fecha-firma')?.value || hoyISO();
     const probJ   = _validarDistribucionJornada(leerJornadaDias().jornada, colMinJ, fechaJ);
     if(!_confirmarJornadaLegal(probJ, 'contrato')) return;
+  }
+
+  // Menores de 18 años (Arts. 13-18) y vigencia del contrato con el mandante
+  {
+    const jm = leerJornadaDias().jornada;
+    const reglas = _reglasMenorEdad(_tVenc, jm, parseInt(document.getElementById('c-colacion')?.value) || 0, _tVenc?.fecha_ingreso);
+    if(reglas.bloqueos.length){ toast('⛔ ' + reglas.bloqueos.join(' '), 'error'); return; }
+    if(reglas.avisos.length && !confirm(`⚠️ ${_tVenc.nombre} tiene ${reglas.edad} años:\n\n• ${reglas.avisos.join('\n• ')}\n\n¿Continuar?`)) return;
+    const mAviso = _avisoVigenciaMandante(empresas.find(e => e.id === mandanteSel), termino, document.getElementById('c-tipo').value);
+    if(mAviso && !confirm(`⚠️ ${mAviso}\n\n¿Guardar igual?`)) return;
   }
 
   // ✅ Nuevo — validación de sueldo mínimo. No bloquea (podría haber
@@ -703,10 +727,8 @@ function guardarContrato(){
     if(minimo && sueldoIngresado > 0){
       const minimoProporcional = Math.round(minimo.monto * Math.min(horasSemIngresadas, jornadaRefMin) / jornadaRefMin);
       if(sueldoIngresado < minimoProporcional){
-        const continuarMin = confirm(
-          `⚠️ El sueldo ingresado ($${sueldoIngresado.toLocaleString('es-CL')}) está por debajo del ingreso mínimo legal vigente para ${periodoMin} (tramo ${minimo.tramo}), proporcional a ${horasSemIngresadas}h semanales: $${minimoProporcional.toLocaleString('es-CL')}.\n\n¿Continuar y guardar igual?`
-        );
-        if(!continuarMin) return;
+        toast(`⛔ El sueldo ($${sueldoIngresado.toLocaleString('es-CL')}) es menor al ingreso mínimo legal de ${periodoMin} para ${horasSemIngresadas} horas semanales: $${minimoProporcional.toLocaleString('es-CL')}`, 'error');
+        return;
       }
     }
   }
@@ -751,7 +773,7 @@ function guardarContrato(){
     const idx = contratos.findIndex(c => c.id === contratoEditandoId);
     if(idx >= 0) contratos[idx] = {...contratos[idx], ...datos};
   } else {
-    const existe = contratos.findIndex(c => _mismoTrabajador(c.trabajador_id, id));
+    const existe = -1; // un contrato nuevo nunca reemplaza a otro (ver bloqueo de contrato vigente arriba)
     if(existe >= 0){
       contratos[existe] = {...contratos[existe], ...datos};
     } else {
@@ -1861,6 +1883,60 @@ function _limpiarFiltrosCE(){
   renderContratosEmitidos();
 }
 
+
+/* ════ Reglas legales del contrato (trampas del Paso 4) ════ */
+
+/* Edad cumplida a una fecha (AAAA-MM-DD). null si no hay fecha de nacimiento. */
+function _edadAFecha(fechaNac, fecha){
+  if(!fechaNac) return null;
+  const n = new Date(fechaNac + 'T12:00:00'), f = new Date((fecha || hoyISO()) + 'T12:00:00');
+  let e = f.getFullYear() - n.getFullYear();
+  if(f.getMonth() < n.getMonth() || (f.getMonth() === n.getMonth() && f.getDate() < n.getDate())) e--;
+  return e;
+}
+const _minDeHora = h => { const [a, b] = String(h || '').split(':').map(Number); return (a || 0) * 60 + (b || 0); };
+
+/* Adolescentes (15 a 17 años): Arts. 13 a 18 del Código del Trabajo (Ley 21.271).
+   Máximo 30 horas semanales, 8 diarias (6 en año escolar) y sin trabajo entre 21:00 y 08:00. */
+function _reglasMenorEdad(t, jornada, colMin, fechaInicio){
+  const edad = _edadAFecha(t?.fecha_nacimiento, fechaInicio);
+  const r = { bloqueos: [], avisos: [], edad };
+  if(edad === null || edad >= 18) return r;
+  if(edad < 15){ r.bloqueos.push(`${t.nombre} tiene ${edad} años: los menores de 15 años no pueden trabajar.`); return r; }
+  let semana = 0; const mas8 = [], mas6 = [], noche = [];
+  DIAS_JORNADA.forEach(d => {
+    const x = jornada?.[d];
+    if(!x?.activo || !x.inicio || !x.fin) return;
+    const h = (_minDeHora(x.fin) - _minDeHora(x.inicio) - (colMin || 0)) / 60;
+    semana += h;
+    if(h > 8) mas8.push(d); else if(h > 6) mas6.push(d);
+    if(_minDeHora(x.inicio) < 8 * 60 || _minDeHora(x.fin) > 21 * 60) noche.push(d);
+  });
+  const hs = Math.round(semana * 10) / 10;
+  if(hs > 30) r.bloqueos.push(`${t.nombre} tiene ${edad} años: su jornada no puede superar 30 horas semanales (tiene ${String(hs).replace('.', ',')}).`);
+  if(mas8.length) r.bloqueos.push(`${t.nombre}: un menor de edad no puede trabajar más de 8 horas diarias (${mas8.join(', ')}).`);
+  if(noche.length) r.bloqueos.push(`${t.nombre}: un menor de edad no puede trabajar entre las 21:00 y las 08:00 (${noche.join(', ')}).`);
+  if(mas6.length) r.avisos.push(`Durante el año escolar el máximo es de 6 horas diarias (${mas6.join(', ')} supera${mas6.length > 1 ? 'n' : ''} 6 horas). Solo corresponde si es período de vacaciones.`);
+  r.avisos.push('Antes de firmar debe tener la autorización del padre, la madre o quien lo tenga a su cuidado, y el certificado de que está estudiando o terminó la enseñanza media.');
+  return r;
+}
+
+/* Contrato del trabajador que se superpone con uno nuevo que empieza en "inicio". */
+function _contratoQueSeSuperpone(t, inicio, excluirId){
+  return (contratos || []).find(c => c.id !== excluirId && (_mismoTrabajador(c.trabajador_id, t?.id) || c.trabajador_rut === t?.rut) &&
+    (c.tipo === 'indefinido' || !c.fecha_termino || !inicio || c.fecha_termino >= inicio));
+}
+
+/* Término después de la vigencia del contrato con el mandante: solo aviso
+   (el contrato de trabajo es con la contratista, Art. 183-A). */
+function _avisoVigenciaMandante(mandante, termino, tipo){
+  const v = mandante?.vigencia_contrato;
+  if(!v) return '';
+  if(tipo === 'indefinido' || (termino && termino > v))
+    return `El contrato de la contratista con ${mandante.nombre} vence el ${fmtFecha(v)} y este contrato ${tipo === 'indefinido' ? 'es indefinido' : 'termina el ' + fmtFecha(termino)}. Revisa que siga habiendo faena para este trabajador.`;
+  return '';
+}
+
 /* ── RECTIFICACIÓN ADMINISTRATIVA ─────────────────────────
    Solo campos propios del contrato — RUT/Nombre no se corrigen aquí
    porque pertenecen al registro del Trabajador (Registro Personal). */
@@ -2519,6 +2595,29 @@ function generarContratosGrupoMasivo(){
   const terminaAntes = (tipo !== 'indefinido' && termino) ? g.trabajadores.filter(t => t.fecha_ingreso && termino < t.fecha_ingreso) : [];
   if(terminaAntes.length){ toast(`⚠️ La fecha de término es anterior al ingreso de: ${terminaAntes.map(t => t.nombre).join(', ')}`, 'error'); return; }
 
+  // Sueldo mínimo (bloquea), menores de 18 años (bloquea/avisa) y vigencia del mandante (avisa)
+  {
+    const lj = _leerJornadaGrupo(gid);
+    const horasLote = parseFloat(lj.horas_semanales) || 0;
+    const refMax = (typeof _jornadaMaximaLegal === 'function') ? _jornadaMaximaLegal(firma || hoyISO()) : 42;
+    const bajoMin = g.trabajadores.map(t => {
+      const min = (typeof _sueldoMinimoAplicable === 'function') ? _sueldoMinimoAplicable(t, (t.fecha_ingreso || firma || hoyISO()).slice(0, 7)) : null;
+      const prop = min ? Math.round(min.monto * Math.min(horasLote || refMax, refMax) / refMax) : 0;
+      return { t, prop };
+    }).filter(x => x.prop && parseInt(valor) < x.prop);
+    if(bajoMin.length){ toast(`⛔ El sueldo ($${parseInt(valor).toLocaleString('es-CL')}) es menor al ingreso mínimo legal ($${bajoMin[0].prop.toLocaleString('es-CL')})`, 'error'); return; }
+    const bloqueos = [], avisos = [];
+    g.trabajadores.forEach(t => {
+      const r = _reglasMenorEdad(t, lj.jornada_dias, parseInt(colacion) || 0, t.fecha_ingreso);
+      bloqueos.push(...r.bloqueos);
+      if(r.avisos.length) avisos.push(`${t.nombre} (${r.edad} años): ${r.avisos.join(' ')}`);
+    });
+    if(bloqueos.length){ toast('⛔ ' + bloqueos.join(' ') + ' Hazle su contrato en Contrato individual con una jornada que cumpla.', 'error'); return; }
+    if(avisos.length && !confirm(`⚠️ Menores de edad en el lote:\n\n• ${avisos.join('\n• ')}\n\n¿Continuar?`)) return;
+    const mAviso = _avisoVigenciaMandante(empresas.find(e => e.id === mandanteSel), termino, tipo);
+    if(mAviso && !confirm(`⚠️ ${mAviso}\n\n¿Continuar?`)) return;
+  }
+
   // Se eliminó la validación contra vigencia_contrato del Mandante:
   // el contrato de trabajo es exclusivamente entre el trabajador y la
   // Empresa Propia (Art. 183-A Código del Trabajo / Ley 20.123) — el
@@ -2628,7 +2727,7 @@ function confirmarYGenerarContratosMasivo(){
     const emp = getEmpresaEmpleadora(t.empresa_propia_id);
     const datos = _construirDatosContratoMasivo(g, cfgCompleto, t, mandanteObj);
 
-    const existe = contratos.findIndex(c => _mismoTrabajador(c.trabajador_id, t.id));
+    const existe = -1; // contrato nuevo: nunca reemplaza a otro
     if(existe >= 0) contratos[existe] = {...contratos[existe], ...datos};
     else contratos.push({id: Date.now().toString() + '_' + t.id, numero_contrato: _siguienteNumeroContrato(datos.empresa_propia_id), ...datos});
 
