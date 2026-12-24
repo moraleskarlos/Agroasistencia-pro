@@ -378,6 +378,7 @@ let _perfil_id_actual = null; // ✅ Corregido — RUT vs ID
 const _TIPO_DOC_CARPETA = {
   contrato:            { icono:'📄', label:'Contrato' },
   correccion_contrato: { icono:'✏️', label:'Corrección de contrato' },
+  rectificacion_contrato: { icono:'✏️', label:'Constancia de rectificación' },
   anexo:               { icono:'📎', label:'Anexo' },
   liquidacion:         { icono:'💰', label:'Liquidación' },
   finiquito:           { icono:'📝', label:'Finiquito' },
@@ -518,7 +519,7 @@ function _renderDatosPersonalesPerfil(t, contenedorId){
 
 function _filaDocCarpeta(d, idx){
   const tipoInfo = _TIPO_DOC_CARPETA[d.tipo] || _TIPO_DOC_CARPETA.otro;
-  const verSePuede = ['contrato','correccion_contrato','anexo','liquidacion','finiquito'].includes(d.tipo);
+  const verSePuede = ['contrato','correccion_contrato','rectificacion_contrato','anexo','liquidacion','finiquito'].includes(d.tipo);
   return `<tr>
     <td style="font-size:14.5px;white-space:nowrap;">${tipoInfo.icono} ${tipoInfo.label}</td>
     <td style="font-size:13.5px;color:var(--texto2);">${d.descripcion || '—'}</td>
@@ -665,6 +666,11 @@ function _verDocumentoCarpeta(indice){
     const sel = document.getElementById('c-trabajador');
     if(sel && d.trabajador_id){ sel.value = d.trabajador_id; if(typeof precargarContrato === 'function') precargarContrato(); generarPDFContrato(); }
     else toast('⚠️ No se pudo ubicar el contrato de este trabajador', 'error');
+    return;
+  }
+
+  if(d.tipo === 'rectificacion_contrato'){
+    if(typeof imprimirConstanciaRectificacionPorRef === 'function') imprimirConstanciaRectificacionPorRef(d.ref_id);
     return;
   }
 

@@ -2031,9 +2031,12 @@ function _cargarValorAnteriorRectificacion(){
   }
 }
 
-function _textoValorRect(campo, v){
+function _textoValorRect(campo, v, largo){
   if(campo === 'tipo_remuneracion') return ({ mensual:'Mensual', diaria:'Diaria (Jornal)' })[v] || v;
-  if(campo === 'sueldo_monto') return '$' + (parseInt(String(v).replace(/\D/g,'')) || 0).toLocaleString('es-CL');
+  if(campo === 'sueldo_monto'){
+    const n = parseInt(String(v).replace(/\D/g,'')) || 0;
+    return '$' + n.toLocaleString('es-CL') + (largo ? ` (${numeroALetras(n).trim()} pesos)` : '');
+  }
   if((campo === 'fecha_firma' || campo === 'fecha_termino') && /^\d{4}-\d{2}-\d{2}$/.test(v)) return fmtFecha(v);
   return v;
 }
@@ -2094,6 +2097,11 @@ function guardarRectificacion(){
   if(campo === 'funcion_cargo' && typeof laborDeCargo === 'function' && laborDeCargo(valorNuevo)) cc.labor_cargo = laborDeCargo(valorNuevo);
   guardarContratos();
 
+  const refRect = 'rect:' + Date.now().toString(36) + ':' + campo;
+  const datosConstancia = { contrato_id: cc.id, campo, anterior: valorAnteriorTxt, nuevo: _textoValorRect(campo, valorNuevo, true),
+    motivo, fecha: hoyISO(), folio: 'RECT-' + (cc.numero_contrato || '') + '-' + Date.now().toString(36).slice(-4).toUpperCase(), ref_id: refRect };
+  (cc.rectificaciones = cc.rectificaciones || []).push(datosConstancia); // para volver a imprimir la constancia
+  guardarContratos();
   registrarDocumentoCarpeta({
     trabajador_id:  c.trabajador_id,
     trabajador_rut: c.trabajador_rut,
@@ -2101,13 +2109,67 @@ function guardarRectificacion(){
     tipo:           'rectificacion_contrato',
     subtipo:        campo,
     fecha_firma:    hoyISO(),
-    ref_id:         'rect:' + Date.now().toString(36) + ':' + campo, // cada rectificación es un documento propio
+    ref_id:         refRect, // cada rectificación es un documento propio
+    folio:          datosConstancia.folio,
     descripcion:    `Rectificación — ${RECT_CAMPOS_TXT[campo]||campo}: "${valorAnteriorTxt}" → "${_textoValorRect(campo, valorNuevo)}". Motivo: ${motivo}`,
   });
 
-  toast(`✅ Rectificación guardada para ${t?.nombre||''}`, 'exito');
+  toast(`✅ Rectificación guardada para ${t?.nombre||''}. Imprime la constancia y que la firmen ambas partes.`, 'exito');
   cerrarModalRectificacion();
   renderContratosEmitidos();
+  imprimirConstanciaRectificacion(datosConstancia);
+}
+
+/* Constancia de rectificación (1 hoja, para firmar): corrige un error de
+   escritura del contrato; no es una nueva condición (para eso, un Anexo). */
+const _RECT_FUENTE = { funcion_cargo:'cargo', nombre_faena:'lugar', sueldo_monto:'remuneracion', tipo_remuneracion:'remuneracion', fecha_termino:'vigencia' };
+function _constanciaRectificacionHTML(k){
+  const c = contratos.find(x => x.id === k.contrato_id) || {};
+  const t = trabajadores.find(x => _mismoTrabajador(x.id, c.trabajador_id)) || {};
+  const emp = getEmpresaEmpleadora(c.empresa_propia_id || t.empresa_propia_id) || {};
+  const fuente = _RECT_FUENTE[k.campo];
+  const donde = fuente && typeof _refClausulaContrato === 'function'
+    ? `en la cláusula <strong>${_refClausulaContrato(fuente, c.tipo)}</strong> del contrato` : 'en el encabezado del contrato';
+  const _ = v => v || '___________';
+  const razon = emp.razon_social || emp.nombre;
+  const html = `<div class="doc-folio">Folio: ${k.folio || ''}${c.numero_contrato ? ' · Contrato Nº ' + c.numero_contrato : ''}</div>
+<h1>Constancia de rectificación de contrato de trabajo</h1>
+<p>En <strong>${_(c.ciudad_firma || emp.ciudad)}</strong>, a ${fmtFecha(k.fecha)}, entre <strong>${_(razon)}</strong>, RUT <strong>${_(emp.rut)}</strong>,
+representada legalmente por don(ña) <strong>${_(emp.representante)}</strong>, RUT <strong>${_(emp.rut_representante)}</strong>,
+domiciliada en <strong>${_(emp.direccion)}</strong>, en adelante <em>"el Empleador"</em>, y don <strong>${_(t.nombre)}</strong>,
+RUT <strong>${_(t.rut || c.trabajador_rut)}</strong>, domiciliado en <strong>${_(t.domicilio)}</strong>, en adelante
+<em>"el Trabajador"</em>, se deja constancia de lo siguiente:</p>
+<div class="clausula"><div class="clausula-head"><span class="clausula-badge">01</span><span class="clausula-tit">Primera — Antecedentes</span></div>
+<p>Las partes suscribieron con fecha <strong>${fmtFecha(c.fecha_firma)}</strong> el contrato de trabajo${c.numero_contrato ? ' Nº <strong>' + c.numero_contrato + '</strong>' : ''}, que se encuentra vigente.</p></div>
+<div class="clausula"><div class="clausula-head"><span class="clausula-badge">02</span><span class="clausula-tit">Segunda — Rectificación</span></div>
+<p>Por un error material de escritura, ${donde} se consignó como <strong>${(RECT_CAMPOS_TXT[k.campo] || k.campo).toLowerCase()}</strong>
+<strong>${k.anterior}</strong>, en circunstancias que lo acordado por las partes fue <strong>${k.nuevo}</strong>. Motivo: ${k.motivo}.</p></div>
+<div class="clausula"><div class="clausula-head"><span class="clausula-badge">03</span><span class="clausula-tit">Tercera — Alcance</span></div>
+<p>Esta constancia solo corrige un error de escritura y rige desde la fecha del contrato; no constituye una nueva condición de trabajo.
+Las demás cláusulas del contrato y de sus anexos se mantienen vigentes y sin cambios.</p></div>
+<div class="firma-cierre"><div class="clausula"><div class="clausula-head"><span class="clausula-badge">04</span><span class="clausula-tit">Cuarta — Ejemplares</span></div>
+<p>La presente constancia se firma en dos ejemplares de igual tenor y fecha, declarando el Trabajador recibir uno en este acto.</p></div>
+<div class="firma-grid"><div><div class="firma-linea"></div><div class="firma-nombre">${razon || ''}</div><div class="firma-rol">Empleador · RUT: ${emp.rut || ''}</div></div>
+<div><div class="firma-linea"></div><div class="firma-nombre">${t.nombre || ''}</div><div class="firma-rol">Trabajador</div><div class="firma-rol">RUT: ${t.rut || ''}</div></div></div></div>`;
+  return typeof _ajustarGeneroAnexo === 'function' ? _ajustarGeneroAnexo(html, t) : html;
+}
+function imprimirConstanciaRectificacionPorRef(ref){
+  cargarContratos();
+  for(const c of contratos){ const k = (c.rectificaciones || []).find(r => r.ref_id === ref); if(k) return imprimirConstanciaRectificacion(k); }
+  toast('⚠️ Esta rectificación es anterior a las constancias: no tiene constancia guardada', 'error');
+}
+function imprimirConstanciaRectificacion(k){
+  if(!k) return;
+  const css = (typeof ANEXO_DOC_CSS !== 'undefined') ? ANEXO_DOC_CSS : '';
+  const win = window.open('', '_blank');
+  if(!win){ toast('⚠️ El navegador bloqueó la ventana de la constancia. Puedes imprimirla desde la Carpeta del trabajador.', 'error'); return; }
+  win.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Constancia de rectificación</title>
+<style>${css} .no-print{margin-bottom:24px;} @media print{.no-print{display:none !important;}}</style></head><body>
+<div class="doc-wrap"><div class="no-print" style="display:flex;gap:10px;">
+<button onclick="window.print()" style="padding:10px 24px;background:#0F5E6E;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:14px;font-weight:700;">🖨️ Imprimir / Guardar PDF</button>
+<button onclick="window.close()" style="padding:10px 16px;background:#fff;color:#0B1218;border:1.5px solid #6B7682;border-radius:6px;cursor:pointer;font-size:14px;font-weight:700;">Cerrar</button></div>
+${_constanciaRectificacionHTML(k)}</div></body></html>`);
+  win.document.close();
 }
 
 /* ════════════════════════════════════════════════════════
