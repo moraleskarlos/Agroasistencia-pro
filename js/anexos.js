@@ -12,12 +12,36 @@
      3a Jornada de trabajo · 4a Remuneración · 9a Vigencia/Plazo del contrato
    Por eso el número de cláusula se obtiene automáticamente, sin tabla por tipo de contrato. */
 const FUENTE_CLAUSULA_CONTRATO = {
-  cargo:        { ordinal:'Primero' },
-  lugar:        { ordinal:'Segundo' },
-  jornada:      { ordinal:'Tercero' },
-  remuneracion: { ordinal:'Cuarto'  },
-  vigencia:     { ordinal:'Noveno'  },
+  // ordinal = respaldo; el número real se toma del contrato (ver _ordinalClausulaContrato)
+  cargo:        { ordinal:'Primero', titulos:['Funciones del cargo'] },
+  lugar:        { ordinal:'Segundo', titulos:['Lugar de prestación de servicios'] },
+  jornada:      { ordinal:'Tercero', titulos:['Jornada de trabajo'] },
+  remuneracion: { ordinal:'Quinto',  titulos:['Remuneración'] },
+  vigencia:     { ordinal:'Noveno',  titulos:['Vigencia del contrato', 'Plazo y duración del contrato'] },
 };
+
+/* Número de la cláusula en el contrato del trabajador, buscándola por su
+   nombre en el texto que genera Contratos. Así el anexo cita siempre la
+   cláusula correcta aunque cambie el orden del contrato (ej. al agregar
+   "Condiciones climáticas" la Remuneración pasó de Cuarta a Quinta). */
+const _cacheOrdinalesContrato = {};
+function _ordinalClausulaContrato(fuenteKey, tipoContrato){
+  const fuente = FUENTE_CLAUSULA_CONTRATO[fuenteKey];
+  if(!fuente) return '';
+  const tipo = tipoContrato || 'temporada';
+  if(!_cacheOrdinalesContrato[tipo] && typeof construirDocumentoContrato === 'function'){
+    try {
+      const html = construirDocumentoContrato({ nombre:'', rut:'' }, {}, null, { tipo, beneficios:[] }).htmlCompleto || '';
+      const mapa = {};
+      const re = /class="clausula-tit">([^<]+?) — ([^<]+?)</g;
+      let m; while((m = re.exec(html))) mapa[m[2].trim()] = m[1].trim();
+      _cacheOrdinalesContrato[tipo] = mapa;
+    } catch(e){ _cacheOrdinalesContrato[tipo] = {}; }
+  }
+  const mapa = _cacheOrdinalesContrato[tipo] || {};
+  for(const tit of fuente.titulos){ if(mapa[tit]) return mapa[tit]; }
+  return fuente.ordinal;
+}
 
 /* Catálogo de Anexos. Cada entrada define:
    - materia:  texto para la PRIMERA ("...modificar exclusivamente las condiciones relativas a...")
@@ -489,7 +513,7 @@ function construirDocumentoAnexo({ t, emp, cont, tipo, valores, fechaVig, ciudad
     ...valores,
     fechaVigFmt:     fmtFecha(fechaVig),
     fechaContratoFmt:fmtFecha(fechaContratoOrig),
-    fuenteOrdinal:   fuente ? fuente.ordinal : '',
+    fuenteOrdinal:   fuente ? _ordinalClausulaContrato(def.fuente, cont?.tipo) : '',
     empresaNombre:   emp?.razon_social || '___________',
     contratoTipo:    cont?.tipo || null, // ✅ Nuevo — para que Prórroga sepa si es Temporada o Plazo Fijo
   };
