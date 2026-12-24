@@ -5,60 +5,93 @@
 
 /* ── 1. NÓMINA DE TRABAJADORES ─────────────────────────── */
 function exportarTrabajadoresExcel(){
-  if(!trabajadores.length){
-    toast('⚠️ Sin datos para exportar','error');
-    return;
-  }
+  if(typeof cargarContratos === 'function') cargarContratos();
+  // Lo que muestra la lista (con sus filtros); si hay marcados, solo esos.
+  const base = typeof _listaTrabajadoresFiltrada === 'function' ? _listaTrabajadoresFiltrada() : trabajadores.slice();
+  const marcados = typeof _idsMarcadosTrab === 'function' ? new Set(_idsMarcadosTrab()) : new Set();
+  const lista = marcados.size ? base.filter(t => marcados.has(t.id)) : base;
+  if(!lista.length){ toast('⚠️ No hay trabajadores para descargar con estos filtros', 'error'); return; }
 
-  const data = trabajadores.map(t => {
-    const mandante = findMandante(t);
+  const hoy = hoyISO();
+  const fmt = v => v ? fmtFecha(v) : '';
+  const edad = f => {
+    if(!f) return '';
+    const [a, m, d] = f.split('-').map(Number); const [ha, hm, hd] = hoy.split('-').map(Number);
+    return ha - a - ((hm < m || (hm === m && hd < d)) ? 1 : 0);
+  };
+  const TIPO = { temporada:'Temporada', plazo_fijo:'Plazo fijo', indefinido:'Indefinido', obra_faena:'Obra o faena' };
+  const MEDIO = { efectivo:'Efectivo', transferencia:'Transferencia', cheque:'Cheque / vale vista' };
+  const estadoContrato = c => {
+    if(!c) return 'Sin contrato';
+    if(c.tipo !== 'indefinido' && c.fecha_termino && c.fecha_termino < hoy) return 'Terminado';
+    if(c.tipo !== 'indefinido' && c.fecha_termino){
+      const en30 = new Date(hoy + 'T12:00:00'); en30.setDate(en30.getDate() + 30);
+      if(c.fecha_termino <= en30.toISOString().slice(0,10)) return 'Por vencer';
+    }
+    return 'Vigente';
+  };
+
+  const data = lista.map(t => {
     const empEmpleadora = getEmpresaEmpleadora(t.empresa_propia_id);
-    const cont     = contratos.find(c => _mismoTrabajador(c.trabajador_id, t.id) || c.trabajador_rut === t.rut);
-    // ✅ Corregido — mismo bug de zona horaria de siempre: sin el ancla
-    // de mediodía, new Date(v) podía mostrar la fecha un día antes de
-    // la real (fecha de nacimiento, ingreso, firma del contrato).
-    const fmt      = v => v ? new Date(v+'T12:00:00').toLocaleDateString('es-CL') : '';
-
+    const c = typeof _contratoVigenteTrabajador === 'function' ? _contratoVigenteTrabajador(t.id) : null;
+    const mandante = (c?.mandante_actual_id && (empresas || []).find(e => e.id === c.mandante_actual_id)) || findMandante(t);
+    const partes = partesNombreTrabajador(t);
+    const sueldo = c ? (c.sueldo_actual || c.sueldo_monto) : '';
+    const ultEpp = (carpeta || []).filter(d => _mismoTrabajador(d.trabajador_id, t.id) && d.tipo === 'epp_riohs_irl' && d.subtipo === 'entrega')
+      .sort((a, b) => (b.fecha_firma || '').localeCompare(a.fecha_firma || ''))[0];
+    const extranjero = esNacionalidadExtranjera(t.nacionalidad);
     return {
-      RUT:                    t.rut,
-      'Nombre Completo':      t.nombre,
-      'Nombres':              partesNombreTrabajador(t).nombres,
-      'Apellido Paterno':     partesNombreTrabajador(t).paterno,
-      'Apellido Materno':     partesNombreTrabajador(t).materno,
-      Nacionalidad:           t.nacionalidad || '',
-      'Fecha Nacimiento':     fmt(t.fecha_nacimiento),
-      'Estado Civil':         t.estado_civil || '',
-      'Correo Electrónico':   t.correo_electronico || '',
-      Domicilio:              t.domicilio || '',
-      AFP:                    t.afiliacion_afp || '',
-      'Sistema de Salud':     (t.sistema_salud === 'Isapre' && t.isapre_nombre) ? t.isapre_nombre : (t.sistema_salud || ''),
-      'Plan Isapre (UF)':     t.plan_isapre_uf || '',
-      'Empresa Contratista':  empEmpleadora?.razon_social || empEmpleadora?.nombre || '',
-      'RUT Contratista':      empEmpleadora?.rut || '',
-      'Empresa Mandante':     mandante?.nombre || '',
-      'RUT Mandante':         mandante?.rut || '',
-      Faena:                  _faenaVigente(t.rut) || '',
-      Cargo:                  t.funcion_cargo || '',
-      'Fecha Ingreso':        fmt(t.fecha_ingreso),
-      Estado:                 t.estado === 'activo' ? 'Activo' : 'Inactivo',
-      Contrato:               cont ? 'Firmado' : 'Pendiente',
-      'Fecha Firma Contrato': fmt(cont?.fecha_firma),
-      'Sueldo Base':          cont?.sueldo_monto ? '$' + parseInt(cont.sueldo_monto).toLocaleString('es-CL') : '',
+      'Empresa Contratista':   empEmpleadora?.razon_social || empEmpleadora?.nombre || '',
+      'RUT Empresa':           empEmpleadora?.rut || '',
+      RUT:                     t.rut,
+      'Nombre Completo':       t.nombre,
+      Nombres:                 partes.nombres,
+      'Apellido Paterno':      partes.paterno,
+      'Apellido Materno':      partes.materno,
+      Sexo:                    t.sexo || '',
+      'Fecha Nacimiento':      fmt(t.fecha_nacimiento),
+      Edad:                    edad(t.fecha_nacimiento),
+      Nacionalidad:            t.nacionalidad || '',
+      'Estado Civil':          t.estado_civil || '',
+      Domicilio:               t.domicilio || '',
+      Correo:                  t.correo_electronico || (t.sin_correo ? 'No tiene' : ''),
+      AFP:                     t.afiliacion_afp || '',
+      Salud:                   (t.sistema_salud === 'Isapre' && t.isapre_nombre) ? t.isapre_nombre : (t.sistema_salud || ''),
+      'Plan Isapre (UF)':      t.plan_isapre_uf || '',
+      Pensionado:              t.pensionado_invalidez_parcial ? 'Sí (invalidez parcial)' : 'No',
+      'Tipo Doc. Migratorio':  extranjero ? (t.tipo_doc_migratorio || '') : '',
+      'N° Doc. Migratorio':    extranjero ? (t.num_doc_migratorio || '') : '',
+      'Vencimiento Doc.':      extranjero ? fmt(t.fecha_venc_migratorio) : '',
+      'Empresa Mandante':      mandante?.nombre || '',
+      'RUT Mandante':          mandante?.rut || '',
+      Faena:                   c ? (c.faena_actual || c.nombre_faena || '') : '',
+      Cargo:                   t.funcion_cargo || '',
+      'Fecha Ingreso':         fmt(t.fecha_ingreso),
+      Estado:                  t.estado === 'activo' ? 'Activo' : 'Inactivo',
+      'Fecha de Baja':         fmt(t.fecha_baja),
+      'Motivo de Baja':        t.motivo_baja || '',
+      'N° Contrato':           c?.numero_contrato || '',
+      'Tipo Contrato':         c ? (TIPO[c.tipo] || c.tipo || '') : '',
+      'Inicio Contrato':       fmt(c?.fecha_inicio),
+      'Término Contrato':      c ? (c.tipo === 'indefinido' ? 'Indefinido' : fmt(c.fecha_termino)) : '',
+      'Estado Contrato':       estadoContrato(c),
+      'Horas Semanales':       c?.horas_semanales || '',
+      'Forma de Pago':         c ? ({ mensual:'Mensual', diaria:'Diaria (Jornal)' }[c.tipo_remuneracion] || c.tipo_remuneracion || '') : '',
+      'Sueldo Actual':         sueldo ? '$' + parseInt(sueldo).toLocaleString('es-CL') : '',
+      'Medio de Pago':         c ? (MEDIO[c.medio_pago] || 'Efectivo') : '',
+      'Última Entrega EPP':    ultEpp ? `${fmt(ultEpp.fecha_firma)} — ${(ultEpp.descripcion || '').replace(/^Entrega de EPP — /, '')}` : '',
     };
   });
 
   const ws = XLSX.utils.json_to_sheet(data);
-  // Ajustar ancho de columnas automáticamente
-  const anchos = Object.keys(data[0] || {}).map(key => {
-    const maxLen = Math.max(key.length, ...data.map(row => String(row[key]||'').length));
-    return { wch: Math.min(Math.max(maxLen + 2, 10), 35) };
+  ws['!cols'] = Object.keys(data[0]).map(key => {
+    const maxLen = Math.max(key.length, ...data.map(row => String(row[key] ?? '').length));
+    return { wch: Math.min(Math.max(maxLen + 2, 10), 40) };
   });
-  ws['!cols'] = anchos;
-
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Trabajadores');
-  XLSX.writeFile(wb, `Nomina_${new Date().toLocaleDateString('es-CL').replace(/\//g,'-')}.xlsx`);
-  toast('⬇️ Nómina exportada con todos los campos','exito');
+  XLSX.writeFile(wb, `Nomina_${fmtFecha(hoy)}.xlsx`);
+  toast(`✅ Excel descargado con ${data.length} ${data.length === 1 ? 'trabajador' : 'trabajadores'}`, 'exito');
 }
 
 /* ── 1b. NÓMINA DE TRABAJADORES EXTRANJEROS ────────────── */

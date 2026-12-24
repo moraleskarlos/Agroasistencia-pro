@@ -1,28 +1,84 @@
 /* ════ TRABAJADORES ════ */
 
-function cargarTrabajadores(){
+/* Texto para buscar sin importar tildes, ñ, mayúsculas, puntos ni guion. */
+function _normBusqTrab(s){
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+function _rutLimpioTrab(s){ return _normBusqTrab(s).replace(/[.\-\s]/g, ''); }
+
+/* Lista filtrada (la misma que se ve en pantalla y la que baja el Excel). */
+function _listaTrabajadoresFiltrada(){
   const fEmp    = document.getElementById('filtro-empresa')?.value || '';
   const fEmpProp= document.getElementById('filtro-empresa-propia')?.value || '';
   const fEst    = document.getElementById('filtro-estado')?.value  || '';
-  const fFecha  = document.getElementById('filtro-fecha-ingreso')?.value || '';
-  const buscar  = (document.getElementById('buscar-trab')?.value || '').toLowerCase().replace(/\./g,'');
+  const modo    = document.getElementById('filtro-ingreso-modo')?.value || 'mes';
+  const fMes    = modo === 'mes' ? (document.getElementById('filtro-ingreso-mes')?.value || '') : '';
+  const fFecha  = modo === 'dia' ? (document.getElementById('filtro-fecha-ingreso')?.value || '') : '';
+  const q       = _normBusqTrab(document.getElementById('buscar-trab')?.value);
+  const qRut    = q.replace(/[.\-\s]/g, '');
+  const qEsRut  = /^[0-9k]+$/.test(qRut);
 
-  const lista = trabajadores.filter(t => {
-    const m       = findMandante(t);
-    const mEmp    = !fEmp || (m?.id === fEmp) || (m?.rut === fEmp) || (t.mandante_id === fEmp);
-    const mEmpProp= !fEmpProp || t.empresa_propia_id === fEmpProp;
-    const mEst    = !fEst   || t.estado === fEst;
-    const rutLimp = (t.rut||'').replace(/\./g,'').toLowerCase();
-    const mBus    = !buscar || t.nombre?.toLowerCase().includes(buscar) || rutLimp.includes(buscar);
-    const mFecha  = !fFecha || t.fecha_ingreso === fFecha;
-    return mEmp && mEmpProp && mEst && mBus && mFecha;
+  return trabajadores.filter(t => {
+    const m = findMandante(t);
+    if(fEmp && !((m?.id === fEmp) || (m?.rut === fEmp) || (t.mandante_id === fEmp))) return false;
+    if(fEmpProp && t.empresa_propia_id !== fEmpProp) return false;
+    if(fEst && t.estado !== fEst) return false;
+    if(fMes && !(t.fecha_ingreso || '').startsWith(fMes)) return false;
+    if(fFecha && t.fecha_ingreso !== fFecha) return false;
+    if(q){
+      const enNombre = _normBusqTrab(t.nombre).includes(q);
+      const enRut    = qEsRut && _rutLimpioTrab(t.rut).includes(qRut);
+      if(!enNombre && !enRut) return false;
+    }
+    return true;
   });
+}
 
-  // KPIs
+function _cambiarModoIngresoTrab(){
+  const dia = document.getElementById('filtro-ingreso-modo')?.value === 'dia';
+  const m = document.getElementById('filtro-ingreso-mes'), d = document.getElementById('filtro-fecha-ingreso');
+  if(m) m.style.display = dia ? 'none' : '';
+  if(d) d.style.display = dia ? '' : 'none';
+  cargarTrabajadores();
+}
+
+function _filtrarEstadoTrab(est){
+  const h = document.getElementById('filtro-estado'); if(h) h.value = est;
+  cargarTrabajadores();
+}
+
+function limpiarFiltrosTrab(){
+  ['buscar-trab','filtro-empresa-propia','filtro-empresa','filtro-ingreso-mes','filtro-fecha-ingreso','filtro-estado'].forEach(id => {
+    const el = document.getElementById(id); if(el) el.value = '';
+  });
+  const modo = document.getElementById('filtro-ingreso-modo'); if(modo){ modo.value = 'mes'; }
+  _cambiarModoIngresoTrab(); // también recarga la lista
+}
+function limpiarFiltroFecha(){ limpiarFiltrosTrab(); } // compatibilidad
+
+function cargarTrabajadores(){
+  // Textos cortos para los chips ("Empresa: Todas", "Mandante: Todos")
+  const selEP = document.getElementById('filtro-empresa-propia'); if(selEP?.options[0]) selEP.options[0].text = 'Todas';
+  const selM  = document.getElementById('filtro-empresa');        if(selM?.options[0])  selM.options[0].text  = 'Todos';
+  // Meses de ingreso que existen (más reciente primero)
+  const selMes = document.getElementById('filtro-ingreso-mes');
+  if(selMes && selMes.tagName === 'SELECT'){
+    const val = selMes.value;
+    const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+    const meses = [...new Set(trabajadores.map(t => (t.fecha_ingreso || '').slice(0, 7)).filter(m => /^\d{4}-\d{2}$/.test(m)))].sort().reverse();
+    selMes.innerHTML = '<option value="">Todos</option>' + meses.map(m => `<option value="${m}">${MESES[+m.slice(5) - 1]} ${m.slice(0, 4)}</option>`).join('');
+    if(val && meses.includes(val)) selMes.value = val;
+  }
+
+  // Los marcados se conservan al refiltrar (solo los que siguen visibles)
+  const marcadosAntes = new Set([...document.querySelectorAll('.trab-check:checked')].map(c => c.dataset.id));
+
+  const lista = _listaTrabajadoresFiltrada();
+
+  // KPIs (sistema completo)
   const total   = trabajadores.length;
   const activos = trabajadores.filter(t => t.estado === 'activo').length;
   const inact   = total - activos;
-
   const kT = document.getElementById('kpi-t-total');
   const kA = document.getElementById('kpi-t-activos');
   const kI = document.getElementById('kpi-t-inactivos');
@@ -30,81 +86,69 @@ function cargarTrabajadores(){
   if(kA) kA.textContent = activos;
   if(kI) kI.textContent = inact;
 
-  // ✅ KPI "Contratos" eliminado de este módulo — no corresponde mostrar
-  // el estado de firma de contratos aquí, ese proceso vive en Contratos
-  // (Fase 2, item 11 de la bitácora).
+  // Chips de estado con su número
+  const fEst = document.getElementById('filtro-estado')?.value || '';
+  const chips = document.getElementById('trab-chips-estado');
+  if(chips){
+    chips.innerHTML = [['', 'Todos', total], ['activo', 'Activos', activos], ['inactivo', 'Inactivos', inact]]
+      .map(([v, txt, n]) => `<button type="button" class="ce-chip${fEst === v ? ' on' : ''}" onclick="_filtrarEstadoTrab('${v}')">${txt} <b>${n}</b></button>`).join('');
+  }
 
   const tbody = document.getElementById('tbody-trabajadores');
   if(!tbody) return;
 
   if(!lista.length){
-    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:28px;color:var(--texto3);">
-      ${total === 0
-        ? '📋 Sin trabajadores — ve a Registro Personal'
-        : '🔍 Sin resultados para los filtros'}
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:28px;color:var(--texto3);">
+      ${total === 0 ? '📋 Sin trabajadores — ve a Registro Personal' : '🔍 Sin resultados para los filtros'}
     </td></tr>`;
+    _actualizarSeleccionTrab();
     return;
   }
 
   tbody.innerHTML = lista.map((t) => {
-    const mandante     = findMandante(t);
-    const mandanteNom  = mandante ? mandante.nombre : '—';
-    const cargoNom     = t.funcion_cargo || '—';
+    const mandante      = findMandante(t);
     const empEmpleadora = getEmpresaEmpleadora(t.empresa_propia_id);
-    const empPrincipal = empEmpleadora?.razon_social || empEmpleadora?.nombre || '—';
-    const activo       = t.estado !== 'inactivo';
-    // ✅ Columna/estado de Contrato eliminados de aquí — pertenecen al
-    // módulo Contratos, no a Trabajadores (Fase 2, item 16).
-
+    const activo        = t.estado !== 'inactivo';
     return `<tr>
       <td style="text-align:center;width:36px;">
-        <input type="checkbox" class="trab-check"
-          data-id="${t.id}" data-rut="${t.rut}"
-          style="width:16px;height:16px;accent-color:var(--verde);cursor:pointer;">
+        <input type="checkbox" class="trab-check" data-id="${t.id}" data-rut="${t.rut}" ${marcadosAntes.has(t.id) ? 'checked' : ''}
+          onchange="_actualizarSeleccionTrab()" title="Marcar para descargar en el Excel"
+          style="width:16px;height:16px;accent-color:var(--t-acento);cursor:pointer;">
       </td>
-      <td style="font-size:13.5px;">${empPrincipal}</td>
-      <td style="font-size:13.5px;color:var(--texto2);white-space:nowrap;">
-        ${t.fecha_ingreso ? fmtFecha(t.fecha_ingreso) : '—'}
-      </td>
-      <td class="rut-mono">${t.rut||'—'}</td>
-      <td class="wrap-ok" style="font-size:14.5px;font-weight:500;min-width:160px;">${t.nombre||'—'}</td>
-      <td style="font-size:13.5px;">${t.sexo||'—'}</td>
-      <td style="font-size:13.5px;">${t.nacionalidad||'—'}</td>
-      <td style="font-size:13.5px;">${cargoNom}</td>
-      <td style="font-size:13.5px;">${mandanteNom}</td>
-      <td>
-        <span class="badge ${activo ? 'badge-verde' : 'badge-rojo'}">
-          ${activo ? 'Activo' : 'Inactivo'}
-        </span>
-      </td>
-      <td style="min-width:280px;">
-        <div style="display:flex;gap:5px;flex-wrap:nowrap;align-items:center;">
-          <button class="btn btn-secondary btn-sm"
-            onclick="editarTrabajador('${t.id}')" title="Editar">
-            <i class="ti ti-edit"></i> Editar
-          </button>
-          <button class="btn btn-secondary btn-sm"
-            onclick="verPerfilTrabajador('${t.id}')" title="Carpeta laboral">
-            <i class="ti ti-folder"></i> Carpeta
-          </button>
-          <button class="btn ${activo ? 'btn-danger' : 'btn-secondary'} btn-sm"
-            onclick="cambiarEstado('${t.id}','${activo ? 'inactivo' : 'activo'}')"
-            title="${activo ? 'Dar de baja' : 'Reactivar'}">
-            <i class="ti ti-${activo ? 'user-minus' : 'user-check'}"></i> ${activo ? 'Baja' : 'Reactivar'}
-          </button>
-          ${!_tieneMovimientosTrabajador(t.rut) ? `
-          <button class="btn btn-danger btn-sm"
-            onclick="eliminarTrabajadorDefinitivo('${t.id}')" title="Eliminar definitivamente (sin movimientos registrados)">
-            <i class="ti ti-trash"></i> Eliminar
-          </button>` : ''}
-        </div>
+      <td class="wrap-ok" style="min-width:150px;"><div style="font-size:14.5px;font-weight:700;">${t.nombre || '—'}</div><div class="tf-rut">${t.rut || '—'}</div></td>
+      <td class="wrap-ok" style="font-size:13.5px;min-width:110px;">${empEmpleadora?.razon_social || empEmpleadora?.nombre || '—'}</td>
+      <td style="font-size:13.5px;white-space:nowrap;">${t.fecha_ingreso ? fmtFecha(t.fecha_ingreso) : '—'}</td>
+      <td style="font-size:13.5px;">${t.nacionalidad || '—'}</td>
+      <td style="font-size:13.5px;">${t.funcion_cargo || '—'}</td>
+      <td class="wrap-ok" style="font-size:13.5px;min-width:110px;">${mandante ? mandante.nombre : '—'}</td>
+      <td><span class="badge ${activo ? 'badge-verde' : 'badge-gris'}">${activo ? 'Activo' : 'Inactivo'}</span></td>
+      <td style="white-space:nowrap;">
+        <button class="btn btn-secondary btn-sm" onclick="editarTrabajador('${t.id}')" title="Editar datos"><i class="ti ti-edit"></i> Editar</button>
+        <button class="btn btn-secondary btn-sm" onclick="verPerfilTrabajador('${t.id}')" title="Ficha del trabajador: datos, carpeta laboral, baja"><i class="ti ti-id"></i> Ficha</button>
       </td>
     </tr>`;
   }).join('');
+  _actualizarSeleccionTrab();
+}
+
+/* La casilla elige a quién descargar en el Excel. */
+function _idsMarcadosTrab(){ return [...document.querySelectorAll('.trab-check:checked')].map(c => c.dataset.id); }
+function _actualizarSeleccionTrab(){
+  const marcados = _idsMarcadosTrab().length;
+  const todas = document.querySelectorAll('.trab-check').length;
+  const chkTodos = document.getElementById('trab-check-todos');
+  if(chkTodos){ chkTodos.checked = todas > 0 && marcados === todas; chkTodos.indeterminate = marcados > 0 && marcados < todas; }
+  const aviso = document.getElementById('trab-sel-aviso');
+  if(!aviso) return;
+  if(!marcados){ aviso.style.display = 'none'; aviso.innerHTML = ''; return; }
+  aviso.style.display = 'flex';
+  aviso.innerHTML = `<span><strong>${marcados} ${marcados === 1 ? 'trabajador marcado' : 'trabajadores marcados'}</strong> — el Excel descargará solo ${marcados === 1 ? 'a este' : 'a estos'}. Sin marcar, descarga todos los que muestra la lista.</span>
+    <button type="button" class="ce-limpiar" onclick="seleccionarTodosTrab(false)">Desmarcar</button>`;
 }
 
 function seleccionarTodosTrab(val){
   document.querySelectorAll('.trab-check').forEach(c => c.checked = val);
+  _actualizarSeleccionTrab();
 }
 
 /* Si el guardado vino desde el modal de edición (TR-005), lo cierra y devuelve
@@ -116,6 +160,7 @@ function _cerrarModalEditarTrabajadorSiAbierto(){
   modal.style.display = 'none';
   if(typeof cargarTrabajadores === 'function') cargarTrabajadores();
   if(typeof renderTablaExtranjeros === 'function') renderTablaExtranjeros();
+  _refrescarPerfilAbierto();
 }
 
 // ✅ Corregido — RUT vs ID: ahora recibe el id del trabajador, no su
@@ -202,6 +247,7 @@ function eliminarTrabajadorDefinitivo(id){
   trabajadores = trabajadores.filter(x => x.id !== id);
   guardarLocal();
   toast(`🗑️ ${t.nombre} eliminado del sistema`, 'exito');
+  if(_perfil_id_actual === id){ _perfil_id_actual = null; irA('trabajadores'); }
   cargarTrabajadores();
 }
 
@@ -224,11 +270,6 @@ async function cambiarEstado(id, nuevoEstado){
 // irAContrato() eliminada — el botón "Ver contrato" se quitó de la
 // tabla de Trabajadores (Fase 2, item 18); esa acción vive en Contratos.
 
-
-function limpiarFiltroFecha(){
-  const el = document.getElementById('filtro-fecha-ingreso');
-  if(el){ el.value = ''; cargarTrabajadores(); }
-}
 
 /* ── MÓDULO EXTRANJEROS ─────────────────────────────────── */
 function actualizarBadgeExtranjeros(extranjeros){
@@ -302,13 +343,14 @@ function renderTablaExtranjeros(){
     if(!mEmpProp || !mEmp || !mEst) return false;
 
     if(!buscar) return true;
-    return t.nombre?.toLowerCase().includes(buscar) ||
-           t.rut?.toLowerCase().replace(/\./g,'').includes(buscar.replace(/\./g,''));
+    const q = _normBusqTrab(buscar), qRut = q.replace(/[.\-\s]/g, '');
+    return _normBusqTrab(t.nombre).includes(q) || (/^[0-9k]+$/.test(qRut) && _rutLimpioTrab(t.rut).includes(qRut));
   });
 
   if(!extranjeros.length){
+    const hayExtranjeros = trabajadores.some(t => esNacionalidadExtranjera(t.nacionalidad));
     tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--texto3);">
-      Sin trabajadores extranjeros registrados</td></tr>`;
+      ${hayExtranjeros ? '🔍 Sin resultados para los filtros' : 'Sin trabajadores extranjeros registrados'}</td></tr>`;
     return;
   }
 
@@ -324,7 +366,7 @@ function renderTablaExtranjeros(){
     const diasTxt   = diasRest !== null
       ? (diasRest < 0 ? `Vencido hace ${Math.abs(diasRest)} días` : `${diasRest} días`)
       : '—';
-    const fechaTxt  = venc ? venc.toLocaleDateString('es-CL') : '—';
+    const fechaTxt  = t.fecha_venc_migratorio ? fmtFecha(t.fecha_venc_migratorio) : '—';
 
     return `<tr>
       <td class="rut-mono">${t.rut}</td>
@@ -362,7 +404,7 @@ function _badgeSemaforo(semaforo, fechaVenc){
   const map = {
     verde:    ['🟢', 'badge-verde',    'Vigente'],
     amarillo: ['🟡', 'badge-amarillo', `Vence en ${diasRest} días`],
-    rojo:     ['🔴', 'badge-rojo',     `⚠️ ${diasRest} días`],
+    rojo:     ['🔴', 'badge-rojo',     `Vence en ${diasRest} días`],
     negro:    ['⚫', 'badge-rojo',     'Vencido'],
     gris:     ['⚪', 'badge-gris',     'Sin fecha'],
   };
@@ -397,8 +439,15 @@ function verPerfilTrabajador(id){
 
   _perfil_id_actual = id;
   irA('perfil-trabajador');
+  _renderCabeceraPerfil(t);
+  _renderDatosPersonalesPerfil(t);
+  _renderCarpetaTrabajador(id);
+  switchTabPerfil('datos');
+}
 
+function _renderCabeceraPerfil(t){
   const ini = (t.nombre||'??').split(' ').filter(Boolean).slice(0,2).map(n=>n[0]).join('').toUpperCase();
+  const activo = t.estado === 'activo';
   const header = document.getElementById('perfil-header');
   if(header){
     header.innerHTML = `
@@ -409,16 +458,130 @@ function verPerfilTrabajador(id){
           <div class="sec-title" style="margin-bottom:2px;">${t.nombre}</div>
           <div class="sec-sub" style="display:flex;gap:8px;align-items:center;">
             <span class="rut-mono">${t.rut}</span>
-            <span class="badge ${t.estado==='activo'?'badge-verde':'badge-gris'}">${t.estado==='activo'?'Activo':'Inactivo'}</span>
+            <span class="badge ${activo?'badge-verde':'badge-gris'}">${activo?'Activo':'Inactivo'}</span>
           </div>
         </div>
       </div>`;
   }
-
-  _renderDatosPersonalesPerfil(t);
-  _renderCarpetaTrabajador(id);
-  switchTabPerfil('datos');
+  const acc = document.getElementById('perfil-acciones');
+  if(acc){
+    const puedeEliminar = !_tieneMovimientosTrabajador(t.rut);
+    acc.innerHTML = `
+      <button class="btn btn-secondary" onclick="irA('trabajadores')"><i class="ti ti-arrow-left"></i> Volver</button>
+      <button class="btn btn-secondary" onclick="editarTrabajador('${t.id}')"><i class="ti ti-edit"></i> Editar</button>
+      ${activo
+        ? `<button class="btn btn-danger" onclick="abrirBajaTrabajador('${t.id}')"><i class="ti ti-user-minus"></i> Dar de baja</button>`
+        : `<button class="btn btn-secondary" onclick="reactivarTrabajador('${t.id}')"><i class="ti ti-user-check"></i> Reactivar</button>`}
+      ${puedeEliminar ? `<button class="btn btn-danger" onclick="eliminarTrabajadorDefinitivo('${t.id}')" title="Solo si nunca tuvo movimientos en el sistema"><i class="ti ti-trash"></i> Eliminar</button>` : ''}`;
+  }
 }
+
+/* Refresca la ficha abierta (tras editar, dar de baja o reactivar). */
+function _refrescarPerfilAbierto(){
+  const pag = document.getElementById('p-perfil-trabajador');
+  if(!_perfil_id_actual || !pag || !pag.classList.contains('activa')) return;
+  const t = trabajadores.find(x => x.id === _perfil_id_actual);
+  if(!t) return;
+  _renderCabeceraPerfil(t);
+  _renderDatosPersonalesPerfil(t);
+}
+
+/* ── Dar de baja / Reactivar (desde la ficha) ─────────────────────
+   Con contrato sin finiquito ratificado → corresponde el finiquito (al
+   ratificarlo queda inactivo solo). Sin contrato → fecha y motivo. */
+function _contratoPendienteFiniquito(t){
+  const c = typeof _contratoVigenteTrabajador === 'function' ? _contratoVigenteTrabajador(t.id) : null;
+  if(!c) return null;
+  const fins = typeof finiquitos_guardados !== 'undefined' ? finiquitos_guardados : [];
+  const ratificado = fins.some(f => f.rut === t.rut && f.estado === 'ratificado' && (f.fecha_termino || '') >= (c.fecha_inicio || ''));
+  return ratificado ? null : c;
+}
+
+function abrirBajaTrabajador(id){
+  const t = trabajadores.find(x => x.id === id);
+  if(!t) return;
+  if(typeof cargarContratos === 'function') cargarContratos();
+  if(typeof cargarFiniquitos === 'function') cargarFiniquitos();
+  const modal = document.getElementById('modal-baja-trabajador');
+  const cuerpo = document.getElementById('baja-cuerpo');
+  const titulo = document.getElementById('baja-titulo');
+  if(!modal || !cuerpo) return;
+  const nombreCorto = (t.nombre || '').split(' ')[0];
+  const c = _contratoPendienteFiniquito(t);
+  const btnCancelar = `<button class="btn btn-secondary" onclick="cerrarBajaTrabajador()">Cancelar</button>`;
+
+  if(c){
+    const TIPO = { temporada:'Temporada', plazo_fijo:'Plazo fijo', indefinido:'Indefinido', obra_faena:'Obra o faena' };
+    const vigente = c.tipo === 'indefinido' || !c.fecha_termino || c.fecha_termino >= hoyISO();
+    const detalle = `${TIPO[c.tipo] || c.tipo || 'Contrato'}${c.tipo !== 'indefinido' && c.fecha_termino ? (vigente ? ', vence ' : ', terminó el ') + fmtFecha(c.fecha_termino) : ''}`;
+    titulo.textContent = vigente ? 'Tiene contrato vigente' : 'Contrato sin finiquito';
+    cuerpo.innerHTML = `
+      <div class="aviso" style="display:block;">
+        ${nombreCorto} tiene un <strong>contrato ${vigente ? 'vigente' : 'sin finiquito ratificado'}</strong> (${detalle}).
+        Para terminar la relación laboral corresponde hacer el <strong>finiquito</strong>. Al ratificarlo, queda inactivo solo.
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">${btnCancelar}
+        <button class="btn btn-primary" onclick="_irAFiniquitoTrabajador('${t.id}')"><i class="ti ti-file-certificate"></i> Ir a Finiquitos</button></div>`;
+  } else {
+    titulo.textContent = `Dar de baja a ${t.nombre}`;
+    cuerpo.innerHTML = `
+      <div class="f-group"><label class="form-label">Fecha de baja *</label><input type="date" class="f-input" id="baja-fecha" value="${hoyISO()}"></div>
+      <div class="f-group" style="margin-top:10px;"><label class="form-label">Motivo *</label><input type="text" class="f-input" id="baja-motivo" maxlength="160" placeholder="Ej: no se presentó a trabajar, se arrepintió…"></div>
+      <div style="font-size:13.5px;color:var(--texto2);margin-top:6px;">Queda anotado en su ficha.</div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">${btnCancelar}
+        <button class="btn btn-danger" onclick="confirmarBajaTrabajador('${t.id}')"><i class="ti ti-user-minus"></i> Dar de baja</button></div>`;
+  }
+  modal.style.display = 'flex';
+}
+
+function cerrarBajaTrabajador(){
+  const modal = document.getElementById('modal-baja-trabajador');
+  if(modal) modal.style.display = 'none';
+}
+
+function _irAFiniquitoTrabajador(id){
+  const t = trabajadores.find(x => x.id === id);
+  cerrarBajaTrabajador();
+  irA('finiquitos');
+  setTimeout(() => {
+    const sel = document.getElementById('fin-sel-trabajador');
+    if(sel && t){ sel.value = t.rut; if(typeof onCambioTrabajadorFiniquito === 'function') onCambioTrabajadorFiniquito(); sel.scrollIntoView({block:'center'}); }
+  }, 150);
+}
+
+async function confirmarBajaTrabajador(id){
+  const t = trabajadores.find(x => x.id === id);
+  if(!t) return;
+  const fecha  = document.getElementById('baja-fecha')?.value || '';
+  const motivo = (document.getElementById('baja-motivo')?.value || '').trim();
+  if(!fecha){ toast('⚠️ Ingresa la fecha de baja', 'error'); return; }
+  if(!motivo){ toast('⚠️ Ingresa el motivo de la baja', 'error'); return; }
+  if(t.fecha_ingreso && fecha < t.fecha_ingreso){ toast('⚠️ La fecha de baja no puede ser anterior al ingreso', 'error'); return; }
+  t.estado = 'inactivo';
+  t.fecha_baja = fecha;
+  t.motivo_baja = motivo;
+  if(supabaseClient) await supabaseClient.from('trabajadores').update({estado:'inactivo'}).eq('rut', t.rut);
+  guardarLocal();
+  cerrarBajaTrabajador();
+  cargarTrabajadores();
+  _refrescarPerfilAbierto();
+  toast(`✅ ${t.nombre} dado de baja`, 'exito');
+}
+
+async function reactivarTrabajador(id){
+  const t = trabajadores.find(x => x.id === id);
+  if(!t) return;
+  if(!confirm(`¿Reactivar a ${t.nombre}?\n\nPara volver a trabajar necesitará un contrato nuevo.`)) return;
+  if(t.fecha_baja) (t.historial_bajas = t.historial_bajas || []).push({ fecha: t.fecha_baja, motivo: t.motivo_baja || '', reactivado: hoyISO() });
+  t.estado = 'activo';
+  delete t.fecha_baja; delete t.motivo_baja;
+  if(supabaseClient) await supabaseClient.from('trabajadores').update({estado:'activo'}).eq('rut', t.rut);
+  guardarLocal();
+  cargarTrabajadores();
+  _refrescarPerfilAbierto();
+  toast(`✅ ${t.nombre} reactivado`, 'exito');
+}
+
 
 function switchTabPerfil(tab){
   const tabs  = { datos:'tab-perfil-datos', carpeta:'tab-perfil-carpeta' };
@@ -441,72 +604,74 @@ function _renderDatosPersonalesPerfil(t, contenedorId){
   if(!cont) return;
 
   const empEmpleadora = getEmpresaEmpleadora(t.empresa_propia_id);
-  const mandante = findMandante(t);
-  // ✅ Corregido — EPP e IRL se guardan en el CONTRATO, nunca en el
-  // trabajador (contratos.js) — la ficha leía t.epp_entregados/
-  // t.irl_declarado directo, que nunca están poblados, así que esta
-  // sección siempre se veía vacía sin importar lo que hubiera cargado
-  // en el contrato real. Mismo criterio de búsqueda que ya usa Alertas
-  // para el mismo dato.
-  const contratoEpp = (typeof contratos !== 'undefined' ? contratos : []).find(c => _mismoTrabajador(c.trabajador_id, t.id));
+  const contrato = typeof _contratoVigenteTrabajador === 'function' ? _contratoVigenteTrabajador(t.id)
+    : (typeof contratos !== 'undefined' ? contratos : []).find(c => _mismoTrabajador(c.trabajador_id, t.id));
+  const mandante = (contrato?.mandante_actual_id && (empresas || []).find(e => e.id === contrato.mandante_actual_id)) || findMandante(t);
 
-  const fila = (label, valor) => `
-    <div style="padding:8px 0;border-bottom:1px solid var(--borde);display:flex;justify-content:space-between;gap:12px;">
-      <span style="font-size:14px;color:var(--texto2);">${label}</span>
-      <span style="font-size:14px;font-weight:700;text-align:right;">${valor || '—'}</span>
-    </div>`;
+  const fila = (label, valor) => `<div class="pf-fila"><span>${label}</span><span>${valor || '—'}</span></div>`;
+  const sec  = (icono, txt) => `<div class="pf-sec"><i class="ti ti-${icono}"></i> ${txt}</div>`;
+
+  // EPP: entregas reales registradas en la Carpeta (pestaña EPP de Contratos);
+  // si aún no hay, lo marcado al hacer el contrato.
+  const entregas = (carpeta || []).filter(d => _mismoTrabajador(d.trabajador_id, t.id) && d.tipo === 'epp_riohs_irl' && d.subtipo === 'entrega')
+    .sort((a, b) => (b.fecha_firma || '').localeCompare(a.fecha_firma || ''));
+  let eppHTML;
+  if(entregas.length){
+    const u = entregas[0];
+    eppHTML = fila('Última entrega', `${fmtFecha(u.fecha_firma)} — ${(u.descripcion || '').replace(/^Entrega de EPP — /, '')}`)
+            + fila('Entregas registradas', `${entregas.length} (ver en Carpeta Laboral)`);
+  } else if(contrato?.epp_entregados?.length){
+    eppHTML = fila('Entregado con el contrato', contrato.epp_entregados.join(', ') + (contrato.epp_entregados.includes('Otro') && contrato.epp_otro ? ` (${contrato.epp_otro})` : ''))
+            + fila('Fecha de entrega', contrato.epp_fecha_entrega ? fmtFecha(contrato.epp_fecha_entrega) : null);
+  } else {
+    eppHTML = fila('Entregas registradas', 'Sin entregas');
+  }
 
   let migratorioHTML = '';
   if(esNacionalidadExtranjera(t.nacionalidad)){
     const semaforo = _calcularSemaforo(t.fecha_venc_migratorio);
-    migratorioHTML = `
-      <div class="form-section" style="margin:18px 0 8px;">
-        <i class="ti ti-id"></i> Situación migratoria
-      </div>
-      ${fila('Tipo de documento', t.tipo_doc_migratorio)}
-      ${fila('N° pasaporte o comprobante', t.num_doc_migratorio)}
-      ${fila('Vencimiento', t.fecha_venc_migratorio ? fmtFecha(t.fecha_venc_migratorio) : null)}
-      <div style="padding:8px 0;">${_badgeSemaforo(semaforo, t.fecha_venc_migratorio)}</div>`;
+    migratorioHTML = sec('id', 'Situación migratoria')
+      + fila('Tipo de documento', t.tipo_doc_migratorio)
+      + fila('N° pasaporte o comprobante', t.num_doc_migratorio)
+      + fila('Vencimiento', t.fecha_venc_migratorio ? `${fmtFecha(t.fecha_venc_migratorio)} &nbsp;${_badgeSemaforo(semaforo, t.fecha_venc_migratorio)}` : null);
   }
 
-  cont.innerHTML = `
-    <div class="form-section" style="margin-bottom:4px;">
-      <i class="ti ti-user"></i> Datos personales
-    </div>
-    ${fila('Nacionalidad', t.nacionalidad)}
-    ${fila('Fecha de nacimiento', t.fecha_nacimiento ? fmtFecha(t.fecha_nacimiento) : null)}
-    ${fila('Estado civil', t.estado_civil)}
-    ${fila('Domicilio', t.domicilio)}
-    ${fila('Correo', t.correo_electronico || (t.sin_correo ? 'No tiene' : null))}
+  const bajaHTML = (t.estado !== 'activo' && (t.fecha_baja || t.motivo_baja))
+    ? sec('user-minus', 'Baja') + fila('Fecha de baja', t.fecha_baja ? fmtFecha(t.fecha_baja) : null) + fila('Motivo', t.motivo_baja)
+    : '';
 
-    <div class="form-section" style="margin:18px 0 8px;">
-      <i class="ti ti-heart-plus"></i> Previsión
+  cont.innerHTML = `<div class="pf-grid${contenedorId ? ' pf-una' : ''}">
+    <div>
+      ${sec('user', 'Datos personales')}
+      ${fila('Sexo', t.sexo)}
+      ${fila('Nacionalidad', t.nacionalidad)}
+      ${fila('Fecha de nacimiento', t.fecha_nacimiento ? fmtFecha(t.fecha_nacimiento) : null)}
+      ${fila('Estado civil', t.estado_civil)}
+      ${fila('Domicilio', t.domicilio)}
+      ${fila('Correo', t.correo_electronico || (t.sin_correo ? 'No tiene' : null))}
+      ${sec('heart-plus', 'Previsión')}
+      ${fila('AFP', t.afiliacion_afp)}
+      ${fila('Sistema de salud', (t.sistema_salud === 'Isapre' && t.isapre_nombre) ? t.isapre_nombre : t.sistema_salud)}
+      ${t.plan_isapre_uf ? fila('Plan pactado', String(t.plan_isapre_uf).replace('.', ',') + ' UF') : ''}
+      ${migratorioHTML}
     </div>
-    ${fila('AFP', t.afiliacion_afp)}
-    ${fila('Sistema de salud', (t.sistema_salud === 'Isapre' && t.isapre_nombre) ? t.isapre_nombre : t.sistema_salud)}${t.plan_isapre_uf ? fila('Plan pactado', String(t.plan_isapre_uf).replace('.', ',') + ' UF') : ''}
-
-    <div class="form-section" style="margin:18px 0 8px;">
-      <i class="ti ti-building"></i> Relación laboral
+    <div>
+      ${sec('building', 'Relación laboral')}
+      ${fila('Empresa contratista', empEmpleadora?.razon_social || empEmpleadora?.nombre)}
+      ${fila('Mandante', mandante?.nombre)}
+      ${fila('Cargo', t.funcion_cargo)}
+      ${fila('Fecha de ingreso', t.fecha_ingreso ? fmtFecha(t.fecha_ingreso) : null)}
+      ${bajaHTML}
+      ${sec('shield-check', 'EPP')}
+      ${eppHTML}
+      ${sec('notebook', 'RIOHS / IRL')}
+      ${fila('Fecha de inducción', contrato?.irl_fecha_induccion
+          ? `${fmtFecha(contrato.irl_fecha_induccion)} &nbsp;${contrato?.irl_declarado ? '<span class="badge badge-verde">Declarado recibido</span>' : '<span class="badge badge-gris">Pendiente</span>'}`
+          : (contrato?.irl_declarado ? '<span class="badge badge-verde">Declarado recibido</span>' : '<span class="badge badge-gris">Pendiente</span>'))}
     </div>
-    ${fila('Empresa contratista', empEmpleadora?.razon_social || empEmpleadora?.nombre)}
-    ${fila('Mandante', mandante?.nombre)}
-    ${fila('Cargo', t.funcion_cargo)}
-    ${fila('Fecha de ingreso', t.fecha_ingreso ? fmtFecha(t.fecha_ingreso) : null)}
-
-    ${migratorioHTML}
-
-    <div class="form-section" style="margin:18px 0 8px;">
-      <i class="ti ti-shield-check"></i> EPP entregados
-    </div>
-    ${fila('Elementos entregados', (contratoEpp?.epp_entregados&&contratoEpp.epp_entregados.length) ? contratoEpp.epp_entregados.join(', ') + (contratoEpp.epp_entregados.includes('Otro')&&contratoEpp.epp_otro?` (${contratoEpp.epp_otro})`:'') : null)}
-    ${fila('Fecha de entrega', contratoEpp?.epp_fecha_entrega ? fmtFecha(contratoEpp.epp_fecha_entrega) : null)}
-
-    <div class="form-section" style="margin:18px 0 8px;">
-      <i class="ti ti-notebook"></i> RIOHS / IRL
-    </div>
-    ${fila('Fecha de inducción', contratoEpp?.irl_fecha_induccion ? fmtFecha(contratoEpp.irl_fecha_induccion) : null)}
-    <div style="padding:8px 0;">${contratoEpp?.irl_declarado ? '<span class="badge badge-verde">✅ Declarado recibido</span>' : '<span class="badge badge-gris">Pendiente</span>'}</div>`;
+  </div>`;
 }
+
 
 /* ════════════════════════════════════════════════════════
    BL-062 punto 3 — Carpeta Laboral → Carpeta Empresa → Ciclo N°
@@ -661,11 +826,13 @@ function _verDocumentoCarpeta(indice){
   if(!d) return;
 
   if(d.tipo === 'contrato' || d.tipo === 'correccion_contrato'){
+    // Abre ESE contrato: mismo trabajador, misma fecha de firma y tipo.
     if(typeof cargarContratos === 'function') cargarContratos();
-    if(typeof poblarSelectTrabajadoresContrato === 'function') poblarSelectTrabajadoresContrato();
-    const sel = document.getElementById('c-trabajador');
-    if(sel && d.trabajador_id){ sel.value = d.trabajador_id; if(typeof precargarContrato === 'function') precargarContrato(); generarPDFContrato(); }
-    else toast('⚠️ No se pudo ubicar el contrato de este trabajador', 'error');
+    const delTrab = (contratos || []).filter(c => _mismoTrabajador(c.trabajador_id, d.trabajador_id) || (d.trabajador_rut && c.trabajador_rut === d.trabajador_rut));
+    const c = delTrab.find(c => c.fecha_firma === d.fecha_firma && (!d.subtipo || c.tipo === d.subtipo))
+           || delTrab.find(c => c.fecha_firma === d.fecha_firma);
+    if(c) verContratoPorId(c.id);
+    else toast('⚠️ No se pudo ubicar este contrato (revisa en Contratos emitidos)', 'error');
     return;
   }
 
@@ -689,10 +856,12 @@ function _verDocumentoCarpeta(indice){
 
   if(d.tipo === 'anexo'){
     if(typeof cargarContratos === 'function') cargarContratos();
-    if(typeof poblarSelectTrabajadoresContrato === 'function') poblarSelectTrabajadoresContrato();
-    const anexo = (anexos||[]).find(a => a.trabajador_rut === d.trabajador_rut && a.fecha_vigencia === d.fecha_firma);
+    const idRef = (d.ref_id || '').startsWith('anexo:') ? d.ref_id.slice(6) : '';
+    const anexo = (anexos||[]).find(a => idRef && a.id === idRef)
+               || (anexos||[]).find(a => a.trabajador_rut === d.trabajador_rut && a.fecha_vigencia === d.fecha_firma);
     if(anexo) generarPDFAnexoPorId(anexo.id);
     else toast('⚠️ No se pudo ubicar el anexo exacto (revisa en el módulo Anexos)', 'error');
     return;
   }
+
 }

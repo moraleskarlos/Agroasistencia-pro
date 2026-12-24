@@ -581,62 +581,40 @@
           <div class="kpi rojo"><div class="kpi-label">Trabajadores inactivos</div><div class="kpi-value" id="kpi-t-inactivos">0</div><div class="kpi-sub">dados de baja</div></div>
         </div>
         <div class="card">
-      <!-- HEADER -->
-  <div class="card-title card-title-oscuro">
-    <i class="ti ti-list"></i> Lista del Personal
-  </div>
+          <div class="tf-cabecera">
+            <div class="card-title card-title-oscuro" style="margin:0;"><i class="ti ti-list"></i> Lista del Personal</div>
+            <button class="btn btn-primary" onclick="exportarTrabajadoresExcel()"><i class="ti ti-download"></i> Descargar Excel</button>
+          </div>
 
-<!-- Filtrar y buscar — etiqueta arriba de cada control, para que se
-     entienda de un vistazo qué hace cada cuadro (mismo criterio que ya
-     usa el formulario de Registro Personal). -->
-<div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--borde);">
-  <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin-bottom:8px;">Filtrar</div>
-  <div style="display:flex;flex-wrap:wrap;gap:12px;">
-    <div style="display:flex;flex-direction:column;gap:4px;min-width:170px;">
-      <label style="font-size:13.5px;font-weight:600;color:var(--texto2);">Empresa Contratista</label>
-      <select id="filtro-empresa-propia" class="btn btn-secondary" style="font-size:14.5px;width:100%;" onchange="cargarTrabajadores()"><option value="">Todas las empresas</option></select>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:4px;min-width:170px;">
-      <label style="font-size:13.5px;font-weight:600;color:var(--texto2);">Empresa Mandante</label>
-      <select id="filtro-empresa" class="btn btn-secondary" style="font-size:14.5px;width:100%;" onchange="cargarTrabajadores()"><option value="">Todos los mandantes</option></select>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:4px;min-width:150px;">
-      <label style="font-size:13.5px;font-weight:600;color:var(--texto2);">Estado</label>
-      <select id="filtro-estado" class="btn btn-secondary" style="font-size:14.5px;width:100%;" onchange="cargarTrabajadores()"><option value="">Todos los estados</option><option value="activo">Activos</option><option value="inactivo">Inactivos</option></select>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:4px;min-width:190px;">
-      <label style="font-size:13.5px;font-weight:600;color:var(--texto2);">Buscar por Nombre o RUT</label>
-      <input type="text" placeholder="Buscar nombre o RUT..." id="buscar-trab" style="width:100%;padding:7px 10px;font-size:13.5px;" oninput="cargarTrabajadores()">
-    </div>
-    <div style="display:flex;flex-direction:column;gap:4px;">
-      <label style="font-size:13.5px;font-weight:600;color:var(--texto2);">Fecha de Ingreso</label>
-      <div style="display:flex;gap:6px;align-items:center;">
-        <input type="date" id="filtro-fecha-ingreso" class="btn btn-secondary" style="font-size:13.5px;padding:6px 10px;" onchange="cargarTrabajadores()">
-        <button class="btn btn-secondary btn-sm" onclick="limpiarFiltroFecha()" title="Limpiar fecha">✕</button>
-      </div>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:4px;margin-left:auto;">
-      <label style="font-size:13.5px;font-weight:600;color:var(--texto2);">Exportar</label>
-      <button class="btn btn-secondary" onclick="exportarTrabajadoresExcel()"><i class="ti ti-download"></i> Excel</button>
-    </div>
-  </div>
-</div>
+          <!-- Filtros (opción B aprobada): buscador grande + chips -->
+          <div class="tf-filtros">
+            <div class="tf-buscar"><i class="ti ti-search"></i><input type="text" class="f-input" id="buscar-trab" placeholder="Busca por nombre o RUT (con o sin puntos y guion)…" oninput="cargarTrabajadores()" autocomplete="off"></div>
+            <div class="tf-fila">
+              <label class="tf-chip">Empresa: <select id="filtro-empresa-propia" onchange="cargarTrabajadores()"><option value="">Todas</option></select></label>
+              <label class="tf-chip">Mandante: <select id="filtro-empresa" onchange="cargarTrabajadores()"><option value="">Todos</option></select></label>
+              <span class="tf-chip">Ingreso:
+                <select id="filtro-ingreso-modo" onchange="_cambiarModoIngresoTrab()" title="Buscar por mes o por día exacto"><option value="mes">Mes</option><option value="dia">Día</option></select>
+                <select id="filtro-ingreso-mes" onchange="cargarTrabajadores()"><option value="">Todos</option></select>
+                <input type="date" id="filtro-fecha-ingreso" onchange="cargarTrabajadores()" style="display:none;">
+              </span>
+              <span class="tf-sep"></span>
+              <input type="hidden" id="filtro-estado" value="">
+              <div class="ce-chips" id="trab-chips-estado"></div>
+              <button type="button" class="ce-limpiar tf-limpiar" onclick="limpiarFiltrosTrab()">Limpiar filtros</button>
+            </div>
+          </div>
+
+          <div class="tf-nota"><i class="ti ti-info-circle"></i> Para <strong>dar de baja, reactivar o eliminar</strong> a un trabajador, entra a su <strong>Ficha</strong>.</div>
+          <div class="tf-seleccion" id="trab-sel-aviso" style="display:none;"></div>
 
           <div class="tabla-wrap">
-            <table class="tabla">
+            <table class="tabla tabla-trab">
     <thead>
         <tr>
-            <th style="width:36px;">
-                <input
-                    type="checkbox"
-                    onchange="seleccionarTodosTrab(this.checked)"
-                    style="accent-color:var(--verde);width:16px;height:16px;">
-            </th>
-            <th>Empresa Principal</th>
+            <th style="width:36px;"><input type="checkbox" id="trab-check-todos" onchange="seleccionarTodosTrab(this.checked)" title="Marcar todos los de la lista" style="accent-color:var(--t-acento);width:16px;height:16px;"></th>
+            <th>Trabajador</th>
+            <th>Empresa Contratista</th>
             <th>Ingreso</th>
-            <th>RUT</th>
-            <th>Nombres</th>
-            <th>Sexo</th>
             <th>Nacionalidad</th>
             <th>Cargo</th>
             <th>Empresa Mandante</th>
@@ -646,11 +624,7 @@
     </thead>
 
     <tbody id="tbody-trabajadores">
-        <tr>
-            <td colspan="10" style="text-align:center;padding:24px;color:var(--texto3);">
-                Cargando trabajadores...
-            </td>
-        </tr>
+        <tr><td colspan="9" style="text-align:center;padding:24px;color:var(--texto3);">Cargando trabajadores...</td></tr>
     </tbody>
 </table>
           </div>
@@ -728,9 +702,7 @@
   <!-- Header trabajador -->
   <div class="sec-header" style="margin-bottom:0;">
     <div id="perfil-header"><!-- se llena con JS --></div>
-    <button class="btn btn-secondary" onclick="irA('trabajadores')">
-      <i class="ti ti-arrow-left"></i> Volver
-    </button>
+    <div id="perfil-acciones" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;"><!-- se llena con JS --></div>
   </div>
 
   <!-- Tabs -->
@@ -746,9 +718,6 @@
   <!-- Sub-tab Datos Personales -->
   <div id="sub-perfil-datos" style="padding-top:16px;">
     <div id="perfil-datos-resumen"></div>
-    <p style="color:var(--texto2);font-size:13.5px;margin-top:12px;">
-      Para editar estos datos, usá el botón <strong>Editar</strong> desde la lista de trabajadores.
-    </p>
   </div>
 
   <!-- Sub-tab Carpeta Laboral — BL-062 punto 3: Carpeta Empresa → Ciclo N° -->
@@ -2760,6 +2729,13 @@
 <!-- MODAL FAENA -->
 <!-- MODAL EMPRESA -->
 <!-- MODAL EDITAR TRABAJADOR (TR-005) — reutiliza el mismo #form-trabajador, sin duplicar campos -->
+<div id="modal-baja-trabajador" class="modal-overlay">
+  <div style="background:#fff;border-radius:var(--radius-lg);padding:22px 24px;width:100%;max-width:520px;box-shadow:var(--shadow-md);">
+    <div style="font-size:17px;font-weight:700;margin-bottom:12px;" id="baja-titulo">Dar de baja</div>
+    <div id="baja-cuerpo"></div>
+  </div>
+</div>
+
 <div id="modal-editar-trabajador" class="modal-overlay">
   <div style="background:#fff;border-radius:var(--radius-lg);padding:24px;width:100%;max-width:720px;max-height:90vh;overflow-y:auto;box-shadow:var(--shadow-md);">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">

@@ -1706,6 +1706,24 @@ function generarPDFContrato(soloContenido){
   win.document.close();
 }
 
+/* Abre exactamente ESE contrato guardado (Emitidos y Carpeta Laboral),
+   no el que esté cargado en el formulario ni el último del trabajador.
+   Muestra el término original firmado (las prórrogas van por anexo). */
+function verContratoPorId(cid){
+  if(typeof cargarContratos === 'function') cargarContratos();
+  const c = contratos.find(x => x.id === cid);
+  if(!c){ toast('⚠️ No se encontró el contrato', 'error'); return; }
+  const t = trabajadores.find(x => _mismoTrabajador(x.id, c.trabajador_id)) || trabajadores.find(x => x.rut === c.trabajador_rut);
+  const emp = getEmpresaEmpleadora(c.empresa_propia_id || t?.empresa_propia_id);
+  const mandante = empresas.find(e => e.id === c.mandante_id) || null;
+  const datos = { ...c, fecha_termino: c.fecha_termino_original || c.fecha_termino };
+  const { htmlCompleto } = construirDocumentoContrato(t, emp, mandante, datos);
+  const win = window.open('', '_blank');
+  if(!win){ toast('⚠️ El navegador bloqueó la ventana del contrato', 'error'); return; }
+  win.document.write(htmlCompleto);
+  win.document.close();
+}
+
 function switchTabContratos(tab){
   tabContratosActivo = tab;
   const tabs = { 'ct-individual':'tab-ct-individual', 'ct-masivo':'tab-ct-masivo', 'ct-emitidos':'tab-ct-emitidos', anexos:'tab-anexos', epp:'tab-epp' };
@@ -1866,7 +1884,7 @@ function renderContratosEmitidos(){
       <td>${c.tipo==='indefinido' ? '—' : fmt(c.fecha_termino)}</td>
       <td>${tags.map(tg => `<span style="background:${tg.bg};color:${tg.fg};font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;margin-right:3px;white-space:nowrap;">${tg.txt}</span>`).join('')}</td>
       <td style="white-space:nowrap;">
-        <button class="btn btn-secondary btn-sm" title="Ver PDF" onclick="_seleccionarTrabajadorContratoVisual('${t?.id||''}');generarPDFContrato();"><i class="ti ti-file-type-pdf"></i></button>
+        <button class="btn btn-secondary btn-sm" title="Ver PDF" onclick="verContratoPorId('${c.id}')"><i class="ti ti-file-type-pdf"></i></button>
         <button class="btn btn-secondary btn-sm" title="Rectificar" onclick="abrirRectificacion('${c.id}')"><i class="ti ti-edit"></i></button>
         <button class="btn btn-secondary btn-sm" title="Crear Anexo" onclick="switchTabContratos('anexos')"><i class="ti ti-paperclip"></i></button>
         <button class="btn btn-secondary btn-sm" title="Carpeta Laboral" onclick="verPerfilTrabajador('${t?.id||''}')"><i class="ti ti-folder"></i></button>

@@ -179,7 +179,7 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "📋",
         "titulo": "Paso a paso",
-        "contenido": "<ul><li><strong>Trabajadores:</strong> busca por nombre o RUT y filtra por estado o empresa. Haz clic en un trabajador para abrir su ficha.</li><li><strong>Extranjeros:</strong> muestra el vencimiento del documento migratorio de cada trabajador extranjero.</li><li><strong>Excel:</strong> descarga la lista.</li></ul>"
+        "contenido": "<ul><li><strong>Trabajadores:</strong> busca por nombre o RUT (con o sin puntos y guion, con o sin tildes) y filtra por empresa, mandante, mes o día de ingreso y estado. Usa <strong>Ficha</strong> para ver sus datos y su carpeta, o para darlo de baja.</li><li><strong>Extranjeros:</strong> muestra el vencimiento del documento migratorio de cada trabajador extranjero.</li><li><strong>Descargar Excel:</strong> baja los datos de la ficha y del contrato vigente de los trabajadores que muestra la lista. Si marcas casillas, baja solo a los marcados.</li></ul>"
       },
       {
         "icono": "🔎",
@@ -200,7 +200,7 @@ const AYUDA_CONTENIDO = {
     "faq": [
       {
         "p": "¿Puedo eliminar un trabajador?",
-        "r": "Es mejor dejarlo inactivo: así se conserva su historial de contratos, asistencia y liquidaciones."
+        "r": "Solo si nunca tuvo movimientos (contratos, asistencia, liquidaciones): el botón Eliminar aparece en su ficha. Si ya trabajó, se da de baja: con contrato corresponde el finiquito, y al ratificarlo queda inactivo solo."
       },
       {
         "p": "¿Qué es el número rojo en la pestaña Extranjeros?",
@@ -215,12 +215,12 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "🎯",
         "titulo": "Para qué sirve",
-        "contenido": "Ver y editar todos los datos de un trabajador y revisar su carpeta laboral."
+        "contenido": "Ver los datos de un trabajador, revisar su carpeta laboral y darlo de baja o reactivarlo."
       },
       {
         "icono": "📋",
         "titulo": "Paso a paso",
-        "contenido": "<ul><li><strong>Datos Personales:</strong> identificación, contacto, previsión (AFP y salud), empresa, mandante y cargo. Corrige lo que necesites y guarda.</li><li><strong>Carpeta Laboral:</strong> sus contratos, anexos, entregas de EPP y otros documentos.</li><li>Usa <strong>Volver</strong> para regresar a la lista.</li></ul>"
+        "contenido": "<ul><li><strong>Datos Personales:</strong> identificación, contacto, previsión, empresa, mandante, cargo, última entrega de EPP y RIOHS. Usa <strong>Editar</strong> para corregir.</li><li><strong>Carpeta Laboral:</strong> sus contratos, anexos, rectificaciones, entregas de EPP y otros documentos; <strong>Ver</strong> abre exactamente ese documento.</li><li><strong>Dar de baja:</strong> si tiene contrato, te lleva a Finiquitos; si no, pide la fecha y el motivo.</li><li>Usa <strong>Volver</strong> para regresar a la lista.</li></ul>"
       },
       {
         "icono": "💡",
