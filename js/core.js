@@ -12,15 +12,15 @@ let sesionActiva=null;
 // ✅ Seguridad S1 — se eliminó el superadmin con clave escrita en el código (ver auth.js).
 const DIAS_JORNADA=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
 const TIPOS_ANEXO={
-  cambio_labor:'Cambio de Labor',cambio_cargo:'Cambio de Cargo',
+  cambio_labor:'Cambio de Labor',cambio_cargo:'Cambio de Cargo y Labor',
   // ✅ Fusionados en "cambio_asignacion" — estos 3 quedan solo para que
   // los anexos viejos ya guardados con ese tipo sigan mostrándose bien.
   cambio_faena:'Cambio de Faena',cambio_mandante:'Cambio de Empresa Mandante',
   cambio_domicilio:'Cambio de Domicilio Laboral',
-  cambio_asignacion:'Cambio de Asignación (Faena / Mandante / Domicilio)',
+  cambio_asignacion:'Cambio de Lugar de Trabajo',
   cambio_jornada:'Cambio de Jornada',cambio_remuneracion:'Cambio de Remuneración',
   prorroga:'Prórroga de Contrato',
-  asignacion_especial:'Asignación Especial',otro:'Otro',
+  asignacion_especial:'Bono o Asignación',otro:'Otro',
 };
 const PI={
   dashboard:{title:'Dashboard',sub:()=>`Hoy: ${new Date().toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}`},
