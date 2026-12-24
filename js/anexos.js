@@ -42,6 +42,15 @@ function _ordinalClausulaContrato(fuenteKey, tipoContrato){
   for(const tit of fuente.titulos){ if(mapa[tit]) return mapa[tit]; }
   return fuente.ordinal;
 }
+/* "Quinta (Remuneración)": número en femenino (la cláusula) + su nombre en el contrato. */
+function _refClausulaContrato(fuenteKey, tipoContrato){
+  const ord = _ordinalClausulaContrato(fuenteKey, tipoContrato);
+  if(!ord) return '';
+  const fem = ord.replace(/ero\b/g,'era').replace(/o\b/g,'a');
+  const mapa = _cacheOrdinalesContrato[tipoContrato || 'temporada'] || {};
+  const nombre = (FUENTE_CLAUSULA_CONTRATO[fuenteKey]?.titulos || []).find(x => mapa[x]) || FUENTE_CLAUSULA_CONTRATO[fuenteKey]?.titulos?.[0] || '';
+  return nombre ? `${fem} (${nombre})` : fem;
+}
 
 /* Catálogo de Anexos. Cada entrada define:
    - materia:  texto para la PRIMERA ("...modificar exclusivamente las condiciones relativas a...")
@@ -52,39 +61,28 @@ function _ordinalClausulaContrato(fuenteKey, tipoContrato){
 const ANX_CATALOG = {
 
   cambio_cargo: {
-    materia: 'el cargo desempeñado por el Trabajador',
+    materia: 'el cargo y las labores del Trabajador',
     fuente:  'cargo',
     campos: [
-      // ✅ Corregido a pedido del usuario — antes texto libre, ahora
-      // toma el mismo catálogo que ya usa Registro Personal
-      // (CARGOS_PARES), para no terminar con el mismo cargo escrito de
-      // formas distintas. Se listan ambas formas (masculino/femenino)
-      // sin duplicar las que son iguales en los dos (ej. "Chofer").
-      { id:'anx-nuevo-cargo', label:'Nuevo Cargo', tipo:'select',
+      // Cargo del mismo catálogo que Registro Personal; la labor sale sola del catálogo.
+      { id:'anx-nuevo-cargo', label:'Nuevo cargo', tipo:'select',
         opciones: () => [...new Set((typeof CARGOS_PARES !== 'undefined' ? CARGOS_PARES : []).flat())]
           .sort().map(c => ({ value:c, label:c })) },
     ],
     detalle: v => `Nuevo cargo: ${v['anx-nuevo-cargo']||''}`,
-    segunda: v => ({
-      titulo: 'Modificación del cargo',
-      html: `
+    segunda: v => {
+      const labor = (typeof laborDeCargo === 'function' && laborDeCargo(v['anx-nuevo-cargo'])) || '';
+      return {
+        titulo: 'Modificación del cargo y las labores',
+        html: `
         <p>A contar del día <strong>${v.fechaVigFmt}</strong>, las partes acuerdan modificar
-        la cláusula <strong>${v.fuenteOrdinal}</strong> del contrato de trabajo suscrito con
-        fecha <strong>${v.fechaContratoFmt}</strong>, relativa al cargo del Trabajador,
-        estableciendo que, en lo sucesivo, desempeñará el cargo de
-        <strong>${v['anx-nuevo-cargo'] || '___________'}</strong>.</p>
-        ${(typeof laborDeCargo === 'function' && laborDeCargo(v['anx-nuevo-cargo']))
-          ? `<p>Sus labores principales serán ${laborDeCargo(v['anx-nuevo-cargo'])}, además de aquellas
-        que le sean encomendadas por el Empleador dentro del marco del contrato de trabajo y de
-        la legislación laboral vigente.</p>`
-          : `<p>Las funciones inherentes al nuevo cargo serán aquellas que correspondan a su
-        naturaleza y que le sean encomendadas por el Empleador, dentro del marco del contrato
-        de trabajo y de la legislación laboral vigente.</p>`}
-        <p>La presente modificación sustituye únicamente el cargo pactado, manteniéndose
-        inalteradas las demás condiciones contractuales vigentes, salvo aquellas que hayan
-        sido modificadas expresamente mediante otro instrumento celebrado válidamente entre
-        las partes.</p>`,
-    }),
+        la cláusula <strong>${v.fuenteOrdinal}</strong> del contrato de trabajo, estableciendo
+        que el Trabajador desempeñará el cargo de
+        <strong>${v['anx-nuevo-cargo'] || '___________'}</strong>${labor ? `, cuyas labores principales
+        son ${labor}` : ''}, además de las labores agrícolas afines que le encomiende el
+        Empleador, compatibles con su cargo.</p>`,
+      };
+    },
   },
 
   cambio_labor: {
@@ -132,11 +130,7 @@ const ANX_CATALOG = {
         <p>La presente modificación no altera la calidad de empleador de
         <strong>${v.empresaNombre}</strong>, ni modifica el cargo, la jornada ordinaria, la
         remuneración, ni las demás condiciones pactadas en el contrato de trabajo y en sus
-        anexos vigentes.</p>
-        <p>La presente modificación sustituye únicamente la faena originalmente pactada,
-        manteniéndose plenamente vigentes las demás estipulaciones contractuales, salvo
-        aquellas que hayan sido modificadas expresamente mediante otro instrumento celebrado
-        válidamente entre las partes.</p>`,
+        anexos vigentes.</p>`,
     }),
   },
 
@@ -162,11 +156,7 @@ const ANX_CATALOG = {
         <p>La presente modificación no altera la calidad de empleador de
         <strong>${v.empresaNombre}</strong>, quien continuará siendo responsable del
         cumplimiento íntegro de todas las obligaciones laborales, previsionales y
-        contractuales derivadas de la relación laboral.</p>
-        <p>La presente modificación sustituye únicamente la empresa mandante originalmente
-        pactada, manteniéndose plenamente vigentes las demás condiciones contractuales,
-        salvo aquellas que hayan sido modificadas expresamente mediante otro instrumento
-        celebrado válidamente entre las partes.</p>`,
+        contractuales derivadas de la relación laboral.</p>`,
     }),
   },
 
@@ -189,9 +179,7 @@ const ANX_CATALOG = {
         inalteradas las labores propias de su cargo, la jornada de trabajo, la remuneración y
         las demás condiciones pactadas en el contrato de trabajo y en sus anexos vigentes,
         salvo aquellas que hayan sido modificadas expresamente mediante otro instrumento
-        celebrado válidamente entre las partes.</p>
-        <p>La presente modificación sustituye únicamente el lugar de prestación de servicios
-        originalmente pactado.</p>`,
+        celebrado válidamente entre las partes.</p>`,
     }),
   },
 
@@ -205,48 +193,32 @@ const ANX_CATALOG = {
      mantienen arriba solo para que los anexos ya guardados con esos
      tipos sigan funcionando — ya no se ofrecen para anexos nuevos. */
   cambio_asignacion: {
-    materia: 'la faena, la empresa mandante y/o el domicilio laboral del Trabajador',
+    materia: 'el lugar de prestación de servicios del Trabajador',
     fuente:  'lugar',
     campos: [
-      { id:'anx-nueva-faena-asig',   label:'Nueva Faena',          tipo:'texto', ph:'Ej: Cosecha Arándanos Sector Norte', opcional:true },
-      { id:'anx-nuevo-mandante-id',  label:'Nuevo Mandante',       tipo:'select', opcional:true,
+      { id:'anx-nuevo-mandante-id', label:'Empresa mandante', tipo:'select',
         opciones: () => (typeof empresas !== 'undefined' ? empresas : []).map(e => ({ value:e.id, label:e.nombre || e.razon_social || e.rut })) },
-      { id:'anx-nuevo-domicilio-asig', label:'Nuevo Domicilio Laboral', tipo:'texto', ph:'Ej: Av. Principal 456, Talca', opcional:true },
+      // Faena: lista con las faenas del mandante elegido (en el sistema se llena al elegir el mandante)
+      { id:'anx-nueva-faena-asig', label:'Faena', tipo:'select', opciones: () => [] },
     ],
     detalle: v => {
-      const mandanteObj = v['anx-nuevo-mandante-id'] ? (typeof empresas !== 'undefined' ? empresas : []).find(e => e.id === v['anx-nuevo-mandante-id']) : null;
-      const partes = [];
-      if(v['anx-nueva-faena-asig'])    partes.push(`Nueva faena: ${v['anx-nueva-faena-asig']}`);
-      if(mandanteObj)                  partes.push(`Nuevo mandante: ${mandanteObj.nombre || mandanteObj.razon_social}`);
-      if(v['anx-nuevo-domicilio-asig'])partes.push(`Nuevo domicilio: ${v['anx-nuevo-domicilio-asig']}`);
-      return partes.join(' — ');
+      const m = (typeof empresas !== 'undefined' ? empresas : []).find(e => e.id === v['anx-nuevo-mandante-id']);
+      return m ? `Nuevo lugar: ${m.nombre}${v['anx-nueva-faena-asig'] ? ' — ' + v['anx-nueva-faena-asig'] : ''}` : '';
     },
     segunda: v => {
-      const mandanteObj = v['anx-nuevo-mandante-id'] ? (typeof empresas !== 'undefined' ? empresas : []).find(e => e.id === v['anx-nuevo-mandante-id']) : null;
-      const cambia = {
-        faena:     !!v['anx-nueva-faena-asig'],
-        mandante:  !!mandanteObj,
-        domicilio: !!v['anx-nuevo-domicilio-asig'],
-      };
-      const frases = [];
-      if(cambia.faena) frases.push(`la faena en la cual el Trabajador presta sus servicios, estableciendo que, en lo sucesivo, éstos serán desarrollados en la faena denominada <strong>${v['anx-nueva-faena-asig']}</strong>`);
-      if(cambia.mandante) frases.push(`la empresa mandante para la cual el Trabajador presta servicios, estableciendo que, en lo sucesivo, éstos serán desarrollados para la empresa mandante <strong>${mandanteObj?.nombre || mandanteObj?.razon_social || '___________'}</strong>, RUT <strong>${mandanteObj?.rut || '___________'}</strong>`);
-      if(cambia.domicilio) frases.push(`el domicilio o lugar de prestación de servicios del Trabajador, estableciendo que, en lo sucesivo, éste prestará sus servicios en <strong>${v['anx-nuevo-domicilio-asig']}</strong>`);
-
+      const m = (typeof empresas !== 'undefined' ? empresas : []).find(e => e.id === v['anx-nuevo-mandante-id']);
+      const dir = m ? [m.direccion, m.comuna, m.region].filter(Boolean).join(', ') : '';
       return {
-        titulo: 'Modificación de la asignación laboral',
+        titulo: 'Modificación del lugar de trabajo',
         html: `
           <p>A contar del día <strong>${v.fechaVigFmt}</strong>, las partes acuerdan modificar
-          la cláusula <strong>${v.fuenteOrdinal}</strong> del contrato de trabajo suscrito con
-          fecha <strong>${v.fechaContratoFmt}</strong>, relativa a ${frases.join('; y relativa a ')}.</p>
-          <p>La presente modificación no altera la calidad de empleador de
-          <strong>${v.empresaNombre}</strong>, ni modifica el cargo, la jornada ordinaria, la
-          remuneración, ni las demás condiciones pactadas en el contrato de trabajo y en sus
-          anexos vigentes, salvo lo expresamente señalado en la presente cláusula.</p>
-          <p>La presente modificación sustituye únicamente lo señalado precedentemente,
-          manteniéndose plenamente vigentes las demás estipulaciones contractuales, salvo
-          aquellas que hayan sido modificadas expresamente mediante otro instrumento celebrado
-          válidamente entre las partes.</p>`,
+          la cláusula <strong>${v.fuenteOrdinal}</strong> del contrato de trabajo, estableciendo
+          que el Trabajador prestará sus servicios en las faenas agrícolas de la empresa mandante
+          <strong>${m?.nombre || '___________'}</strong>, RUT <strong>${m?.rut || '___________'}</strong>${v['anx-nueva-faena-asig'] ? `,
+          faena <strong>${v['anx-nueva-faena-asig']}</strong>` : ''}, ubicada en
+          <strong>${dir || '___________'}</strong>.</p>
+          <p>Este cambio no altera la calidad de empleador de <strong>${v.empresaNombre}</strong>,
+          que sigue siendo responsable de todas las obligaciones laborales y previsionales.</p>`,
       };
     },
   },
@@ -268,11 +240,7 @@ const ANX_CATALOG = {
         <p>La jornada antes señalada se distribuirá de conformidad con la legislación laboral
         vigente y con las necesidades operacionales de la empresa, respetando los límites
         legales aplicables, los períodos de descanso y demás derechos que correspondan al
-        Trabajador.</p>
-        <p>La presente modificación sustituye únicamente la jornada ordinaria de trabajo
-        pactada, manteniéndose inalteradas las demás condiciones contractuales vigentes,
-        salvo aquellas que hayan sido modificadas expresamente mediante otro instrumento
-        celebrado válidamente entre las partes.</p>`,
+        Trabajador.</p>`,
     }),
   },
 
@@ -296,12 +264,7 @@ const ANX_CATALOG = {
           del Trabajador, estableciendo que éste percibirá, en lo sucesivo, un sueldo base
           mensual ascendente a la suma de
           <strong>${monto ? '$'+monto.toLocaleString('es-CL') : '$___________'}</strong>
-          (<strong>${letras}</strong>).</p>
-          <p>La presente modificación sustituye únicamente el monto del sueldo base pactado,
-          manteniéndose inalteradas todas las demás condiciones remuneracionales y
-          estipulaciones contenidas en el contrato de trabajo y en los anexos anteriormente
-          suscritos, salvo aquellas que hayan sido modificadas expresamente mediante otro
-          instrumento celebrado válidamente entre las partes.</p>`,
+          (<strong>${letras}</strong>).</p>`,
       };
     },
   },
@@ -341,31 +304,47 @@ const ANX_CATALOG = {
           la cláusula <strong>${v.fuenteOrdinal}</strong> del mismo, estableciendo como nueva
           fecha de término el día
           <strong>${v['anx-nueva-fecha-termino'] ? new Date(v['anx-nueva-fecha-termino']+'T12:00:00').toLocaleDateString('es-CL',{day:'numeric',month:'long',year:'numeric'}) : '___________'}</strong>.</p>
-          ${parrafoLegal}
-          <p>La presente modificación sustituye únicamente la fecha de término pactada,
-          manteniéndose inalteradas todas las demás condiciones contractuales vigentes.</p>`,
+          ${parrafoLegal}`,
       };
     },
   },
 
   asignacion_especial: {
-    materia: 'las condiciones especiales que se detallan en el presente instrumento',
+    materia: 'un bono o asignación en favor del Trabajador',
     fuente:  null,
     campos: [
-      { id:'anx-descripcion-especial', label:'Descripción de la Asignación', tipo:'texto', ph:'Describe la asignación especial' },
+      { id:'anx-bono-tipo', label:'Tipo', tipo:'select', opciones: () => [
+        { value:'colacion', label:'Asignación de colación' }, { value:'movilizacion', label:'Asignación de movilización' },
+        { value:'produccion', label:'Bono de producción' }, { value:'otro', label:'Otro bono' } ] },
+      { id:'anx-bono-monto', label:'Monto ($)', tipo:'numero', ph:'Ej: 2000' },
+      { id:'anx-bono-periodo', label:'Se paga', tipo:'select', opciones: () => [
+        { value:'dia', label:'Por día trabajado' }, { value:'mes', label:'Mensual' }, { value:'unica', label:'Por única vez' } ] },
+      { id:'anx-descripcion-especial', label:'Detalle (opcional)', tipo:'texto', ph:'Ej: por cada kilo sobre 12', opcional:true },
     ],
-    detalle: v => v['anx-descripcion-especial'] || '',
-    segunda: v => ({
-      titulo: 'Asignación especial',
-      html: `
-        <p>A contar del día <strong>${v.fechaVigFmt}</strong>, las partes acuerdan
-        establecer la siguiente asignación especial en favor del Trabajador:</p>
-        <p><strong>${v['anx-descripcion-especial'] || '___________'}</strong></p>
-        <p>La presente asignación no constituye derecho adquirido para el Trabajador ni
-        forma parte de su remuneración fija, salvo que las partes expresamente así lo
-        señalen, manteniéndose inalteradas todas las demás condiciones contractuales
-        vigentes.</p>`,
-    }),
+    detalle: v => v['anx-bono-monto'] ? `${({colacion:'Colación',movilizacion:'Movilización',produccion:'Bono de producción',otro:'Bono'})[v['anx-bono-tipo']]||'Bono'} $${parseInt(v['anx-bono-monto']).toLocaleString('es-CL')}` : (v['anx-descripcion-especial'] || ''),
+    segunda: v => {
+      const tipo = v['anx-bono-tipo'] || 'otro';
+      const nombre = ({colacion:'una asignación de colación', movilizacion:'una asignación de movilización', produccion:'un bono de producción', otro:'un bono'})[tipo];
+      const monto = parseInt(v['anx-bono-monto']||0) || 0;
+      const montoTxt = monto ? `<strong>$${monto.toLocaleString('es-CL')}</strong> (${numeroALetras(monto).trim()} pesos)` : '<strong>$___________</strong>';
+      const periodo = ({dia:'por cada día efectivamente trabajado', mes:'pagadero mensualmente', unica:'por única vez'})[v['anx-bono-periodo']] || '';
+      const detalle = v['anx-descripcion-especial'] ? ` ${v['anx-descripcion-especial']}` : '';
+      const naturaleza = (tipo === 'colacion' || tipo === 'movilizacion')
+        ? `<p>Conforme al artículo 41 del Código del Trabajo, esta asignación compensa un gasto del
+           Trabajador, no constituye remuneración ni es imponible, y su monto es razonable en
+           relación con el gasto que cubre.</p>`
+        : (v['anx-bono-periodo'] === 'unica'
+          ? `<p>Este bono es imponible, se paga junto con la remuneración del mes y no se repetirá.</p>`
+          : `<p>Este bono constituye remuneración, es imponible y se pagará junto con la
+             remuneración mensual${tipo === 'produccion' ? '; por ser variable, se considera para el pago de los días domingo y festivos (artículo 45 del Código del Trabajo)' : ''}.</p>`);
+      return {
+        titulo: tipo === 'colacion' || tipo === 'movilizacion' ? 'Asignación' : 'Bono',
+        html: `
+        <p>A contar del día <strong>${v.fechaVigFmt}</strong>, el Empleador pagará al Trabajador
+        ${nombre} de ${montoTxt}${detalle}, ${periodo}.</p>
+        ${naturaleza}`,
+      };
+    },
   },
 
   otro: {
@@ -381,11 +360,7 @@ const ANX_CATALOG = {
         <p>A contar del día <strong>${v.fechaVigFmt}</strong>, las partes acuerdan modificar
         el contrato de trabajo suscrito con fecha <strong>${v.fechaContratoFmt}</strong> en
         los siguientes términos:</p>
-        <p><strong>${v['anx-detalle-otro'] || '___________'}</strong></p>
-        <p>La presente modificación sustituye únicamente lo señalado precedentemente,
-        manteniéndose inalteradas todas las demás condiciones contractuales vigentes, salvo
-        aquellas que hayan sido modificadas expresamente mediante otro instrumento celebrado
-        válidamente entre las partes.</p>`,
+        <p><strong>${v['anx-detalle-otro'] || '___________'}</strong></p>`,
     }),
   },
 };
@@ -462,6 +437,11 @@ function onCambioTipoAnexo(){
         : def.campos.map(campoHTML).join('')}
     </div>`;
   if(def.esJornada && typeof _renderJornadaAnexo === 'function') _renderJornadaAnexo();
+  if(tipo === 'cambio_asignacion'){
+    const mSel = document.getElementById('anx-nuevo-mandante-id');
+    if(mSel) mSel.setAttribute('onchange', '_onMandanteAnexo()');
+    _onMandanteAnexo();
+  }
   actualizarPreviaAnexo();
 }
 
@@ -483,9 +463,9 @@ function leerValoresAnexo(tipo){
   if(def.esJornada && typeof _leerJornadaAnexo === 'function'){
     const { jornada } = _leerJornadaAnexo();
     const activos = DIAS_JORNADA.filter(d => jornada[d]?.activo);
-    v['anx-nueva-jornada'] = activos.length
-      ? activos.map(d => `${d} ${jornada[d].inicio}-${jornada[d].fin}`).join(', ')
-      : '';
+    v['anx-nueva-jornada'] = !activos.length ? ''
+      : (typeof _distribucionEnPalabras === 'function' ? _distribucionEnPalabras(jornada)
+         : activos.map(d => `${d} ${jornada[d].inicio}-${jornada[d].fin}`).join(', '));
     v._jornada_dias = jornada; // estructurado, para guardarAnexo — no entra al documento tal cual
   } else {
     def.campos.forEach(c => { v[c.id] = document.getElementById(c.id)?.value?.trim() || ''; });
@@ -513,15 +493,16 @@ function construirDocumentoAnexo({ t, emp, cont, tipo, valores, fechaVig, ciudad
     ...valores,
     fechaVigFmt:     fmtFecha(fechaVig),
     fechaContratoFmt:fmtFecha(fechaContratoOrig),
-    fuenteOrdinal:   fuente ? _ordinalClausulaContrato(def.fuente, cont?.tipo) : '',
+    fuenteOrdinal:   fuente ? _refClausulaContrato(def.fuente, cont?.tipo) : '',
     empresaNombre:   emp?.razon_social || '___________',
     contratoTipo:    cont?.tipo || null, // ✅ Nuevo — para que Prórroga sepa si es Temporada o Plazo Fijo
   };
 
   const segunda = def.segunda(v);
+  // (el texto se escribe en masculino y se ajusta al final según el sexo del trabajador)
   const ciudadFinal = ciudad || emp?.ciudad || '___________';
 
-  return `
+  return _ajustarGeneroAnexo(`
 ${folioLinea ? `<div class="doc-folio">${folioLinea}</div>` : ''}
 <h1>Anexo de Contrato de Trabajo</h1>
 <h2>Por ${TIPOS_ANEXO[tipo] || ''}</h2>
@@ -531,25 +512,19 @@ ${folioLinea ? `<div class="doc-folio">${folioLinea}</div>` : ''}
 RUT <strong>${emp?.rut || '___________'}</strong>,
 representada legalmente por don(ña) <strong>${emp?.representante || '___________'}</strong>,
 RUT <strong>${emp?.rut_representante || '___________'}</strong>,
-en su calidad de <strong>${emp?.cargo_representante || 'Representante Legal'}</strong>,
 domiciliada en <strong>${emp?.direccion || '______________'}</strong>,
 en adelante <em>"el Empleador"</em>,
-y don(ña) <strong>${t?.nombre || '___________'}</strong>,
+y don <strong>${t?.nombre || '___________'}</strong>,
 RUT <strong>${t?.rut || '___________'}</strong>,
-con domicilio en <strong>${t?.domicilio || '______________'}</strong>,
-en adelante <em>"el Trabajador"</em>,
-se acuerda celebrar el presente Anexo de Contrato de Trabajo, respecto del contrato
-suscrito con fecha <strong>${fmtFecha(fechaContratoOrig)}</strong>, de acuerdo con las
-siguientes cláusulas:</p>
+domiciliado en <strong>${t?.domicilio || '______________'}</strong>,
+en adelante <em>"el Trabajador"</em>, se celebra el presente anexo del contrato de trabajo
+suscrito con fecha <strong>${fmtFecha(fechaContratoOrig)}</strong>:</p>
 
 <div class="clausula">
   <div class="clausula-head"><span class="clausula-badge">01</span><span class="clausula-tit">Primera — Antecedentes</span></div>
-  <p>Las partes dejan constancia de que con fecha <strong>${fmtFecha(fechaContratoOrig)}</strong>
-  suscribieron un contrato individual de trabajo, el cual se encuentra actualmente vigente.</p>
-  <p>De común acuerdo, las partes han convenido modificar exclusivamente las condiciones
-  relativas a <strong>${def.materia}</strong>, manteniéndose plenamente vigentes todas las
-  demás estipulaciones contenidas en el contrato de trabajo y en sus anexos anteriores que
-  no sean expresamente modificadas por el presente instrumento.</p>
+  <p>Las partes, que mantienen vigente el contrato de trabajo individualizado, acuerdan
+  modificar las condiciones relativas a <strong>${def.materia}</strong>, en los términos
+  que siguen.</p>
 </div>
 
 <div class="clausula">
@@ -559,36 +534,17 @@ siguientes cláusulas:</p>
 </div>
 
 <div class="clausula">
-  <div class="clausula-head"><span class="clausula-badge">03</span><span class="clausula-tit">Tercera — Vigencia de la modificación</span></div>
-  <p>Las partes acuerdan que la modificación establecida en el presente Anexo de Contrato de
-  Trabajo comenzará a regir a contar del día <strong>${fmtFecha(fechaVig)}</strong>, fecha
-  desde la cual la presente modificación producirá todos sus efectos legales y
-  contractuales.</p>
-</div>
-
-<div class="clausula">
-  <div class="clausula-head"><span class="clausula-badge">04</span><span class="clausula-tit">Cuarta — Ratificación del contrato</span></div>
-  <p>Las partes declaran expresamente que el presente Anexo de Contrato de Trabajo modifica
-  única y exclusivamente la estipulación señalada en la cláusula segunda del presente
-  instrumento, manteniéndose plenamente vigentes e inalteradas todas las demás cláusulas,
-  derechos y obligaciones contenidas en el contrato individual de trabajo suscrito con fecha
-  <strong>${fmtFecha(fechaContratoOrig)}</strong>, así como aquellas establecidas en los
-  anexos celebrados con anterioridad que no sean incompatibles con la presente
-  modificación.</p>
+  <div class="clausula-head"><span class="clausula-badge">03</span><span class="clausula-tit">Tercera — Vigencia y ratificación</span></div>
+  <p>Esta modificación rige a contar del <strong>${fmtFecha(fechaVig)}</strong>. Las demás
+  cláusulas del contrato de trabajo y de sus anexos anteriores se mantienen vigentes y sin
+  cambios.</p>
 </div>
 
 <div class="firma-cierre">
 <div class="clausula">
-  <div class="clausula-head"><span class="clausula-badge">05</span><span class="clausula-tit">Quinta — Ejemplares y aceptación</span></div>
-  <p>El presente Anexo de Contrato de Trabajo se extiende en dos ejemplares de un mismo
-  tenor y fecha, declarando las partes haber leído íntegramente su contenido, comprender el
-  alcance de las modificaciones que en él se establecen y manifestar su plena conformidad
-  con cada una de sus cláusulas, firmando ambos ejemplares en señal de aceptación, quedando
-  uno en poder del Empleador y otro en poder del Trabajador.</p>
-  <p>El empleador se obliga a registrar el presente anexo en el sitio electrónico de la
-  Dirección del Trabajo (www.direcciondeltrabajo.cl) dentro de los quince días hábiles
-  siguientes a su celebración, conforme a lo dispuesto en el artículo 9 bis del Código del
-  Trabajo.</p>
+  <div class="clausula-head"><span class="clausula-badge">04</span><span class="clausula-tit">Cuarta — Ejemplares</span></div>
+  <p>El presente anexo se firma en dos ejemplares de igual tenor y fecha, declarando el
+  Trabajador recibir uno en este acto.</p>
 </div>
 
 <div class="firma-grid">
@@ -601,26 +557,43 @@ siguientes cláusulas:</p>
   <div class="firma-box">
     <div class="firma-linea"></div>
     <div class="firma-nombre">${t?.nombre || '___________'}</div>
-    <div class="firma-rol">Trabajador(a)</div>
+    <div class="firma-rol">Trabajador</div>
     <div class="firma-rol">RUT: ${t?.rut || '___________'}</div>
   </div>
 </div>
-</div>`;
+</div>`, t);
+}
+
+/* Ajusta el anexo al sexo del trabajador ("la Trabajadora", "doña"...) y
+   corrige "a el" / "de el". El texto base se escribe en masculino. */
+function _ajustarGeneroAnexo(html, t){
+  let h = html.replace(/\b(a|de) (<strong>)?el /g, (m, p, st) => (p === 'a' ? 'al ' : 'del ') + (st || ''));
+  const mujer = /^(mujer|femenino|f)$/i.test(String(t?.sexo || '').trim());
+  if(!mujer) return h;
+  return h
+    .replace(/\bdel\s+Trabajador\b/g, 'de la Trabajadora')
+    .replace(/\bal\s+Trabajador\b/g, 'a la Trabajadora')
+    .replace(/\bel\s+Trabajador\b/g, 'la Trabajadora')
+    .replace(/\bEl\s+Trabajador\b/g, 'La Trabajadora')
+    .replace(/>Trabajador</g, '>Trabajadora<')
+    .replace(/y don <strong>/, 'y doña <strong>')
+    .replace(/domiciliado en/g, 'domiciliada en')
+    .replace(/\béste\s+(prestará|desempeñará)/g, 'ésta $1');
 }
 
 const ANEXO_DOC_CSS = `
   :root{ --verde-doc:#111111; }  /* Diseño 2.0: títulos de cláusula en negro (antes verde #0F4C3A) */
-  @page{ size:letter; margin:2.2cm 2.4cm; }
+  @page{ size:letter; margin:1.6cm 2cm; }
   *{ box-sizing:border-box; }
-  body{ font-family:'Times New Roman',serif; font-size:11pt; line-height:1.75;
+  body{ font-family:'Times New Roman',serif; font-size:11pt; line-height:1.4;
     margin:0; padding:0; color:#1a1a1a; }
   .doc-wrap{ max-width:76ch; margin:0 auto; }
   h1{ font-size:13pt; text-align:center; text-transform:uppercase;
     letter-spacing:1.2px; margin:0 0 4px; font-weight:bold; }
   h2{ font-size:11pt; text-align:center; text-transform:uppercase;
     letter-spacing:0.5px; margin:0 0 16px; font-weight:normal; color:#555; }
-  p{ text-align:justify; margin:0 0 9px; orphans:3; widows:3; }
-  .clausula{ margin-bottom:18px; }
+  p{ text-align:justify; margin:0 0 6px; orphans:3; widows:3; }
+  .clausula{ margin-bottom:11px; }
   .clausula-head{ display:flex; align-items:center; gap:8px; margin-bottom:6px;
     page-break-after:avoid; break-after:avoid; }
   .clausula-badge{ font-family:Arial,Helvetica,sans-serif; background:var(--verde-doc);
@@ -705,6 +678,105 @@ function actualizarPreviaAnexo(){
     </div>`;
 }
 
+
+/* ════ Reglas y efectos de los anexos ════ */
+
+/* Contrato del trabajador vigente a una fecha (el más reciente que ya empezó). */
+function _contratoVigenteTrabajador(trabajadorId, fecha){
+  const t = trabajadores.find(x => x.id === trabajadorId);
+  const lista = (contratos || []).filter(c => _mismoTrabajador(c.trabajador_id, trabajadorId) || (t && c.trabajador_rut === t.rut));
+  if(!lista.length) return null;
+  const f = fecha || hoyISO();
+  const yaIniciados = lista.filter(c => !c.fecha_inicio || c.fecha_inicio <= f);
+  const orden = (a, b) => (b.fecha_inicio || '').localeCompare(a.fecha_inicio || '') || (b.creado_en || '').localeCompare(a.creado_en || '');
+  return (yaIniciados.length ? yaIniciados : lista).sort(orden)[0];
+}
+
+/* Validaciones legales por tipo, antes de guardar (individual y masivo). */
+function _validarReglasAnexo(tipo, valores, fechaVig, trabs){
+  if(tipo === 'cambio_remuneracion'){
+    const monto = parseInt(valores['anx-nuevo-sueldo'] || 0) || 0;
+    const periodo = (fechaVig || '').slice(0, 7);
+    const bajo = trabs.map(t => ({ t, min: (typeof _sueldoMinimoAplicable === 'function') ? _sueldoMinimoAplicable(t, periodo) : null }))
+      .filter(x => x.min && monto < x.min.monto);
+    if(bajo.length){
+      toast(`⚠️ El sueldo $${monto.toLocaleString('es-CL')} es menor al mínimo legal de $${bajo[0].min.monto.toLocaleString('es-CL')} (${bajo[0].min.tramo})`, 'error');
+      return false;
+    }
+  }
+  if(tipo === 'prorroga'){
+    const nueva = valores['anx-nueva-fecha-termino'];
+    for(const t of trabs){
+      const c = _contratoVigenteTrabajador(t.id, fechaVig);
+      if(!c){ toast(`⚠️ ${t.nombre} no tiene contrato para prorrogar`, 'error'); return false; }
+      if(c.tipo === 'indefinido'){ toast(`⚠️ El contrato de ${t.nombre} es indefinido: no se prorroga`, 'error'); return false; }
+      if(c.fecha_termino && nueva <= c.fecha_termino){
+        toast(`⚠️ La nueva fecha de término debe ser posterior a la actual (${fmtFecha(c.fecha_termino)}) — ${t.nombre}`, 'error');
+        return false;
+      }
+    }
+    // Art. 159 N°4: el plazo fijo admite una sola renovación
+    const conPrevia = trabs.filter(t => {
+      const c = _contratoVigenteTrabajador(t.id, fechaVig);
+      return c?.tipo === 'plazo_fijo' && (anexos || []).some(a => a.tipo === 'prorroga' && (a.contrato_id === c.id || (!a.contrato_id && _mismoTrabajador(a.trabajador_id, t.id))));
+    });
+    if(conPrevia.length && !confirm(`⚠️ ${conPrevia.map(t => t.nombre).join(', ')} ya tiene${conPrevia.length > 1 ? 'n' : ''} una prórroga de su contrato a plazo fijo.\n\nSegún el artículo 159 N°4, una segunda renovación transforma el contrato en indefinido.\n\n¿Continuar de todas formas?`)) return false;
+  }
+  return true;
+}
+
+/* Aplica al contrato y a la ficha los anexos cuya fecha de vigencia ya llegó
+   (una sola vez por anexo). Se llama al guardar un anexo y al cargar datos. */
+function _aplicarAnexosVigentes(){
+  if(typeof anexos === 'undefined' || typeof trabajadores === 'undefined') return;
+  const hoy = hoyISO();
+  let cambio = false;
+  (anexos || []).filter(a => !a.aplicado && a.fecha_vigencia && a.fecha_vigencia <= hoy).forEach(a => {
+    const t = trabajadores.find(x => _mismoTrabajador(x.id, a.trabajador_id)) || trabajadores.find(x => x.rut === a.trabajador_rut);
+    const c = (a.contrato_id && (contratos || []).find(x => x.id === a.contrato_id)) || (t ? _contratoVigenteTrabajador(t.id, a.fecha_vigencia) : null);
+    const v = a.valores || {};
+    const previo = {};
+    if(a.tipo === 'prorroga' && c && v['anx-nueva-fecha-termino']){
+      previo.fecha_termino = c.fecha_termino;
+      if(!c.fecha_termino_original) c.fecha_termino_original = c.fecha_termino;
+      c.fecha_termino = v['anx-nueva-fecha-termino'];
+    }
+    if(a.tipo === 'cambio_cargo' && t && v['anx-nuevo-cargo']){
+      previo.funcion_cargo = t.funcion_cargo;
+      t.funcion_cargo = v['anx-nuevo-cargo'];
+    }
+    if(a.tipo === 'cambio_asignacion' && v['anx-nuevo-mandante-id']){
+      if(t){ previo.mandante_id = t.mandante_id; t.mandante_id = v['anx-nuevo-mandante-id']; }
+      if(c){ previo.mandante_actual_id = c.mandante_actual_id; c.mandante_actual_id = v['anx-nuevo-mandante-id']; c.faena_actual = v['anx-nueva-faena-asig'] || ''; }
+    }
+    if(a.tipo === 'cambio_remuneracion' && c && a.nuevo_sueldo){
+      previo.sueldo_actual = c.sueldo_actual; c.sueldo_actual = a.nuevo_sueldo;
+    }
+    a.aplicado = hoy; a.previo = previo; cambio = true;
+  });
+  if(cambio){
+    guardarLocal();
+    if(typeof guardarContratos === 'function') guardarContratos();
+  }
+}
+
+/* Cambio de Lugar de Trabajo: al elegir el mandante se llena la lista de sus
+   faenas (con ✓ las que calzan con el cargo del trabajador). */
+function _onMandanteAnexo(){
+  const mid = document.getElementById('anx-nuevo-mandante-id')?.value;
+  const sel = document.getElementById('anx-nueva-faena-asig');
+  if(!sel) return;
+  const m = (empresas || []).find(e => e.id === mid);
+  const faenas = m?.faenas || [];
+  const tid = document.getElementById('anexo-trabajador-select')?.value;
+  const cargo = trabajadores.find(x => x.id === tid)?.funcion_cargo || '';
+  sel.innerHTML = !m ? '<option value="">— Elige primero el mandante —</option>'
+    : !faenas.length ? '<option value="">(Este mandante no tiene faenas registradas)</option>'
+    : (typeof _opcionesFaenaPorCargo === 'function' ? _opcionesFaenaPorCargo(faenas, [cargo], '')
+       : '<option value="">— Seleccionar faena —</option>' + faenas.map(f => `<option value="${f.nombre||f}">${f.nombre||f}</option>`).join(''));
+  actualizarPreviaAnexo();
+}
+
 /* ───────── Guardar / Generar PDF / Historial ───────── */
 
 function guardarAnexo(){
@@ -726,6 +798,7 @@ function guardarAnexo(){
   const valores = leerValoresAnexo(tipo);
   const detalle = ANX_CATALOG[tipo].detalle(valores);
   if(!detalle){ toast('⚠️ Completa los campos del anexo','error'); return; }
+  if(!_validarReglasAnexo(tipo, valores, fechaVig, [t])) return;
 
   // ✅ A9 — el anexo de Cambio de Jornada pasa por la misma validación
   // legal que el contrato. La colación sale del contrato del trabajador
@@ -753,10 +826,13 @@ function guardarAnexo(){
       : null,
     // Jornada estructurada para cambio_jornada — usada por asistencia.js
     jornada_dias:   tipo === 'cambio_jornada' ? (valores._jornada_dias || null) : null,
+    contrato_id:    _contratoVigenteTrabajador(trabajadorId, fechaVig)?.id || null,
   };
 
   anexos.push(nuevoAnexo);
   guardarLocal();
+  if(typeof guardarContratos === 'function') guardarContratos(); // los anexos se guardan junto a los contratos
+  _aplicarAnexosVigentes();
   actualizarBadgesContratos();
 
   // ✅ Corregido — guardarAnexo() (Individual) nunca registraba en
@@ -833,6 +909,7 @@ function eliminarAnexo(id){
   const a = (anexos||[]).find(x => x.id === id);
   anexos = (anexos||[]).filter(x => x.id !== id);
   guardarLocal();
+  if(typeof guardarContratos === 'function') guardarContratos();
   if(a) renderHistorialAnexos(a.trabajador_rut);
   toast('🗑️ Anexo eliminado','exito');
 }
@@ -1061,6 +1138,7 @@ function generarAnexosMasivo(){
   const valores = leerValoresAnexo(tipo);
   const detalle = ANX_CATALOG[tipo].detalle(valores);
   if(!detalle){ toast('⚠️ Completa los campos del anexo','error'); return; }
+  if(!_validarReglasAnexo(tipo, valores, fechaVig, seleccionados)) return;
 
   // ✅ A9 — validación legal de la jornada para el lote. La colación
   // puede variar por contrato, así que se revisa trabajador por
@@ -1100,6 +1178,7 @@ function generarAnexosMasivo(){
       // la jornada estructurada (el individual sí): Asistencia, horas
       // extra y el conteo de faltas seguían usando la del contrato.
       jornada_dias:   tipo === 'cambio_jornada' ? (valores._jornada_dias || null) : null,
+      contrato_id:    _contratoVigenteTrabajador(t.id, fechaVig)?.id || null,
     };
     anexos.push(nuevoAnexo);
 
@@ -1120,6 +1199,8 @@ function generarAnexosMasivo(){
   });
 
   guardarLocal();
+  if(typeof guardarContratos === 'function') guardarContratos();
+  _aplicarAnexosVigentes();
   actualizarBadgesContratos();
 
   toast(`✅ ${seleccionados.length} anexo${seleccionados.length!==1?'s':''} generado${seleccionados.length!==1?'s':''}`, 'exito');

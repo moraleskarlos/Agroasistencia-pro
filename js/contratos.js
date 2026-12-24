@@ -4,6 +4,7 @@ function cargarContratos(){
   try{ contratos = Datos.leer(LOCAL_C, null)  || []; } catch{ contratos = []; }
   try{ anexos    = Datos.leer(LOCAL_AN, null) || []; } catch{ anexos    = []; }
   _migrarNumerosContratoRetroactivo();
+  if(typeof _aplicarAnexosVigentes === 'function' && typeof trabajadores !== 'undefined') _aplicarAnexosVigentes();
 }
 
 function guardarContratos(){
@@ -540,7 +541,8 @@ function cargarContratoEnFormulario(c){
   if(_cLab) _cLab.value = c.labor_cargo ?? ((typeof laborDeCargo === 'function') ? laborDeCargo(c.funcion_cargo) : '');
   document.getElementById('c-faena').value         = c.nombre_faena || '';
   document.getElementById('c-temporada').value     = c.temporada || '';
-  document.getElementById('c-fecha-termino').value = c.fecha_termino || '';
+  // Con prórroga, el contrato se regenera con su término original (la prórroga va en su anexo)
+  document.getElementById('c-fecha-termino').value = c.fecha_termino_original || c.fecha_termino || '';
   document.getElementById('c-horas').value         = c.horas_semanales || '';
   document.getElementById('c-distribucion').value  = c.distribucion_jornada || '';
      renderJornadaDias(c.jornada_dias);
@@ -1764,6 +1766,7 @@ function _estadoTagsContrato(c, t){
   const yaRectificado = (carpeta||[]).some(d => _mismoTrabajador(d.trabajador_id, c.trabajador_id) && d.tipo === 'rectificacion_contrato');
   if(yaRectificado) tags.push({txt:'Rectificado', bg:'var(--t-aviso-sua)', fg:'var(--t-aviso)'});
 
+  if(c.fecha_termino_original) tags.push({txt:'Prorrogado', bg:'var(--t-acento-sua)', fg:'var(--t-acento-osc)'});
   const tieneAnexo = (anexos||[]).some(a => a.contrato_id === c.id || _mismoTrabajador(a.trabajador_id, c.trabajador_id));
   if(tieneAnexo) tags.push({txt:'Con Anexo', bg:'var(--t-acento-sua)', fg:'var(--t-acento-osc)'});
 

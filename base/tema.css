@@ -428,9 +428,9 @@ thead .plan-nom{z-index:3}
 #contrato-preview h2{font-size:9.5pt;text-align:center;text-transform:uppercase;font-weight:400;color:#555;margin:0 0 12px}
 #contrato-preview p{text-align:justify;margin:0 0 6px}
 #contrato-preview .clausula{margin:0 -6px 8px;padding:4px 6px;border-radius:6px;transition:background .3s}
-#contrato-preview .clausula-head{display:flex;align-items:center;gap:8px;margin-bottom:4px}
-#contrato-preview .clausula-badge{font-family:Arial,sans-serif;background:#111;color:#fff;font-size:7.5pt;font-weight:700;width:18px;height:18px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
-#contrato-preview .clausula-tit{font-family:Arial,sans-serif;font-size:9.5pt;font-weight:700}
+#contrato-preview .clausula-head,#anexo-preview .clausula-head{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+#contrato-preview .clausula-badge,#anexo-preview .clausula-badge{font-family:Arial,sans-serif;background:#111;color:#fff;font-size:7.5pt;font-weight:700;width:18px;height:18px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+#contrato-preview .clausula-tit,#anexo-preview .clausula-tit{font-family:Arial,sans-serif;font-size:9.5pt;font-weight:700}
 #contrato-preview .clausula.prev-foco{background:var(--t-aviso-sua);box-shadow:inset 3px 0 0 var(--t-aviso)}
 #contrato-preview .salto{border-top:2px dashed var(--borde);margin-top:18px;padding-top:14px}
 #contrato-preview .salto.prev-foco{background:var(--t-aviso-sua)}
