@@ -37,6 +37,7 @@
       <div class="sb-section">Operaciones</div>
       <button class="sb-item" onclick="irA('asistencia',this)"><i class="ti ti-calendar-stats"></i><span>Asistencia</span></button>
       <button class="sb-item" onclick="irA('ausencias',this)"><i class="ti ti-calendar-off"></i><span>Ausencias y Permisos</span></button>
+      <button class="sb-item" onclick="irA('vacaciones',this)"><i class="ti ti-beach"></i><span>Vacaciones</span></button>
       <button class="sb-item" onclick="irA('bonos',this)"><i class="ti ti-cash"></i><span>Bonos y Horas Extras</span></button>
       <button class="sb-item" onclick="irA('descuentos',this)"><i class="ti ti-minus"></i><span>Descuentos</span></button>
       <div class="sb-section">Remuneraciones</div>
@@ -1287,15 +1288,6 @@
 
         <div class="kpi-grid" id="aus-kpis-wrap"></div>
 
-        <!-- Tabs internos: Faltas y Permisos, y Vacaciones — ambos son
-             "ausencias del trabajador" (Vacaciones se movió aquí desde
-             Remuneraciones), pero son formularios y KPIs distintos. -->
-        <div class="tabs">
-          <button id="tab-gl-novedades" class="tab activo" onclick="switchTabAusencias('gl-novedades')">📋 Faltas y Permisos</button>
-          <button id="tab-rem-vacaciones" class="tab" onclick="switchTabAusencias('rem-vacaciones')">
-            🏖️ Vacaciones</button>
-        </div>
-
         <div id="panel-gl-novedades">
           <div class="aus-barra">
             <div class="plan-mes">
@@ -1313,6 +1305,7 @@
               <div class="tf-fila">
                 <label class="tf-chip">Empresa: <select id="gl-nov-rev-empresa" onchange="renderNovedades();_renderKPIsGL();"><option value="">Todas</option></select></label>
                 <label class="tf-chip">Mandante: <select id="aus-mandante" onchange="renderNovedades();_renderKPIsGL();"><option value="">Todos</option></select></label>
+                <label class="tf-chip">Tipo: <select id="aus-tipo" onchange="_ausTipoDesplegable(this.value)"><option value="">Todos</option></select></label>
                 <span class="tf-sep"></span>
                 <input type="hidden" id="aus-vista" value="pendientes">
                 <div class="ce-chips" id="aus-chips"></div>
@@ -1322,13 +1315,23 @@
             <div class="tf-seleccion" id="aus-aviso-tarjeta" style="display:none;"></div>
             <div class="tabla-wrap">
               <table class="tabla tabla-trab">
-                <thead><tr><th>Trabajador</th><th>Empresa Contratista</th><th>Sin clasificar</th><th>Registrado</th><th style="text-align:center;">Días</th><th></th></tr></thead>
+                <thead><tr><th>Trabajador</th><th>Empresa Contratista</th><th>Por revisar</th><th>Registrado</th><th style="text-align:center;">Días</th><th></th></tr></thead>
                 <tbody id="tbody-novedades"></tbody>
               </table>
             </div>
           </div>
         </div>
-        <div id="panel-rem-vacaciones" style="display:none;">
+      </div><!-- /p-ausencias -->
+
+      <!-- VACACIONES (módulo propio desde dic 2026; antes era pestaña de Ausencias) -->
+      <div id="p-vacaciones" class="pagina">
+        <div class="sec-header">
+          <div>
+            <div class="sec-title">Vacaciones</div>
+            <div class="sec-sub">Saldo de feriado legal de cada trabajador: devengados, tomados y pendientes</div>
+          </div>
+        </div>
+        <div id="panel-rem-vacaciones">
           <div class="kpi-grid" style="margin-bottom:16px;">
             <div class="kpi azul"><div class="kpi-label">Trabajadores</div><div class="kpi-value" id="vac-kpi-trab">0</div><div class="kpi-sub">activos</div></div>
             <div class="kpi verde"><div class="kpi-label">Saldo total</div><div class="kpi-value" id="vac-kpi-saldo-total" style="font-size:18px;">0</div><div class="kpi-sub">días pendientes</div></div>
@@ -1361,7 +1364,8 @@
             </div>
           </div>
         </div>
-      </div><!-- /p-ausencias -->
+      </div><!-- /p-vacaciones -->
+
 
       <!-- BONOS Y HORAS EXTRAS -->
       <div id="p-bonos" class="pagina">

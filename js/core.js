@@ -164,6 +164,7 @@ function irA(idPagina, botonEl) {
     // 3. Inicializar módulo en siguiente tick para no bloquear el render visual
     setTimeout(() => {
       if(idPagina === 'ausencias'  || idPagina === 'p-ausencias'){  initAusencias(); }
+      if(idPagina === 'vacaciones' || idPagina === 'p-vacaciones'){ if(typeof initVacaciones === 'function') initVacaciones(); }
       if(idPagina === 'bonos'      || idPagina === 'p-bonos'){      initBonos(); }
       if(idPagina === 'descuentos' || idPagina === 'p-descuentos'){ initDescuentos(); }
       if(idPagina === 'remuneraciones'  || idPagina === 'p-remuneraciones'){  initLiquidaciones(); }

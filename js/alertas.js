@@ -266,7 +266,7 @@ function calcularAlertas(){
       if(!clasificada){
         const t = trabajadores.find(x => x.rut === a.rut);
         alertas.push(_alerta('critico','Ausencias y Permisos',`ausencia_sin_clasificar_${a.rut}_${a.fecha}`,
-          'Ausencia sin clasificar', `${t?.nombre||a.rut} faltó el ${fmtFecha(a.fecha)} sin justificación registrada`,
+          'Ausencia por revisar', `${t?.nombre||a.rut} faltó el ${fmtFecha(a.fecha)} sin justificación registrada`,
           () => { irA('ausencias'); setTimeout(() => { if(typeof clasificarAusencia==='function') clasificarAusencia(a.rut, a.fecha); }, 150); }));
       }
     });
@@ -413,7 +413,7 @@ function calcularAlertas(){
       if(!vac.error && vac.dias_saldo > 20){
         alertas.push(_alerta('preventivo','Vacaciones',`vacaciones_alto_${t.rut}`,
           'Saldo de vacaciones alto', `${t.nombre} acumula ${vac.dias_saldo} días de vacaciones pendientes`,
-          () => { irA('ausencias'); if(typeof switchTabAusencias==='function') switchTabAusencias('rem-vacaciones'); }));
+          () => irA('vacaciones')));
       }
     }
   });

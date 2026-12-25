@@ -40,11 +40,9 @@ function initAusencias(){
   cargarGestionLaboral();
   _poblarSelectsGL();
   _initBuscadoresGL();
-  // ✅ Paso 4 — Vacaciones se movió aquí desde Remuneraciones. Se
-  // precarga su data/selects igual que antes, pero la pestaña que se
-  // muestra por defecto sigue siendo Faltas y Permisos.
-  if(typeof initVacaciones === 'function') initVacaciones();
-  switchTabAusencias('gl-novedades');
+  // Dic 2026 — Vacaciones es un módulo propio (menú lateral, p-vacaciones).
+  // Ausencias queda en una sola pantalla, sin pestañas.
+  renderNovedades(); _renderKPIsGL();
 }
 
 function initBonos(){
@@ -62,31 +60,11 @@ function initDescuentos(){
   _renderKPIsGL();
 }
 
-/* Alterna entre Faltas y Permisos, y Vacaciones — los 2 sub-tabs que
-   quedaron juntos en "Ausencias y Permisos" (Paso 4: Vacaciones se movió
-   aquí desde Remuneraciones, porque es una ausencia del trabajador).
-   Usa ids explícitos, no un prefijo — 'rem-vacaciones' viene de otro
-   archivo (vacaciones.js) que antes vivía junto a Libro/Previred/etc. */
+/* Compatibilidad: antes Ausencias tenía 2 pestañas. Vacaciones ahora es
+   su propio módulo; una llamada antigua a 'rem-vacaciones' lleva allá. */
 function switchTabAusencias(tab){
-  const pares = { 'gl-novedades': { tabId:'tab-gl-novedades', panelId:'panel-gl-novedades' },
-                  'rem-vacaciones': { tabId:'tab-rem-vacaciones', panelId:'panel-rem-vacaciones' } };
-  Object.keys(pares).forEach(id => {
-    const { tabId, panelId } = pares[id];
-    const btn    = document.getElementById(tabId);
-    const panel  = document.getElementById(panelId);
-    const activo = id === tab;
-    if(btn){
-      btn.classList.toggle('activo', activo);
-    }
-    if(panel) panel.style.display = activo ? 'block' : 'none';
-  });
-  // El grid de KPIs de Ausencias (aus-kpis-wrap) es propio de Faltas y
-  // Permisos — Vacaciones ya trae sus propios KPIs dentro de su panel.
-  const kpisWrap = document.getElementById('aus-kpis-wrap');
-  if(kpisWrap) kpisWrap.style.display = tab === 'gl-novedades' ? '' : 'none';
-
-  if(tab === 'gl-novedades'){ renderNovedades(); _renderKPIsGL(); }
-  if(tab === 'rem-vacaciones' && typeof renderVacaciones === 'function') renderVacaciones();
+  if(tab === 'rem-vacaciones'){ if(typeof irA === 'function') irA('vacaciones'); return; }
+  renderNovedades(); _renderKPIsGL();
 }
 
 /* Alterna entre Bonificaciones y Horas Extras — únicos 2 sub-tabs que
@@ -257,12 +235,12 @@ function _setKPI(id, val, sub){
 /* ════════════════════════════════════════════════════════
    TAB 1 — AUSENCIAS (Faltas y Permisos) · rediseño dic 2026
    - Se listan quienes tenían CONTRATO en el mes (no los activos de hoy).
-   - "Sin clasificar" usa la misma regla que la Planilla: un día sin
+   - "Por revisar" (antes "Sin clasificar") usa la misma regla que la Planilla: un día sin
      marcas de toda la mandante no es falta hasta resolverlo allá.
    - Días seguidos sin clasificar se agrupan en una fila.
    ════════════════════════════════════════════════════════ */
 const _AUS_MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-let _ausFiltroTipo = '';   // tarjeta elegida
+let _ausFiltroTipo = '';   // tarjeta o desplegable "Tipo" elegido ('legal:<clave>' para un permiso legal)
 function _ausPeriodo(){
   const el = document.getElementById('gl-nov-rev-mes');
   if(el && !el.value) el.value = _mesActual();
@@ -277,13 +255,27 @@ function moverMesAusencias(n){
   renderNovedades(); _renderKPIsGL();
 }
 function limpiarFiltrosAusencias(){
-  ['aus-buscar','gl-nov-rev-empresa','aus-mandante'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  ['aus-buscar','gl-nov-rev-empresa','aus-mandante','aus-tipo'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
   const v = document.getElementById('aus-vista'); if(v) v.value = 'pendientes';
   _ausFiltroTipo = '';
   renderNovedades(); _renderKPIsGL();
 }
 function _ausVista(v){ const el = document.getElementById('aus-vista'); if(el) el.value = v; _ausFiltroTipo = ''; renderNovedades(); _renderKPIsGL(); }
 function _ausTarjeta(k){ _ausFiltroTipo = _ausFiltroTipo === k ? '' : k; renderNovedades(); _renderKPIsGL(); }
+function _ausTipoDesplegable(v){ _ausFiltroTipo = v || ''; renderNovedades(); _renderKPIsGL(); }
+
+/* Opciones del desplegable "Tipo" (mismas claves que las tarjetas; los
+   permisos legales van uno por uno). */
+function _ausOpcionesTipo(){
+  const legales = typeof _PERMISOS_LEGALES !== 'undefined' ? Object.entries(_PERMISOS_LEGALES).map(([k, p]) => ['legal:' + k, 'Permiso legal · ' + p.label]) : [];
+  return [['sinclasif', 'Por revisar'], ['licencia', 'Licencia médica'], ['goce', 'Permiso con goce (todos)'], ...legales,
+          ['singoce', 'Permiso sin goce'], ['horas', 'Permiso por horas'], ['falta', 'Falta injustificada']];
+}
+/* ¿La novedad corresponde al tipo elegido? */
+function _ausCoincideTipo(n, k){
+  if(k.startsWith('legal:')) return n.permiso_legal === k.slice(6);
+  return _ausGrupo(n) === k;
+}
 
 /* Trabajadores con contrato que toque el mes */
 function _rutsConContratoEnMes(periodo, empresaId){
@@ -347,7 +339,7 @@ function _renderKPIsAusencias(){
   const trabSin = filas.filter(f => f.sinClasif.length).length;
   const horas = filas.reduce((s, f) => s + f.horas, 0);
   const T = [
-    ['sinclasif', 'Sin clasificar', sinC, `días · ${trabSin} trabajador${trabSin !== 1 ? 'es' : ''}`, 'var(--t-peligro)'],
+    ['sinclasif', 'Por revisar', sinC, `días · ${trabSin} trabajador${trabSin !== 1 ? 'es' : ''}`, 'var(--t-peligro)'],
     ['licencia', 'Licencias', dias('licencia'), 'días', 'var(--t-acento)'],
     ['goce', 'Permiso con goce', dias('goce'), 'días (incluye legales)', 'var(--t-ok)'],
     ['singoce', 'Permiso sin goce', dias('singoce'), 'días', 'var(--t-aviso)'],
@@ -401,12 +393,17 @@ function renderNovedades(){
 
   let lista = filas;
   if(_ausFiltroTipo === 'sinclasif') lista = filas.filter(f => f.sinClasif.length);
-  else if(_ausFiltroTipo) lista = filas.filter(f => f.novsRut.some(n => _ausGrupo(n) === _ausFiltroTipo));
+  else if(_ausFiltroTipo) lista = filas.filter(f => f.novsRut.some(n => _ausCoincideTipo(n, _ausFiltroTipo)));
   else if(vista === 'pendientes') lista = filas.filter(f => f.sinClasif.length);
   else if(vista === 'registros') lista = filas.filter(f => f.novsRut.length);
 
   const aviso = document.getElementById('aus-aviso-tarjeta');
-  const nombres = { sinclasif:'Sin clasificar', licencia:'Licencias', goce:'Permiso con goce', singoce:'Permiso sin goce', falta:'Faltas', horas:'Permisos por horas' };
+  const nombres = Object.fromEntries(_ausOpcionesTipo());
+  const selT = document.getElementById('aus-tipo');
+  if(selT){
+    selT.innerHTML = '<option value="">Todos</option>' + _ausOpcionesTipo().map(([k, t]) => `<option value="${k}">${t}</option>`).join('');
+    selT.value = _ausFiltroTipo;
+  }
   if(aviso){
     aviso.style.display = _ausFiltroTipo ? 'flex' : 'none';
     aviso.innerHTML = _ausFiltroTipo ? `<span>Mostrando solo: <strong>${nombres[_ausFiltroTipo]}</strong></span><button type="button" class="ce-limpiar" onclick="_ausTarjeta('${_ausFiltroTipo}')">Ver todos</button>` : '';
@@ -414,7 +411,7 @@ function renderNovedades(){
 
   if(!lista.length){
     const msg = !filas.length ? 'Sin trabajadores con contrato en este mes'
-      : (vista === 'pendientes' && !_ausFiltroTipo ? '✅ No hay días sin clasificar este mes' : '🔍 Sin resultados para los filtros');
+      : (vista === 'pendientes' && !_ausFiltroTipo ? '✅ Todos al día: no hay días por revisar este mes' : '🔍 Sin resultados para los filtros');
     tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:28px;color:var(--texto3);">${msg}</td></tr>`;
     return;
   }
@@ -423,7 +420,7 @@ function renderNovedades(){
     const rid = f.rut.replace(/\W/g, '');
     const ep = getEmpresaEmpleadora(f.t.empresa_propia_id);
     const abierto = _detalleAbiertoRut === f.rut;
-    const pend = f.sinClasif.length ? `<span class="badge badge-amarillo" style="white-space:nowrap;">⚠️ ${f.sinClasif.length} día${f.sinClasif.length !== 1 ? 's' : ''}</span>` : '<span style="color:var(--texto3);">—</span>';
+    const pend = f.sinClasif.length ? `<span class="badge badge-amarillo" style="white-space:nowrap;">⚠️ ${f.sinClasif.length} día${f.sinClasif.length !== 1 ? 's' : ''}</span>` : '<span class="badge badge-verde" style="white-space:nowrap;">✅ Al día</span>';
     const reg = f.novsRut.length ? f.novsRut.slice(0, 3).map(n => _badgeNovedad(n.tipo, n)).join(' ') + (f.novsRut.length > 3 ? ` <span class="tf-rut">+${f.novsRut.length - 3}</span>` : '') : '<span style="color:var(--texto3);">—</span>';
     const diasTxt = (f.totalDias ? f.totalDias : '') + (f.horas ? `${f.totalDias ? ' · ' : ''}${String(f.horas).replace('.', ',')} h` : '') || '—';
     return `<tr id="fila-res-${rid}">
@@ -450,7 +447,7 @@ function _htmlDetalleNovedad(f){
   const filas = [
     ...rachas.map(r => ({ orden: r.desde, html: `<div class="aus-det-fila">
         <span>${r.desde === r.hasta ? _fmtFecha(r.desde) : `${_fmtFecha(r.desde).slice(0, 5)} al ${_fmtFecha(r.hasta)}`}</span>
-        <span class="badge badge-amarillo" style="width:max-content;">⚠️ ${r.n > 1 ? r.n + ' días seguidos' : 'Sin clasificar'}</span>
+        <span class="badge badge-amarillo" style="width:max-content;">⚠️ ${r.n > 1 ? r.n + ' días seguidos' : 'Por revisar'}</span>
         <span style="color:var(--texto2);">Sin marca en Asistencia</span>
         <button class="btn btn-primary btn-sm" onclick="abrirModalAusencia('${f.rut}', '', '${r.desde}', '${r.hasta}')"><i class="ti ti-tag"></i> ${r.n > 1 ? `Clasificar los ${r.n}` : 'Clasificar'}</button>
       </div>` })),
@@ -757,7 +754,7 @@ function guardarAusenciaModal(){
   cerrarModalAusencia();
   _detalleAbiertoRut = rut;
   renderNovedades(); _renderKPIsGL();
-  if(typeof renderVacaciones === 'function' && document.getElementById('panel-rem-vacaciones')?.style.display !== 'none') renderVacaciones();
+  if(typeof renderVacaciones === 'function' && document.getElementById('p-vacaciones')?.classList.contains('activa')) renderVacaciones();
 }
 
 /* Entrada desde otros módulos (Alertas, Planilla, Liquidaciones) */

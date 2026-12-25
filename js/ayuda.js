@@ -324,7 +324,7 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "📋",
         "titulo": "Paso a paso",
-        "contenido": "<ul><li><strong>Faltas y Permisos:</strong> cambia de mes con ‹ ›. Por defecto ves solo a quienes tienen días <strong>sin clasificar</strong> (sin marca en Asistencia); con <strong>Revisar</strong> los días seguidos aparecen en una sola fila y se clasifican de una vez. <strong>Registrar ausencia</strong> abre una ventana: busca al trabajador, elige el motivo y las fechas. Las tarjetas de arriba filtran la lista.</li><li><strong>Vacaciones:</strong> saldo de días de cada trabajador (devengados, tomados y pendientes), con su certificado imprimible y el botón Registrar vacaciones.</li></ul>"
+        "contenido": "<ul><li><strong>Faltas y Permisos:</strong> cambia de mes con ‹ ›. Por defecto ves solo a quienes tienen días <strong>por revisar</strong> (sin marca en Asistencia); quien ya no tiene pendientes muestra <strong>✅ Al día</strong>. Con <strong>Revisar</strong> los días seguidos aparecen en una sola fila y se clasifican de una vez.</li><li><strong>Registrar ausencia</strong> abre una ventana: busca al trabajador, elige el motivo y las fechas.</li><li>Las tarjetas de arriba y el desplegable <strong>Tipo</strong> filtran la lista por motivo (también cada permiso legal por separado).</li><li>Las vacaciones tienen su propio módulo en el menú: <strong>Vacaciones</strong>.</li></ul>"
       },
       {
         "icono": "🔎",
@@ -334,7 +334,7 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "💡",
         "titulo": "Consejo",
-        "contenido": "Antes de liquidar, deja en cero la tarjeta Sin clasificar: un día sin marca ni ausencia registrada se descuenta como falta. Los días en que nadie de la mandante marcó (lluvia, faena suspendida) no aparecen aquí: se resuelven en Asistencia → Planilla del mes."
+        "contenido": "Antes de liquidar, deja en cero la tarjeta Por revisar: un día sin marca ni ausencia registrada se descuenta como falta. Los días en que nadie de la mandante marcó (lluvia, faena suspendida) no aparecen aquí: se resuelven en Asistencia → Planilla del mes."
       },
       {
         "icono": "🔗",
@@ -347,6 +347,29 @@ const AYUDA_CONTENIDO = {
         "p": "¿Las faltas cuentan sábado y domingo?",
         "r": "No. Se cuentan solo los días que el trabajador debía trabajar según su contrato (L-V o L-S); los feriados tampoco cuentan."
       },
+    ]
+  },
+
+  "vacaciones": {
+    "titulo": "🏖️ Vacaciones",
+    "secciones": [
+      {
+        "icono": "🎯",
+        "titulo": "Para qué sirve",
+        "contenido": "Ver el saldo de feriado legal de cada trabajador (devengados, tomados y pendientes) y registrar las vacaciones que toma."
+      },
+      {
+        "icono": "📋",
+        "titulo": "Paso a paso",
+        "contenido": "<ul><li>Busca por nombre o RUT, o filtra por empresa.</li><li><strong>Registrar vacaciones</strong> abre la ventana de registro con el motivo Vacaciones ya elegido.</li><li><strong>Descargar Excel</strong> exporta el saldo de todos.</li></ul>"
+      },
+      {
+        "icono": "🔗",
+        "titulo": "Se conecta con",
+        "contenido": "Ausencias y Permisos · Remuneraciones (Art. 71) · Finiquitos (feriado proporcional)."
+      }
+    ],
+    "faq": [
       {
         "p": "¿Cómo se calcula el saldo de vacaciones?",
         "r": "1,25 días hábiles por mes trabajado (Art. 67 CT), más el feriado progresivo si corresponde (Art. 68)."
