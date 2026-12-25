@@ -175,7 +175,7 @@ function irA(idPagina, botonEl) {
       if(idPagina === 'registro'      || idPagina === 'p-registro'){      poblarSelects(); poblarSelectsEmpresaPropia(); switchTabRegistro('individual'); }
       if(idPagina === 'p-perfil-trabajador'){ /* contenido se carga desde verPerfilTrabajador */ }
       if(idPagina === 'contratistas' || idPagina === 'p-contratistas'){ switchTabEmpresas(tabEmpresasActivo||'mis-empresas'); }
-      if(idPagina === 'qr'           || idPagina === 'p-qr'){           poblarSelects(); cargarListaQR(); }
+      if(idPagina === 'qr'           || idPagina === 'p-qr'){           poblarSelects(); poblarSelectsEmpresaPropia(); cargarListaQR(); }
       if(idPagina === 'asistencia'   || idPagina === 'p-asistencia'){   initAsistencia(); }
       if(idPagina === 'contratos'    || idPagina === 'p-contratos'){
         const rut = _rutPrecontratoTemp;

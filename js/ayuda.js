@@ -288,7 +288,7 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "📋",
         "titulo": "Paso a paso",
-        "contenido": "<ol><li>Selecciona a los trabajadores (o usa <strong>Seleccionar todos</strong>).</li><li>Usa <strong>Generar credenciales</strong> y revisa la vista previa.</li><li><strong>Imprimir</strong> y entrega a cada trabajador su credencial.</li></ol>"
+        "contenido": "<ol><li>Busca o filtra (empresa, mandante, Pendientes / Impresas) y marca a los trabajadores; la casilla del encabezado marca a todos los de la lista.</li><li>Usa <strong>Generar credenciales</strong> y revisa la vista previa.</li><li><strong>Imprimir</strong>: salen 8 por hoja carta, tamaño tarjeta (8,6 × 5,4 cm), con línea de corte. Quedan como <em>Impresa</em> con la fecha.</li></ol>"
       },
       {
         "icono": "💡",
@@ -305,6 +305,10 @@ const AYUDA_CONTENIDO = {
       {
         "p": "¿Qué pasa si un trabajador pierde su credencial?",
         "r": "Genera una nueva. Mientras tanto, se puede marcar escribiendo el RUT en la App."
+      },
+      {
+        "p": "¿Necesito internet para crear el QR?",
+        "r": "No. El código se crea dentro del sistema y lleva solo el RUT y el nombre del trabajador. Las credenciales impresas antes siguen funcionando en la App."
       }
     ]
   },
