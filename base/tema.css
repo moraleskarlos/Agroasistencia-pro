@@ -507,3 +507,7 @@ thead .plan-nom{z-index:3}
 @media (max-width:900px){.pf-grid{grid-template-columns:1fr}}
 .pf-grid.pf-una{grid-template-columns:1fr}.pf-una .pf-fila{grid-template-columns:150px 1fr}
 .tabla.tabla-trab{min-width:0}
+/* Tarjetas de Extranjeros que filtran */
+button.kpi-filtro{font:inherit;text-align:center;cursor:pointer;background:#fff;min-width:170px}
+button.kpi-filtro:hover{border-color:var(--t-acento)}
+button.kpi-filtro.on{border-color:var(--t-acento);box-shadow:inset 0 0 0 2px var(--t-acento)}

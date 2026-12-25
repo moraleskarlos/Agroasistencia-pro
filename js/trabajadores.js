@@ -272,114 +272,146 @@ async function cambiarEstado(id, nuevoEstado){
 
 
 /* ── MÓDULO EXTRANJEROS ─────────────────────────────────── */
+
+/* Días de calendario desde hoy hasta la fecha (no depende de la hora). */
+function _diasHastaFecha(fechaISO){
+  if(!fechaISO) return null;
+  const a = new Date(hoyISO() + 'T12:00:00'), b = new Date(fechaISO + 'T12:00:00');
+  return Math.round((b - a) / 86400000);
+}
+
+/* Estado del documento según su tipo: la Definitiva no vence y el
+   documento en trámite aún no tiene fecha. */
+function _semaforoDocMig(t){
+  if(t?.tipo_doc_migratorio === 'Residencia Definitiva') return 'definitiva';
+  if(t?.tipo_doc_migratorio === 'Documento en trámite')  return 'tramite';
+  return _calcularSemaforo(t?.fecha_venc_migratorio);
+}
+
 function actualizarBadgeExtranjeros(extranjeros){
   const badge = document.getElementById('badge-extranjeros-urgente');
   if(!badge) return;
-  const urgentes = extranjeros.filter(t => {
-    const semaforo = _calcularSemaforo(t.fecha_venc_migratorio);
-    return semaforo === 'rojo' || semaforo === 'negro';
-  });
+  const urgentes = extranjeros.filter(t => ['rojo','negro'].includes(_semaforoDocMig(t)));
   badge.style.display = urgentes.length ? 'inline' : 'none';
   badge.textContent   = urgentes.length;
 }
 
 function switchTabTrabajadores(tab){
-  // Tabs: 'todos' y 'extranjeros'
   ['todos','extranjeros'].forEach(t => {
     const btn   = document.getElementById(`tab-${t}-trab`);
     const panel = document.getElementById(`sub-tab-${t}-trab`);
     const activo = t === tab;
-    if(btn){
-      btn.classList.toggle('activo', activo);
-    }
+    if(btn) btn.classList.toggle('activo', activo);
     if(panel) panel.style.display = activo ? 'block' : 'none';
   });
   if(tab === 'extranjeros') renderTablaExtranjeros();
 }
 
-/* ✅ NUEVO — KPIs de Extranjeros, reutilizando las mismas 4 categorías
-   (verde/amarillo/rojo/negro) que ya usa el semáforo de Registro
-   Personal y Alertas, para no inventar un criterio nuevo que no calce
-   con los badges que ya se ven fila por fila en esta misma tabla.
-   Son totales del sistema completo, sin filtrar por los selectores de
-   la tabla de abajo — mismo criterio que ya usan los KPIs de la
-   pestaña "Trabajadores". */
+let _extFiltroSem = ''; // tarjeta elegida ('' = todas)
+let _extListaActual = null; // lo que muestra la tabla (lo usa el Excel)
+const _EXT_TARJETAS = [
+  ['vencido',  'Vencidos',        '⚫ ya vencidos',          'var(--t-peligro)', ['negro']],
+  ['urgente',  'Urgentes',        '🔴 30 días o menos',      'var(--t-peligro)', ['rojo']],
+  ['tramitar', 'Iniciar trámite', '🟡 31 a 90 días',         'var(--t-aviso)',   ['amarillo']],
+  ['vigente',  'Vigentes',        '🟢 más de 90 días',       'var(--t-ok)',      ['verde']],
+  ['novence',  'Sin vencimiento', 'Definitiva o en trámite', 'var(--t-acento)',  ['definitiva','tramite']],
+];
+
+/* Tarjetas: solo activos (igual que el número de la pestaña); cada una filtra la tabla. */
 function renderKpisExtranjeros(){
   const zona = document.getElementById('kpi-extranjeros-zone');
   if(!zona) return;
+  const activos = trabajadores.filter(t => esNacionalidadExtranjera(t.nacionalidad) && t.estado === 'activo');
+  const sinFecha = activos.filter(t => _semaforoDocMig(t) === 'gris').length;
+  zona.innerHTML = _EXT_TARJETAS.map(([k, label, sub, color, sems]) => {
+    const n = activos.filter(t => sems.includes(_semaforoDocMig(t))).length;
+    const on = _extFiltroSem === k;
+    return `<button type="button" class="kpi kpi-filtro${on ? ' on' : ''}" onclick="_filtrarTarjetaExt('${k}')" title="${on ? 'Quitar filtro' : 'Ver solo estos'}">
+      <div class="kpi-label">${label}</div><div class="kpi-value" style="color:${color};">${n}</div><div class="kpi-sub">${sub}</div></button>`;
+  }).join('') + (sinFecha ? `<button type="button" class="kpi kpi-filtro${_extFiltroSem === 'sinfecha' ? ' on' : ''}" onclick="_filtrarTarjetaExt('sinfecha')">
+      <div class="kpi-label">Falta la fecha</div><div class="kpi-value" style="color:var(--t-peligro);">${sinFecha}</div><div class="kpi-sub">⚪ completa su ficha</div></button>` : '');
+}
 
-  const extranjeros = trabajadores.filter(t => esNacionalidadExtranjera(t.nacionalidad));
-  const conteo = { verde:0, amarillo:0, rojo:0, negro:0, sinFecha:0 };
-  extranjeros.forEach(t => {
-    const sem = _calcularSemaforo(t.fecha_venc_migratorio);
-    if(sem === 'gris') conteo.sinFecha++;
-    else conteo[sem] = (conteo[sem]||0) + 1;
-  });
-
-  zona.innerHTML =
-    _kpiCard('Vigentes', conteo.verde, '🟢 más de 90 días', 'var(--t-ok)') +
-    _kpiCard('Iniciar trámite', conteo.amarillo, '🟡 31 a 90 días', 'var(--t-aviso)') +
-    _kpiCard('Urgentes', conteo.rojo, '🔴 30 días o menos', 'var(--t-peligro)') +
-    _kpiCard('Vencidos', conteo.negro, '⚫ ya vencidos', 'var(--t-peligro)');
+function _filtrarTarjetaExt(k){
+  _extFiltroSem = _extFiltroSem === k ? '' : k;
+  if(_extFiltroSem){ const h = document.getElementById('filtro-estado-ext'); if(h) h.value = 'activo'; } // las tarjetas cuentan activos
+  renderTablaExtranjeros();
+}
+function _filtrarEstadoExt(est){
+  const h = document.getElementById('filtro-estado-ext'); if(h) h.value = est;
+  renderTablaExtranjeros();
+}
+function limpiarFiltrosExt(){
+  ['buscar-extranjero','filtro-empresa-propia-ext','filtro-empresa-ext'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  const h = document.getElementById('filtro-estado-ext'); if(h) h.value = 'activo';
+  _extFiltroSem = '';
+  renderTablaExtranjeros();
 }
 
 function renderTablaExtranjeros(){
+  const selEP = document.getElementById('filtro-empresa-propia-ext'); if(selEP?.options[0]) selEP.options[0].text = 'Todas';
+  const selM  = document.getElementById('filtro-empresa-ext');        if(selM?.options[0])  selM.options[0].text  = 'Todos';
   renderKpisExtranjeros();
-  const buscar   = (document.getElementById('buscar-extranjero')?.value || '').toLowerCase();
+
+  const buscar   = document.getElementById('buscar-extranjero')?.value || '';
   const fEmpProp = document.getElementById('filtro-empresa-propia-ext')?.value || '';
   const fEmp     = document.getElementById('filtro-empresa-ext')?.value || '';
   const fEst     = document.getElementById('filtro-estado-ext')?.value || '';
   const tbody    = document.getElementById('tbody-extranjeros');
+
+  const todosExt = trabajadores.filter(t => esNacionalidadExtranjera(t.nacionalidad));
+  const chips = document.getElementById('ext-chips-estado');
+  if(chips){
+    const act = todosExt.filter(t => t.estado === 'activo').length;
+    chips.innerHTML = [['', 'Todos', todosExt.length], ['activo', 'Activos', act], ['inactivo', 'Inactivos', todosExt.length - act]]
+      .map(([v, txt, n]) => `<button type="button" class="ce-chip${fEst === v ? ' on' : ''}" onclick="_filtrarEstadoExt('${v}')">${txt} <b>${n}</b></button>`).join('');
+  }
+  const aviso = document.getElementById('ext-aviso-tarjeta');
+  if(aviso){
+    const tj = _EXT_TARJETAS.find(x => x[0] === _extFiltroSem);
+    const nombre = tj ? tj[1] : (_extFiltroSem === 'sinfecha' ? 'Falta la fecha' : '');
+    aviso.style.display = nombre ? 'flex' : 'none';
+    aviso.innerHTML = nombre ? `<span>Mostrando solo: <strong>${nombre}</strong></span><button type="button" class="ce-limpiar" onclick="_filtrarTarjetaExt('${_extFiltroSem}')">Ver todos</button>` : '';
+  }
   if(!tbody) return;
 
-  const extranjeros = trabajadores.filter(t => {
-    const esExtranjero = esNacionalidadExtranjera(t.nacionalidad);
-    if(!esExtranjero) return false;
+  const q = _normBusqTrab(buscar), qRut = q.replace(/[.\-\s]/g, ''), qEsRut = /^[0-9k]+$/.test(qRut);
+  const semsTarjeta = _extFiltroSem === 'sinfecha' ? ['gris'] : (_EXT_TARJETAS.find(x => x[0] === _extFiltroSem)?.[4] || null);
+  const ORDEN = { negro:0, rojo:1, amarillo:2, verde:3, gris:4, tramite:5, definitiva:6 };
 
+  const extranjeros = todosExt.filter(t => {
     const m = findMandante(t);
-    const mEmpProp = !fEmpProp || t.empresa_propia_id === fEmpProp;
-    const mEmp     = !fEmp || (m?.id === fEmp) || (m?.rut === fEmp) || (t.mandante_id === fEmp);
-    const mEst     = !fEst || t.estado === fEst;
-    if(!mEmpProp || !mEmp || !mEst) return false;
-
-    if(!buscar) return true;
-    const q = _normBusqTrab(buscar), qRut = q.replace(/[.\-\s]/g, '');
-    return _normBusqTrab(t.nombre).includes(q) || (/^[0-9k]+$/.test(qRut) && _rutLimpioTrab(t.rut).includes(qRut));
+    if(fEmpProp && t.empresa_propia_id !== fEmpProp) return false;
+    if(fEmp && !((m?.id === fEmp) || (m?.rut === fEmp) || (t.mandante_id === fEmp))) return false;
+    if(fEst && t.estado !== fEst) return false;
+    if(semsTarjeta && !semsTarjeta.includes(_semaforoDocMig(t))) return false;
+    if(q && !_normBusqTrab(t.nombre).includes(q) && !(qEsRut && _rutLimpioTrab(t.rut).includes(qRut))) return false;
+    return true;
+  }).sort((a, b) => {
+    const sa = _semaforoDocMig(a), sb = _semaforoDocMig(b);
+    return (ORDEN[sa] - ORDEN[sb]) || (a.fecha_venc_migratorio || '').localeCompare(b.fecha_venc_migratorio || '') || (a.nombre || '').localeCompare(b.nombre || '');
   });
 
+  _extListaActual = extranjeros;
   if(!extranjeros.length){
-    const hayExtranjeros = trabajadores.some(t => esNacionalidadExtranjera(t.nacionalidad));
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--texto3);">
-      ${hayExtranjeros ? '🔍 Sin resultados para los filtros' : 'Sin trabajadores extranjeros registrados'}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--texto3);">
+      ${todosExt.length ? '🔍 Sin resultados para los filtros' : 'Sin trabajadores extranjeros registrados'}</td></tr>`;
     return;
   }
 
   tbody.innerHTML = extranjeros.map(t => {
-    const semaforo  = _calcularSemaforo(t.fecha_venc_migratorio);
-    const badge     = _badgeSemaforo(semaforo, t.fecha_venc_migratorio);
-    const venc      = t.fecha_venc_migratorio
-      ? new Date(t.fecha_venc_migratorio+'T12:00:00')
-      : null;
-    const diasRest  = venc
-      ? Math.floor((venc - new Date()) / (1000*60*60*24))
-      : null;
-    const diasTxt   = diasRest !== null
-      ? (diasRest < 0 ? `Vencido hace ${Math.abs(diasRest)} días` : `${diasRest} días`)
-      : '—';
-    const fechaTxt  = t.fecha_venc_migratorio ? fmtFecha(t.fecha_venc_migratorio) : '—';
-
+    const mandante = findMandante(t);
+    const enTramite = t.tipo_doc_migratorio === 'Documento en trámite';
     return `<tr>
-      <td class="rut-mono">${t.rut}</td>
-      <td style="font-size:14.5px;font-weight:500;">${t.nombre}</td>
-      <td style="font-size:13.5px;">${t.nacionalidad}</td>
-      <td style="font-size:13.5px;">${t.tipo_doc_migratorio || '—'}</td>
-      <td style="font-size:13.5px;">${fechaTxt}</td>
-      <td style="font-size:13.5px;">${diasTxt}</td>
-      <td style="text-align:center;">${badge}</td>
-      <td style="text-align:right;">
-        <button class="btn btn-secondary btn-sm" onclick="editarTrabajador('${t.id}')" title="Editar">
-          <i class="ti ti-edit"></i> Editar
-        </button>
+      <td class="wrap-ok" style="min-width:150px;"><div style="font-size:14.5px;font-weight:700;">${t.nombre}</div><div class="tf-rut">${t.rut}</div></td>
+      <td style="font-size:13.5px;">${t.nacionalidad || '—'}</td>
+      <td class="wrap-ok" style="font-size:13.5px;min-width:120px;">${t.tipo_doc_migratorio || '—'}${enTramite && t.num_doc_migratorio ? `<div class="tf-rut">N° ${t.num_doc_migratorio}</div>` : ''}</td>
+      <td style="font-size:13.5px;white-space:nowrap;">${t.fecha_venc_migratorio && t.tipo_doc_migratorio !== 'Residencia Definitiva' ? fmtFecha(t.fecha_venc_migratorio) : '—'}</td>
+      <td>${_badgeDocMig(t)}</td>
+      <td class="wrap-ok" style="font-size:13.5px;min-width:110px;">${mandante ? mandante.nombre : '—'}</td>
+      <td style="white-space:nowrap;">
+        <button class="btn btn-secondary btn-sm" onclick="editarTrabajador('${t.id}')" title="Editar datos (renovar documento)"><i class="ti ti-edit"></i> Editar</button>
+        <button class="btn btn-secondary btn-sm" onclick="verPerfilTrabajador('${t.id}')" title="Ficha del trabajador"><i class="ti ti-id"></i> Ficha</button>
       </td>
     </tr>`;
   }).join('');
@@ -387,9 +419,7 @@ function renderTablaExtranjeros(){
 
 function _calcularSemaforo(fechaVenc){
   if(!fechaVenc) return 'gris';
-  const hoy      = new Date();
-  const venc     = new Date(fechaVenc+'T12:00:00');
-  const diasRest = Math.floor((venc - hoy) / (1000*60*60*24));
+  const diasRest = _diasHastaFecha(fechaVenc);
   if(diasRest < 0)   return 'negro';   // vencido
   if(diasRest <= 30) return 'rojo';    // urgente
   if(diasRest <= 90) return 'amarillo';// iniciar trámite
@@ -397,20 +427,21 @@ function _calcularSemaforo(fechaVenc){
 }
 
 function _badgeSemaforo(semaforo, fechaVenc){
-  const hoy      = new Date();
-  const venc     = fechaVenc ? new Date(fechaVenc+'T12:00:00') : null;
-  const diasRest = venc ? Math.floor((venc - hoy) / (1000*60*60*24)) : null;
-
+  const diasRest = _diasHastaFecha(fechaVenc);
+  const dTxt = n => `${n} ${n === 1 ? 'día' : 'días'}`;
   const map = {
-    verde:    ['🟢', 'badge-verde',    'Vigente'],
-    amarillo: ['🟡', 'badge-amarillo', `Vence en ${diasRest} días`],
-    rojo:     ['🔴', 'badge-rojo',     `Vence en ${diasRest} días`],
-    negro:    ['⚫', 'badge-rojo',     'Vencido'],
-    gris:     ['⚪', 'badge-gris',     'Sin fecha'],
+    verde:      ['🟢', 'badge-verde',    `Vigente · ${dTxt(diasRest)}`],
+    amarillo:   ['🟡', 'badge-amarillo', `Vence en ${dTxt(diasRest)}`],
+    rojo:       ['🔴', 'badge-rojo',     diasRest === 0 ? 'Vence hoy' : `Vence en ${dTxt(diasRest)}`],
+    negro:      ['⚫', 'badge-rojo',     diasRest != null ? `Vencido hace ${dTxt(Math.abs(diasRest))}` : 'Vencido'],
+    gris:       ['⚪', 'badge-gris',     'Falta la fecha'],
+    definitiva: ['',   'badge-verde',    'Definitiva · no vence'],
+    tramite:    ['',   'badge-azul',     'En trámite'],
   };
   const [icono, cls, texto] = map[semaforo] || map.gris;
-  return `<span class="badge ${cls}">${icono} ${texto}</span>`;
+  return `<span class="badge ${cls}" style="white-space:nowrap;">${icono ? icono + ' ' : ''}${texto}</span>`;
 }
+function _badgeDocMig(t){ return _badgeSemaforo(_semaforoDocMig(t), t.fecha_venc_migratorio); }
 
 /* ════════════════════════════════════════════════════════
    PERFIL DE TRABAJADOR — Datos Personales + Carpeta Laboral
@@ -629,11 +660,10 @@ function _renderDatosPersonalesPerfil(t, contenedorId){
 
   let migratorioHTML = '';
   if(esNacionalidadExtranjera(t.nacionalidad)){
-    const semaforo = _calcularSemaforo(t.fecha_venc_migratorio);
     migratorioHTML = sec('id', 'Situación migratoria')
       + fila('Tipo de documento', t.tipo_doc_migratorio)
       + fila('N° pasaporte o comprobante', t.num_doc_migratorio)
-      + fila('Vencimiento', t.fecha_venc_migratorio ? `${fmtFecha(t.fecha_venc_migratorio)} &nbsp;${_badgeSemaforo(semaforo, t.fecha_venc_migratorio)}` : null);
+      + fila('Vencimiento', (t.fecha_venc_migratorio && t.tipo_doc_migratorio !== 'Residencia Definitiva' ? fmtFecha(t.fecha_venc_migratorio) + ' &nbsp;' : '') + _badgeDocMig(t));
   }
 
   const bajaHTML = (t.estado !== 'activo' && (t.fecha_baja || t.motivo_baja))

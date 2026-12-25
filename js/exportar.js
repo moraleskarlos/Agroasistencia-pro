@@ -96,49 +96,44 @@ function exportarTrabajadoresExcel(){
 
 /* ── 1b. NÓMINA DE TRABAJADORES EXTRANJEROS ────────────── */
 function exportarExtranjerosExcel(){
-  const extranjeros = trabajadores.filter(t => esNacionalidadExtranjera(t.nacionalidad));
-  if(!extranjeros.length){
-    toast('⚠️ Sin trabajadores extranjeros para exportar','error');
-    return;
-  }
+  // Lo que muestra la tabla de Extranjeros (con sus filtros y tarjeta elegida)
+  if(typeof renderTablaExtranjeros === 'function') renderTablaExtranjeros();
+  const extranjeros = (typeof _extListaActual !== 'undefined' && _extListaActual) ? _extListaActual : trabajadores.filter(t => esNacionalidadExtranjera(t.nacionalidad));
+  if(!extranjeros.length){ toast('⚠️ No hay trabajadores extranjeros para descargar con estos filtros', 'error'); return; }
 
+  const ESTADO = { verde:'Vigente', amarillo:'Iniciar trámite', rojo:'Urgente', negro:'Vencido', gris:'Falta la fecha', definitiva:'Definitiva (no vence)', tramite:'En trámite' };
   const data = extranjeros.map(t => {
     const mandante = findMandante(t);
     const empEmpleadora = getEmpresaEmpleadora(t.empresa_propia_id);
-    // ✅ Corregido — mismo bug de zona horaria que exportarTrabajadoresExcel():
-    // sin el ancla de mediodía, la Fecha de Vencimiento podía salir un
-    // día antes de la real.
-    const fmt = v => v ? new Date(v+'T12:00:00').toLocaleDateString('es-CL') : '';
-    const sem = _calcularSemaforo(t.fecha_venc_migratorio);
-    const estadoTxt = { verde:'Vigente', amarillo:'Vigente (iniciar trámite)', rojo:'Por vencer', negro:'Vencido', gris:'Sin fecha' }[sem];
-
+    const sem = typeof _semaforoDocMig === 'function' ? _semaforoDocMig(t) : _calcularSemaforo(t.fecha_venc_migratorio);
+    const conFecha = t.fecha_venc_migratorio && !['definitiva','tramite'].includes(sem);
+    const dias = conFecha && typeof _diasHastaFecha === 'function' ? _diasHastaFecha(t.fecha_venc_migratorio) : '';
     return {
-      RUT:                       t.rut,
-      'Nombre Completo':         t.nombre,
-      Nacionalidad:              t.nacionalidad || '',
-      'Situación Migratoria':    t.tipo_doc_migratorio || '',
-      'N° Documento':            t.num_doc_migratorio || '',
-      'Fecha Vencimiento':       fmt(t.fecha_venc_migratorio),
-      'Estado Documento':        estadoTxt,
-      'Empresa Contratista':     empEmpleadora?.razon_social || empEmpleadora?.nombre || '',
-      'Empresa Mandante':        mandante?.nombre || '',
-      Faena:                     _faenaVigente(t.rut) || '',
-      Cargo:                     t.funcion_cargo || '',
-      Estado:                    t.estado === 'activo' ? 'Activo' : 'Inactivo',
+      RUT:                     t.rut,
+      'Nombre Completo':       t.nombre,
+      Nacionalidad:            t.nacionalidad || '',
+      'Situación Migratoria':  t.tipo_doc_migratorio || '',
+      'N° Documento':          t.num_doc_migratorio || '',
+      'Fecha Vencimiento':     conFecha ? fmtFecha(t.fecha_venc_migratorio) : '',
+      'Días Restantes':        dias,
+      'Estado Documento':      ESTADO[sem] || '',
+      'Empresa Contratista':   empEmpleadora?.razon_social || empEmpleadora?.nombre || '',
+      'Empresa Mandante':      mandante?.nombre || '',
+      Faena:                   _faenaVigente(t.rut) || '',
+      Cargo:                   t.funcion_cargo || '',
+      Estado:                  t.estado === 'activo' ? 'Activo' : 'Inactivo',
     };
   });
 
   const ws = XLSX.utils.json_to_sheet(data);
-  const anchos = Object.keys(data[0] || {}).map(key => {
-    const maxLen = Math.max(key.length, ...data.map(row => String(row[key]||'').length));
+  ws['!cols'] = Object.keys(data[0]).map(key => {
+    const maxLen = Math.max(key.length, ...data.map(row => String(row[key] ?? '').length));
     return { wch: Math.min(Math.max(maxLen + 2, 10), 35) };
   });
-  ws['!cols'] = anchos;
-
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Extranjeros');
-  XLSX.writeFile(wb, `Trabajadores_Extranjeros_${new Date().toLocaleDateString('es-CL').replace(/\//g,'-')}.xlsx`);
-  toast('⬇️ Nómina de extranjeros exportada','exito');
+  XLSX.writeFile(wb, `Extranjeros_${fmtFecha(hoyISO())}.xlsx`);
+  toast(`✅ Excel descargado con ${data.length} ${data.length === 1 ? 'trabajador' : 'trabajadores'}`, 'exito');
 }
 
 /* ── 2. PLANTILLA EXCEL PARA CARGA MASIVA DE TRABAJADORES ──

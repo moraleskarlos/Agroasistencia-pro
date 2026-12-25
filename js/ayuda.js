@@ -179,12 +179,12 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "📋",
         "titulo": "Paso a paso",
-        "contenido": "<ul><li><strong>Trabajadores:</strong> busca por nombre o RUT (con o sin puntos y guion, con o sin tildes) y filtra por empresa, mandante, mes o día de ingreso y estado. Usa <strong>Ficha</strong> para ver sus datos y su carpeta, o para darlo de baja.</li><li><strong>Extranjeros:</strong> muestra el vencimiento del documento migratorio de cada trabajador extranjero.</li><li><strong>Descargar Excel:</strong> baja los datos de la ficha y del contrato vigente de los trabajadores que muestra la lista. Si marcas casillas, baja solo a los marcados.</li></ul>"
+        "contenido": "<ul><li><strong>Trabajadores:</strong> busca por nombre o RUT (con o sin puntos y guion, con o sin tildes) y filtra por empresa, mandante, mes o día de ingreso y estado. Usa <strong>Ficha</strong> para ver sus datos y su carpeta, o para darlo de baja.</li><li><strong>Extranjeros:</strong> el vencimiento del documento migratorio de cada trabajador extranjero, ordenado por urgencia. Las tarjetas de arriba cuentan solo activos y, al hacer clic, filtran la tabla.</li><li><strong>Descargar Excel:</strong> baja los datos de la ficha y del contrato vigente de los trabajadores que muestra la lista. Si marcas casillas, baja solo a los marcados.</li></ul>"
       },
       {
         "icono": "🔎",
         "titulo": "Qué significa cada color (Extranjeros)",
-        "contenido": "<ul><li><strong>Verde — Vigente:</strong> más de 90 días para vencer.</li><li><strong>Ámbar — Iniciar trámite:</strong> vence en 31 a 90 días.</li><li><strong>Rojo — Urgente o vencido:</strong> 30 días o menos, o ya vencido.</li></ul>"
+        "contenido": "<ul><li><strong>Verde — Vigente:</strong> más de 90 días para vencer.</li><li><strong>Ámbar — Iniciar trámite:</strong> vence en 31 a 90 días.</li><li><strong>Rojo — Urgente o vencido:</strong> 30 días o menos, o ya vencido.</li><li><strong>Sin vencimiento:</strong> Residencia Definitiva (no vence) o documento en trámite (aún sin fecha); no generan alertas.</li></ul>"
       },
       {
         "icono": "💡",

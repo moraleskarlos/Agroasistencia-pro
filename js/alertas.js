@@ -117,7 +117,8 @@ function calcularAlertas(){
   // Documento migratorio (usa el mismo semáforo que ya se ve en Trabajadores)
   activos.forEach(t => {
     if(esNacionalidadExtranjera(t.nacionalidad)){
-      const sem = _calcularSemaforo(t.fecha_venc_migratorio);
+      // Definitiva (no vence) y documento en trámite (aún sin fecha) no alertan.
+      const sem = typeof _semaforoDocMig === 'function' ? _semaforoDocMig(t) : _calcularSemaforo(t.fecha_venc_migratorio);
       if(sem === 'gris'){
         alertas.push(_alerta('critico','Trabajadores',`mig_sin_fecha_${t.rut}`,
           'Documento migratorio sin fecha registrada', `${t.nombre} es extranjero y no tiene fecha de vencimiento registrada`,
