@@ -150,7 +150,12 @@ function _lreFila(l, periodo){
   v[1151] = 1;
   v[1110] = parseInt(cfgEmp.ccaf || '0', 10) || 0;
   v[1152] = parseInt(cfgEmp.mutual || '0', 10) || 0;
-  v[1114] = 'D';
+  // ✅ dic 2026 — cargas y tramo de asignación familiar desde la ficha
+  const afD = l.asignacion_familiar_detalle || {};
+  v[1111] = parseInt(t.cargas_simples) || 0;
+  v[1112] = parseInt(t.cargas_maternales) || 0;
+  v[1113] = parseInt(t.cargas_invalidez) || 0;
+  v[1114] = (v[1111] + v[1112] + v[1113]) ? (t.tramo_asig_familiar || afD.tramo || 'D') : 'D';
 
   // ── Días ──
   v[1115] = Math.max(0, 30 - (l.dias_a_descontar || 0));
@@ -169,6 +174,7 @@ function _lreFila(l, periodo){
   v[2101] = Math.round(sueldo);
   v[2102] = (l.horas_extra || []).reduce((s, h) => s + (h.monto_imponible || 0), 0);
   v[2106] = Math.round(l.gratificacion || 0);
+  v[2311] = Math.round(l.asignacion_familiar || 0);
   (l.haberes_variables || []).forEach(h => { const k = _lreBonoCodigo(h); v[k] += Math.round(parseFloat(h.monto) || 0); });
   // Ajustes de meses cerrados (no cotizan): positivo como ingreso no
   // constitutivo de renta, negativo como otro descuento — así cuadra el

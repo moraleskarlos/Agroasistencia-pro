@@ -451,8 +451,12 @@ function _construirLineaPrevired(liq, t, periodo, cfgEmp){
   f[14] = mov.codigo;                                  // P3–P6
   f[15] = mov.desde ? _fmtFechaPrevired(mov.desde) : '';
   f[16] = mov.hasta ? _fmtFechaPrevired(mov.hasta) : '';
-  f[17] = 'D'; // tramo asignación familiar — no se registran cargas en el sistema (decisión del usuario)
-  f[18] = '0'; f[19] = '0'; f[20] = '0'; f[21] = '0'; f[22] = '0'; f[23] = '0'; f[24] = 'N';
+  // ✅ dic 2026 — asignación familiar: tramo, cargas simples, maternales,
+  // invalidez y monto (la empresa la recupera al pagar las cotizaciones).
+  const nCargas = (parseInt(t.cargas_simples)||0) + (parseInt(t.cargas_maternales)||0) + (parseInt(t.cargas_invalidez)||0);
+  f[17] = nCargas ? (t.tramo_asig_familiar || 'D') : 'D';
+  f[18] = String(parseInt(t.cargas_simples) || 0); f[19] = String(parseInt(t.cargas_maternales) || 0); f[20] = String(parseInt(t.cargas_invalidez) || 0);
+  f[21] = String(Math.round(liq.asignacion_familiar || 0)); f[22] = '0'; f[23] = '0'; f[24] = 'N';
 
   // 2. AFP — P9: el 0,1% del empleador a la cuenta individual (Reforma)
   // va en el mismo campo 28 que la cotización obligatoria del trabajador.

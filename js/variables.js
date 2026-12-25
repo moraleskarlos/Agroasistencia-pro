@@ -144,7 +144,12 @@ function construirVariablesRemuneracion(rut, periodo){
     haberes_clasificados.imponibles,
     horas_extra.total_imponible
   ) + gratificacion;
-  const total_no_imponible = haberes_clasificados.no_imponibles_total;
+  // ── 9b. Asignación familiar (DFL 150, art. 12) ───────
+  // Monto del tramo × cargas (las de invalidez cuentan doble). Mes de 30
+  // días: completa con 25 o más días pagados; si no, proporcional a los
+  // días pagados. No imponible; la empresa la recupera en PreviRed.
+  const af = _asignacionFamiliar(t, periodo, Math.max(0, DIVISOR_MES - dias_a_descontar));
+  const total_no_imponible = haberes_clasificados.no_imponibles_total + af.monto;
   const total_haberes = total_imponible + total_no_imponible;
 
   // ── 10. Ajustes de meses cerrados ("Corrección de emergencia") ──
@@ -165,6 +170,9 @@ function construirVariablesRemuneracion(rut, periodo){
     // Isapre: si la ficha dice "Isapre" genérica, se usa el nombre completado en Previred
     sistema_salud:   (t.sistema_salud === 'Isapre' && t.isapre_nombre) ? t.isapre_nombre : (t.sistema_salud || 'Fonasa'),
     plan_isapre_uf:  String(t.sistema_salud || '').toLowerCase().includes('isapre') ? (parseFloat(t.plan_isapre_uf) || 0) : 0,
+    // ✅ dic 2026 — Isapre según la ficha (antes se deducía del nombre: si
+    // decía solo "Colmena", no se cobraba el adicional del plan)
+    es_isapre:       /isapre/i.test(String(t.sistema_salud || '')) || /isapre/i.test(String(t.isapre_nombre || '')),
     pensionado_invalidez_parcial: !!t.pensionado_invalidez_parcial,
 
     // Contrato
@@ -218,6 +226,10 @@ function construirVariablesRemuneracion(rut, periodo){
     // Horas extra
     horas_extra:            horas_extra.detalle,
     total_horas_extra_imponible: horas_extra.total_imponible,
+
+    // Asignación familiar (dic 2026)
+    asignacion_familiar:    af.monto,
+    asignacion_familiar_detalle: af,
 
     // Totales para calculo.js
     total_imponible,       // base AFP + salud + AFC + SIS
@@ -596,6 +608,24 @@ function _leerAsistenciaMes(rut, periodo){
   }
 
   return { dias_sin_clasificar, fechas_sin_clasificar };
+}
+
+/* ── Asignación familiar ───────────────────────────────────
+   Tramo y cargas desde la ficha; monto del tramo desde Indicadores
+   (sección F). Tramo D o sin cargas → $0. */
+function _asignacionFamiliar(t, periodo, diasPagados){
+  const simples = parseInt(t?.cargas_simples) || 0, maternales = parseInt(t?.cargas_maternales) || 0, invalidez = parseInt(t?.cargas_invalidez) || 0;
+  const tramo = t?.tramo_asig_familiar || '';
+  const res = { monto: 0, tramo, simples, maternales, invalidez, monto_por_carga: 0, completa: diasPagados >= 25, dias: diasPagados };
+  const causantes = simples + maternales + 2 * invalidez;
+  if(!causantes || !tramo || tramo === 'D' || diasPagados <= 0) return res;
+  const ind = typeof getIndicadoresPorPeriodo === 'function' ? getIndicadoresPorPeriodo(periodo) : null;
+  const dato = (ind?.asignacion_familiar || []).find(a => a.tramo === tramo);
+  const porCarga = parseFloat(dato?.monto) || 0;
+  res.monto_por_carga = porCarga;
+  const mensual = porCarga * causantes;
+  res.monto = Math.round(diasPagados >= 25 ? mensual : mensual * diasPagados / 30);
+  return res;
 }
 
 /* ── Contar días de un tipo de novedad ──────────────────── */

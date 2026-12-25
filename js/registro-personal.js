@@ -390,6 +390,10 @@ function cargarEnFormulario(t){
   set('m-plan-isapre', t.plan_isapre_uf ? String(t.plan_isapre_uf).replace('.', ',') : '');
   const chkPensionado = document.getElementById('m-pensionado-invalidez');
   if(chkPensionado) chkPensionado.checked = !!t.pensionado_invalidez_parcial;
+  set('m-cargas-simples', t.cargas_simples || '');
+  set('m-cargas-maternales', t.cargas_maternales || '');
+  set('m-cargas-invalidez', t.cargas_invalidez || '');
+  set('m-tramo-af', t.tramo_asig_familiar || '');
   set('m-fecha-ingreso', t.fecha_ingreso);
 
   // Nacionalidad — verificar si es una opción del select o valor libre
@@ -542,6 +546,11 @@ function _leerDatosFormularioRegistro(){
     isapre_nombre:     esIsapre(document.getElementById('m-salud').value) && document.getElementById('m-salud').value !== 'Isapre' ? document.getElementById('m-salud').value : null,
     plan_isapre_uf:    esIsapre(document.getElementById('m-salud').value) ? ordenarPlanUF(document.getElementById('m-plan-isapre')?.value) : null,
     pensionado_invalidez_parcial: document.getElementById('m-pensionado-invalidez')?.checked || false,
+    // ✅ dic 2026 — cargas familiares (asignación familiar)
+    cargas_simples:    Math.max(0, parseInt(document.getElementById('m-cargas-simples')?.value) || 0),
+    cargas_maternales: Math.max(0, parseInt(document.getElementById('m-cargas-maternales')?.value) || 0),
+    cargas_invalidez:  Math.max(0, parseInt(document.getElementById('m-cargas-invalidez')?.value) || 0),
+    tramo_asig_familiar: document.getElementById('m-tramo-af')?.value || '',
     empresa_propia_id: document.getElementById('m-empresa-contratista')?.value || '',
     // Mandante eliminado de Registro Personal — se fija al generar el
     // Contrato (contratos.js sincroniza mandante_id — un solo campo,
@@ -1440,6 +1449,7 @@ const _BORRADOR_KEY = 'rp_borrador_trabajador';
 const _CAMPOS_BORRADOR = [
   'm-rut','m-nombre','m-nombres','m-ap-paterno','m-ap-materno','m-plan-isapre','m-nacionalidad','m-otra-nac','m-fecha-nac','m-sexo','m-estado-civil',
   'm-correo','m-sin-correo','m-domicilio','m-afp','m-salud','m-pensionado-invalidez','m-empresa-contratista',
+  'm-cargas-simples','m-cargas-maternales','m-cargas-invalidez','m-tramo-af',
   'm-cargo','cargo-otro','m-fecha-ingreso',
   'm-tipo-doc-mig','m-num-doc-mig','m-fecha-venc-mig','m-rut-original',
 ];

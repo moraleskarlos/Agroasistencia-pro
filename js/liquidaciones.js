@@ -386,14 +386,23 @@ function renderReporteLiquidaciones(){
   _seleccionadosRepLiq.clear();
   _actualizarBotonGenerarSeleccionadas();
 
-  if(!periodo || !empresa){
-    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:28px;color:var(--texto3);">Selecciona un período y una empresa</td></tr>';
+  _repLiqMesLabel();
+  _renderKPIsRepLiq(null);
+  if(!periodo){
+    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:28px;color:var(--texto3);">Elige el mes</td></tr>';
     return;
   }
 
-  const lista = _trabajadoresDelPeriodo(empresa, periodo); // ✅ H6 — incluye finiquitados con días en el mes
+  // Dic 2026 — "Todas" las empresas por defecto (antes había que elegir una)
+  let lista = _trabajadoresDelPeriodo(empresa || '', periodo); // ✅ H6 — incluye finiquitados con días en el mes
+  const q = typeof _normBusqTrab === 'function' ? _normBusqTrab(document.getElementById('rep-liq-buscar')?.value || '') : '';
+  if(q){
+    const qRut = q.replace(/[.\-\s]/g, '');
+    lista = lista.filter(t => _normBusqTrab(t.nombre || '').includes(q) || (/^[0-9k]+$/.test(qRut) && String(t.rut).replace(/[.\-\s]/g, '').toLowerCase().includes(qRut)));
+  }
+  lista = [...lista].sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
   if(!lista.length){
-    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:28px;color:var(--texto3);">No hay trabajadores activos en esta empresa</td></tr>';
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:28px;color:var(--texto3);">${q || empresa ? '🔍 Sin resultados para los filtros' : 'No hay trabajadores con contrato en este mes'}</td></tr>`;
     return;
   }
 
@@ -403,21 +412,21 @@ function renderReporteLiquidaciones(){
     return;
   }
 
-  tbody.innerHTML = lista.map(t => {
+  const resumen = { total: 0, pend: 0, gen: 0, liquido: 0 };
+  const filas = lista.map(t => {
     const vars = construirVariablesRemuneracion(t.rut, periodo);
     if(vars.error){
-      return `<tr>
-        <td></td><td>${t.nombre}</td><td></td>
-        <td colspan="6" style="color:var(--texto3);font-size:13.5px;">⚠️ ${vars.error}</td>
+      return { estado: 'error', html: `<tr>
+        <td></td>${_celdaTrabRepLiq(t, '')}
+        <td colspan="7" style="color:var(--texto3);font-size:13.5px;">⚠️ ${vars.error}</td>
         <td></td>
-      </tr>`;
+      </tr>` };
     }
     const liq = calcularLiquidacion(vars, periodo);
     const bonos       = [...vars.haberes_imponibles, ...vars.haberes_no_imponibles]
-      .reduce((s,h) => s + (parseFloat(h.monto)||0), 0);
+      .reduce((s,h) => s + (parseFloat(h.monto)||0), 0) + (vars.asignacion_familiar || 0);
     const horasExtra  = vars.total_horas_extra_imponible;
     const descuentos_ = liq.total_descuentos;
-    const fueraDePeriodo = _tieneDatosFueraDePeriodo(t.rut, periodo);
 
     // ✅ Aviso de sueldo bajo el mínimo legal — se compara el sueldo
     // PACTADO en el contrato (vars.sueldo_base, antes de cualquier
@@ -471,7 +480,7 @@ function renderReporteLiquidaciones(){
     const yaGenerada = est.estado !== 'pendiente';
     // ✅ Cierre de mes — si esta empresa+período ya está cerrada, nada
     // de generar/recalcular acá — se reemplaza por un candado.
-    const mesCerrado = (typeof esMesCerrado === 'function') && esMesCerrado(periodo, empresa);
+    const mesCerrado = (typeof esMesCerrado === 'function') && esMesCerrado(periodo, empresa || _empresaDelPeriodo(t.rut, periodo));
     // ✅ R1 — una liquidación generada queda BLOQUEADA 🔒: no se reemplaza
     // desde aquí. Si los datos cambiaron, 🟡 con la diferencia y el botón
     // "Reabrir para corregir" (con motivo e historial).
@@ -490,25 +499,91 @@ function renderReporteLiquidaciones(){
       : est.estado === 'desactualizada'
       ? `<button class="btn btn-danger btn-sm" onclick="reabrirLiquidacion('${t.rut}','${periodo}')" title="Reabrir para corregir (pide motivo y guarda historial)"><i class="ti ti-lock-open"></i> Reabrir</button>`
       : yaGenerada
-      ? `<button class="btn btn-secondary btn-sm" onclick="verLiquidacion('${t.rut}','${periodo}')" title="Ver la liquidación generada"><i class="ti ti-file-text"></i></button>`
-      : `<button class="btn btn-secondary btn-sm" onclick="generarLiquidacionIndividualFila('${t.rut}')" title="Generar solo esta"><i class="ti ti-file-invoice"></i></button>`;
+      ? `<button class="btn btn-secondary btn-sm" onclick="verLiquidacion('${t.rut}','${periodo}')" title="Ver la liquidación generada"><i class="ti ti-file-text"></i> Liquidación</button>`
+      : `<button class="btn btn-primary btn-sm" onclick="generarLiquidacionIndividualFila('${t.rut}')" title="Generar solo esta"><i class="ti ti-file-invoice"></i> Generar</button>`;
 
-    return `<tr>
+    const diasPag = Math.max(0, 30 - (vars.dias_a_descontar || 0));
+    const bonosHE = bonos + horasExtra;
+    return { estado: yaGenerada ? 'gen' : 'pend', liquido: liq.liquido, html: `<tr>
       <td><input type="checkbox" class="chk-rep-liq" data-rut="${t.rut}" ${yaGenerada || mesCerrado ? 'disabled title="Ya generada — no se vuelve a generar"' : ''} onchange="toggleCheckRepLiq('${t.rut}', this.checked)" style="accent-color:var(--verde);width:16px;height:16px;"></td>
-      <td style="font-weight:500;">${t.nombre}<div style="font-size:13px;color:var(--texto3);">${t.rut}</div></td>
+      ${_celdaTrabRepLiq(t, _notaRepLiq(vars, periodo))}
+      <td style="text-align:center;">${diasPag}</td>
+      <td style="text-align:right;">${_fmtPesos(liq.sueldo_proporcional)}</td>
+      <td style="text-align:right;">${bonosHE>0 ? _fmtPesos(bonosHE) : '—'}</td>
+      <td style="text-align:right;color:var(--rojo);">${descuentos_>0 ? '-' + _fmtPesos(descuentos_) : '—'}</td>
+      <td style="text-align:right;font-weight:700;">${_fmtPesos(liq.liquido)}</td>
       <td>${estadoLiq}</td>
-      <td style="text-align:right;">$${liq.sueldo_base.toLocaleString('es-CL')}</td>
-      <td style="text-align:right;">${bonos>0 ? '$'+bonos.toLocaleString('es-CL') : '—'}</td>
-      <td style="text-align:right;">${horasExtra>0 ? '$'+horasExtra.toLocaleString('es-CL') : '—'}</td>
-      <td style="text-align:right;color:var(--rojo);">${descuentos_>0 ? '-$'+descuentos_.toLocaleString('es-CL') : '—'}</td>
-      <td style="text-align:right;font-weight:600;">$${liq.liquido.toLocaleString('es-CL')}</td>
-      <td>${avisoSueldoMinimo}${avisoVac71}${fueraDePeriodo ? `<span class="badge badge-amarillo" style="cursor:pointer;" title="${fueraDePeriodo} registro(s) en el mes anterior o siguiente — revisa que no esté mal fechado. Click para ir a revisarlo." onclick="verDatosFueraDePeriodo('${t.rut}','${periodo}')">⚠️ ${fueraDePeriodo}</span>` : ''}${avisoSinClasificar}${avisoExcesoDesc}</td>
-      <td>
-        <button class="btn btn-secondary btn-sm" onclick="previsualizarLiquidacion('${t.rut}')" title="Vista previa"><i class="ti ti-eye"></i></button>
+      <td>${avisoSueldoMinimo}${avisoVac71}${avisoSinClasificar}${avisoExcesoDesc}</td>
+      <td style="white-space:nowrap;">
+        <button class="btn btn-secondary btn-sm" onclick="previsualizarLiquidacion('${t.rut}')" title="Vista previa sin guardar"><i class="ti ti-eye"></i> Ver</button>
         ${botonAccion}
       </td>
-    </tr>`;
-  }).join('');
+    </tr>` };
+  });
+  filas.forEach(f => { if(f.estado === 'error') return; resumen.total++; resumen[f.estado]++; resumen.liquido += f.liquido || 0; });
+  _renderKPIsRepLiq(resumen);
+  const visibles = _repLiqFiltro ? filas.filter(f => f.estado === _repLiqFiltro) : filas;
+  const aviso = document.getElementById('rep-liq-aviso-tarjeta');
+  if(aviso){
+    const nom = { pend: 'Por generar', gen: 'Generadas' }[_repLiqFiltro];
+    aviso.style.display = nom ? 'flex' : 'none';
+    aviso.innerHTML = nom ? `<span>Mostrando solo: <strong>${nom}</strong></span><button type="button" class="ce-limpiar" onclick="_repLiqTarjeta('${_repLiqFiltro}')">Ver todos</button>` : '';
+  }
+  tbody.innerHTML = visibles.length ? visibles.map(f => f.html).join('')
+    : `<tr><td colspan="10" style="text-align:center;padding:28px;color:var(--texto3);">${_repLiqFiltro === 'gen' ? 'Todavía no hay liquidaciones generadas este mes' : '✅ No quedan liquidaciones por generar'}</td></tr>`;
+}
+
+/* ── Dic 2026 — piezas del rediseño de "Generar liquidaciones" ── */
+let _repLiqFiltro = '';
+function _repLiqTarjeta(k){ _repLiqFiltro = _repLiqFiltro === k ? '' : k; renderReporteLiquidaciones(); }
+function limpiarFiltrosRepLiq(){
+  ['rep-liq-buscar', 'rep-liq-empresa'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  _repLiqFiltro = ''; renderReporteLiquidaciones();
+}
+function moverMesLiq(n){
+  const el = document.getElementById('rep-liq-periodo');
+  if(!el.value){ const h = new Date(); el.value = `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}`; }
+  const [y, m] = el.value.split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  el.value = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+  renderReporteLiquidaciones();
+  if(typeof _actualizarBadgeLiquidacionesEmitidas === 'function') _actualizarBadgeLiquidacionesEmitidas();
+}
+function _repLiqMesLabel(){
+  const p = document.getElementById('rep-liq-periodo')?.value, lbl = document.getElementById('rep-liq-mes-label');
+  if(!lbl) return;
+  if(!p){ lbl.textContent = '—'; return; }
+  const M = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  const [y, m] = p.split('-').map(Number); lbl.textContent = `${M[m - 1]} ${y}`;
+}
+function _renderKPIsRepLiq(r){
+  const wrap = document.getElementById('liq-gen-kpis');
+  if(!wrap) return;
+  r = r || { total: 0, pend: 0, gen: 0, liquido: 0 };
+  const fijo = (l, v, sub, c) => `<div class="kpi"><div class="kpi-label">${l}</div><div class="kpi-value" style="color:${c};">${v}</div><div class="kpi-sub">${sub}</div></div>`;
+  const filtro = (k, l, v, sub, c) => `<button type="button" class="kpi kpi-filtro${_repLiqFiltro === k ? ' on' : ''}" onclick="_repLiqTarjeta('${k}')" title="${_repLiqFiltro === k ? 'Quitar filtro' : 'Ver solo estos'}"><div class="kpi-label">${l}</div><div class="kpi-value" style="color:${c};">${v}</div><div class="kpi-sub">${sub}</div></button>`;
+  wrap.innerHTML = fijo('Trabajadores', r.total, 'con contrato en el mes', 'var(--t-acento)')
+    + filtro('pend', 'Por generar', r.pend, 'liquidaciones', 'var(--t-aviso)')
+    + filtro('gen', 'Generadas', r.gen, 'liquidaciones', 'var(--t-ok)')
+    + fijo('Total líquido', _fmtPesos(r.liquido), 'estimado', 'var(--t-acento)');
+}
+function _celdaTrabRepLiq(t, nota){
+  return `<td class="wrap-ok" style="min-width:150px;"><div style="font-size:14.5px;font-weight:700;">${t.nombre}</div><div class="tf-rut">${t.rut}${nota ? ' · ' + nota : ''}</div></td>`;
+}
+/* Nota corta de lo que tiene el mes (licencia, faltas, ingreso, término, horas extra…) */
+function _notaRepLiq(v, periodo){
+  const n = [], ff = f => f ? f.slice(8, 10) + '-' + f.slice(5, 7) : '';
+  const c = typeof _getContratoVigente === 'function' ? _getContratoVigente(v.rut, periodo) : null;
+  if(c?.fecha_inicio && c.fecha_inicio.slice(0, 7) === periodo && c.fecha_inicio.slice(8) !== '01') n.push('ingreso ' + ff(c.fecha_inicio));
+  if(c?.fecha_termino && c.fecha_termino.slice(0, 7) === periodo) n.push('término ' + ff(c.fecha_termino));
+  if(v.dias_licencia_medica) n.push(`licencia ${v.dias_licencia_medica} día${v.dias_licencia_medica === 1 ? '' : 's'}`);
+  if(v.dias_ausencia) n.push(`${v.dias_ausencia} día${v.dias_ausencia === 1 ? '' : 's'} sin pago`);
+  if(v.horas_permiso_sin_goce) n.push(`${String(v.horas_permiso_sin_goce).replace('.', ',')} h sin goce`);
+  const he = (v.horas_extra || []).reduce((s, h) => s + (h.horas || 0), 0);
+  if(he) n.push(`${String(he).replace('.', ',')} h extra`);
+  if(v.dias_vacaciones) n.push(`vacaciones ${v.dias_vacaciones} día${v.dias_vacaciones === 1 ? '' : 's'}`);
+  if(v.asignacion_familiar) n.push('asig. familiar');
+  return n.join(' · ');
 }
 
 function toggleCheckRepLiq(rut, checked){
@@ -685,7 +760,7 @@ function generarLiquidacionesSeleccionadas(){
   const empresa = document.getElementById('rep-liq-empresa')?.value;
   if(!periodo || !_verificarPreCondiciones(periodo)) return;
   if(!_seleccionadosRepLiq.size){ toast('⚠️ Selecciona al menos un trabajador','error'); return; }
-  if((typeof esMesCerrado === 'function') && esMesCerrado(periodo, empresa)){
+  if(empresa && (typeof esMesCerrado === 'function') && esMesCerrado(periodo, empresa)){
     toast('🔒 Este mes ya está cerrado para esta empresa — usa "Corrección" en Libro de Remuneraciones','error'); return;
   }
 
@@ -696,6 +771,7 @@ function generarLiquidacionesSeleccionadas(){
   let ok = 0, errores = 0, saltadas = 0;
   _seleccionadosRepLiq.forEach(rut => {
     if(liquidaciones_guardadas.some(l => l.rut === rut && l.periodo === periodo)){ saltadas++; return; }
+    if(!empresa && typeof esMesCerrado === 'function' && esMesCerrado(periodo, _empresaDelPeriodo(rut, periodo))){ saltadas++; return; }
     const liq = calcularYGuardarLiquidacion(rut, periodo);
     if(liq.error) errores++; else ok++;
   });
@@ -724,11 +800,8 @@ function _poblarSelectsLiquidacion(){
   const selRep = document.getElementById('rep-liq-empresa');
   if(selRep){
     const val = selRep.value;
-    if((empresas_propias||[]).length === 1){
-      selRep.innerHTML = `<option value="${empresas_propias[0].id}">${empresas_propias[0].nombre||empresas_propias[0].razon_social}</option>`;
-      selRep.value = empresas_propias[0].id;
-    } else {
-      selRep.innerHTML = '<option value="">— Selecciona una empresa —</option>'
+    {
+      selRep.innerHTML = '<option value="">Todas</option>'
         + (empresas_propias||[]).map(e => `<option value="${e.id}">${e.nombre||e.razon_social}</option>`).join('');
       if(val) selRep.value = val;
     }
@@ -1052,6 +1125,11 @@ function _generarHTMLLiquidacion(liq, guardada){
   (liq.horas_extra || []).forEach(h => habImp.push([`Horas extra ${String(h.horas).replace('.',',')} h ${h.recargo} (${(h.fecha||'').slice(8,10)}/${(h.fecha||'').slice(5,7)})`, m(h.monto_imponible)]));
   if((liq.gratificacion || 0) > 0) habImp.push([`Gratificación legal (Art. 50, 25%${liq.gratificacion_tope && liq.gratificacion >= liq.gratificacion_tope ? ', con tope' : ''})`, m(liq.gratificacion)]);
   const habNoImp = (liq.haberes_variables || []).filter(h => h.imponible === false).map(h => [esc(_labelHaber(h.tipo)), m(h.monto)]);
+  // ✅ dic 2026 — asignación familiar (no imponible)
+  if(liq.asignacion_familiar > 0){
+    const a = liq.asignacion_familiar_detalle || {}, nC = (a.simples||0) + (a.maternales||0) + (a.invalidez||0);
+    habNoImp.push([`Asignación familiar (${nC} carga${nC === 1 ? '' : 's'}, tramo ${a.tramo || ''}${a.completa === false ? `, ${a.dias} días` : ''})`, m(liq.asignacion_familiar)]);
+  }
 
   /* Descuentos */
   const descLeg = [

@@ -466,7 +466,7 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "📋",
         "titulo": "Paso a paso",
-        "contenido": "<ol><li>Elige el <strong>Período</strong> y la <strong>Empresa</strong>.</li><li>Revisa el <strong>Reporte — vista previa en vivo</strong>: sueldo, bonos, horas extra, descuentos y líquido estimado de cada trabajador, y la columna <strong>Avisos</strong>.</li><li>Usa el ojo para ver la liquidación de alguien antes de generarla.</li><li>Marca a los trabajadores y usa <strong>Generar liquidaciones seleccionadas</strong>, o genera una por una.</li><li>En <strong>Liquidaciones Emitidas</strong> las ves, imprimes o descargas.</li></ol>"
+        "contenido": "<ol><li>Elige el mes con las flechas ‹ ›. Por defecto se ven <strong>todas</strong> las empresas; filtra con el chip Empresa o busca por nombre o RUT. Las tarjetas <strong>Por generar</strong> y <strong>Generadas</strong> filtran la lista.</li><li>Revisa cada fila: <strong>días pagados</strong>, <strong>sueldo del mes</strong>, bonos y horas extra (incluye la asignación familiar), descuentos, líquido y la columna <strong>Avisos</strong>. Bajo el nombre va lo que tiene el mes (licencia, faltas, ingreso, término…).</li><li>Usa <strong>Ver</strong> para revisar la liquidación antes de generarla.</li><li>Marca a los trabajadores y usa <strong>Generar liquidaciones seleccionadas</strong>, o genera una por una.</li><li>En <strong>Liquidaciones Emitidas</strong> las ves, imprimes o descargas.</li></ol>"
       },
       {
         "icono": "🔎",

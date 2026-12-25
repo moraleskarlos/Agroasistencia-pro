@@ -50,7 +50,7 @@ function calcularLiquidacion(vars, periodo){
   // ── Salud (Art. 84 DFL 1/2005) ──────────────────────
   // Fonasa: 7% sobre base AFP (con tope)
   // Isapre: mínimo 7% — el trabajador puede cotizar más según plan
-  const es_isapre       = vars.sistema_salud?.toLowerCase().includes('isapre');
+  const es_isapre       = vars.es_isapre ?? vars.sistema_salud?.toLowerCase().includes('isapre');
   const pct_salud       = 0.07; // piso legal 7%
   const monto_salud     = Math.round(base_afp * pct_salud);
   // ✅ 20-12-2026 — Isapre con plan pactado (UF): se descuenta el mayor
@@ -170,6 +170,8 @@ function calcularLiquidacion(vars, periodo){
     sueldo_proporcional:      vars.sueldo_proporcional,
     total_haberes_imponibles: vars.total_imponible,
     total_haberes_no_imponibles: vars.total_no_imponible,
+    asignacion_familiar:      vars.asignacion_familiar || 0,        // ✅ dic 2026
+    asignacion_familiar_detalle: vars.asignacion_familiar_detalle || null,
     total_haberes:            vars.total_haberes,
     dias_a_descontar:         vars.dias_a_descontar,
     dias_permiso_sin_goce:    vars.dias_permiso_sin_goce,

@@ -385,6 +385,15 @@
     </div>
   </div>
 
+  <!-- Dic 2026 — Cargas familiares (asignación familiar, DFL 150). -->
+  <div class="fila-compacta" style="margin-bottom:6px;">
+    <div class="form-group"><label for="m-cargas-simples">Cargas familiares</label><input type="number" id="m-cargas-simples" min="0" step="1" placeholder="0"></div>
+    <div class="form-group"><label for="m-cargas-maternales">Cargas maternales</label><input type="number" id="m-cargas-maternales" min="0" step="1" placeholder="0"></div>
+    <div class="form-group"><label for="m-cargas-invalidez">Cargas por invalidez</label><input type="number" id="m-cargas-invalidez" min="0" step="1" placeholder="0"></div>
+    <div class="form-group"><label for="m-tramo-af">Tramo asignación familiar</label><select id="m-tramo-af"><option value="">Sin cargas</option><option value="A">Tramo A</option><option value="B">Tramo B</option><option value="C">Tramo C</option><option value="D">Tramo D (no recibe monto)</option></select></div>
+  </div>
+  <div style="font-size:13.5px;color:var(--texto2);margin:0 0 12px;">Según el certificado de cargas del IPS o la Caja de Compensación. Las cargas por invalidez reciben el doble. Se paga en la liquidación como haber no imponible y la empresa lo recupera en PreviRed.</div>
+
   <!-- RELACIÓN LABORAL -->
   <div class="form-section"><i class="ti ti-building"></i> Relación Laboral</div>
 
@@ -1497,48 +1506,49 @@
 
         <!-- ═══════════ SUB-TAB: GENERAR LIQUIDACIONES ═══════════ -->
         <div id="sub-tab-rem-generar">
-
-          <div class="card" style="margin-bottom:14px;">
-            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
-              <div class="form-group" style="margin:0;">
-                <label>Período</label>
-                <input type="month" id="rep-liq-periodo" onchange="renderReporteLiquidaciones()" style="padding:7px 10px;font-size:14.5px;">
-              </div>
-              <div class="form-group" style="margin:0;">
-                <label>Empresa</label>
-                <select id="rep-liq-empresa" onchange="renderReporteLiquidaciones()" style="padding:7px 10px;font-size:14.5px;">
-                  <option value="">— Selecciona una empresa —</option>
-                </select>
-              </div>
+          <!-- Dic 2026 — rediseño (opción B): tarjetas que filtran, mes ‹ ›,
+               Empresa "Todas", buscador, días pagados y sueldo del mes. -->
+          <div class="kpi-grid" id="liq-gen-kpis"></div>
+          <div class="aus-barra">
+            <div class="plan-mes">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="moverMesLiq(-1)" aria-label="Mes anterior">‹</button>
+              <b id="rep-liq-mes-label">—</b>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="moverMesLiq(1)" aria-label="Mes siguiente">›</button>
+              <input type="month" id="rep-liq-periodo" style="display:none;">
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button id="btn-ver-seleccionadas" class="btn btn-secondary" onclick="verSeleccionadas()" disabled>
+                <i class="ti ti-eye"></i> <span id="txt-ver-seleccionadas">Ver seleccionadas</span>
+              </button>
+              <button id="btn-generar-seleccionadas" class="btn btn-primary" onclick="generarLiquidacionesSeleccionadas()" disabled>
+                <i class="ti ti-file-invoice"></i> <span id="txt-generar-seleccionadas">Generar liquidaciones seleccionadas</span>
+              </button>
             </div>
           </div>
 
           <div class="card">
-            <div class="card-title card-title-oscuro" style="justify-content:space-between;">
-              <span><i class="ti ti-report-money"></i> Reporte — vista previa en vivo</span>
-              <div style="display:flex;gap:8px;">
-                <button id="btn-ver-seleccionadas" class="btn btn-secondary btn-sm" onclick="verSeleccionadas()" disabled>
-                  <i class="ti ti-eye"></i> <span id="txt-ver-seleccionadas">Ver seleccionadas</span>
-                </button>
-                <button id="btn-generar-seleccionadas" class="btn btn-primary btn-sm" onclick="generarLiquidacionesSeleccionadas()" disabled>
-                  <i class="ti ti-file-invoice"></i> <span id="txt-generar-seleccionadas">Generar liquidaciones seleccionadas</span>
-                </button>
+            <div class="tf-filtros">
+              <div class="tf-buscar"><i class="ti ti-search"></i><input type="text" class="f-input" id="rep-liq-buscar" placeholder="Busca por nombre o RUT (con o sin puntos y guion)…" oninput="renderReporteLiquidaciones()" autocomplete="off"></div>
+              <div class="tf-fila">
+                <label class="tf-chip">Empresa: <select id="rep-liq-empresa" onchange="renderReporteLiquidaciones()"><option value="">Todas</option></select></label>
+                <button type="button" class="ce-limpiar tf-limpiar" onclick="limpiarFiltrosRepLiq()">Limpiar filtros</button>
               </div>
             </div>
+            <div class="tf-seleccion" id="rep-liq-aviso-tarjeta" style="display:none;"></div>
             <div class="tabla-wrap">
-              <table class="tabla" style="min-width:820px;">
+              <table class="tabla tabla-trab">
                 <thead>
                   <tr>
                     <th style="width:30px;"><input type="checkbox" id="check-all-rep-liq" onchange="toggleSeleccionarTodosRepLiq(this.checked)" style="accent-color:var(--verde);width:16px;height:16px;"></th>
                     <th>Trabajador</th>
-                    <th>Estado de liquidación</th>
-                    <th style="text-align:right;">Sueldo base</th>
-                    <th style="text-align:right;">Bonos</th>
-                    <th style="text-align:right;">Horas extra</th>
+                    <th style="text-align:center;">Días pagados</th>
+                    <th style="text-align:right;">Sueldo del mes</th>
+                    <th style="text-align:right;">Bonos y horas extra</th>
                     <th style="text-align:right;">Descuentos</th>
-                    <th style="text-align:right;">Líquido estimado</th>
+                    <th style="text-align:right;">Líquido</th>
+                    <th>Estado</th>
                     <th>Avisos</th>
-                    <th>Acción</th>
+                    <th></th>
                   </tr>
                 </thead>
                 <tbody id="tbody-reporte-liquidaciones">

@@ -683,6 +683,7 @@ function _renderDatosPersonalesPerfil(t, contenedorId){
       ${sec('heart-plus', 'Previsión')}
       ${fila('AFP', t.afiliacion_afp)}
       ${fila('Sistema de salud', (t.sistema_salud === 'Isapre' && t.isapre_nombre) ? t.isapre_nombre : t.sistema_salud)}
+      ${fila('Cargas familiares', (() => { const n = (parseInt(t.cargas_simples)||0) + (parseInt(t.cargas_maternales)||0) + (parseInt(t.cargas_invalidez)||0); return n ? `${n} · tramo ${t.tramo_asig_familiar || '—'}${parseInt(t.cargas_invalidez) ? ` (${t.cargas_invalidez} por invalidez)` : ''}` : 'Sin cargas'; })())}
       ${t.plan_isapre_uf ? fila('Plan pactado', String(t.plan_isapre_uf).replace('.', ',') + ' UF') : ''}
       ${migratorioHTML}
     </div>
