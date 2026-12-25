@@ -1516,7 +1516,9 @@
               <button type="button" class="btn btn-secondary btn-sm" onclick="moverMesLiq(1)" aria-label="Mes siguiente">›</button>
               <input type="month" id="rep-liq-periodo" style="display:none;">
             </div>
-            <div style="display:flex;gap:8px;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="btn-recalcular-cambios" class="btn btn-danger" onclick="abrirRecalcularCambios()" style="display:none;"><i class="ti ti-refresh"></i> <span id="txt-recalcular-cambios">Recalcular las que cambiaron</span></button>
+              <button class="btn btn-secondary" onclick="exportarReporteLiquidacionesExcel()"><i class="ti ti-download"></i> Descargar Excel</button>
               <button id="btn-ver-seleccionadas" class="btn btn-secondary" onclick="verSeleccionadas()" disabled>
                 <i class="ti ti-eye"></i> <span id="txt-ver-seleccionadas">Ver seleccionadas</span>
               </button>

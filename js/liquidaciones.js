@@ -412,7 +412,8 @@ function renderReporteLiquidaciones(){
     return;
   }
 
-  const resumen = { total: 0, pend: 0, gen: 0, liquido: 0 };
+  const resumen = { total: 0, pend: 0, gen: 0, cambio: 0, liquido: 0 };
+  _repLiqDatos = [];
   const filas = lista.map(t => {
     const vars = construirVariablesRemuneracion(t.rut, periodo);
     if(vars.error){
@@ -504,7 +505,28 @@ function renderReporteLiquidaciones(){
 
     const diasPag = Math.max(0, 30 - (vars.dias_a_descontar || 0));
     const bonosHE = bonos + horasExtra;
-    return { estado: yaGenerada ? 'gen' : 'pend', liquido: liq.liquido, html: `<tr>
+    // Datos para el Excel de detalle (dic 2026)
+    const ffD = l => (l || []).map(f => f.slice(8, 10) + '-' + f.slice(5, 7)).join(', ');
+    const faltasD = [..._diasNovedadLiq(liq, ['ausencia_injustificada','otro'], 'laboral'), ...(liq.fechas_sin_clasificar || []), ..._diasNovedadLiq(liq, ['permiso_sin_goce'], 'laboral')];
+    const licD = _diasNovedadLiq(liq, ['licencia_medica']);
+    const nLicD = (vars.dias_a_descontar||0) - (vars.dias_ausencia||0) - (vars.dias_fuera_contrato||0);
+    const avisosTxt = [
+      avisoSueldoMinimo ? 'Bajo el mínimo' : '',
+      v71 ? `Vacaciones Art. 71: ${_fmtPesos(v71.monto)}` : '',
+      sinClasificar > 0 ? `${sinClasificar} sin clasificar (${ffD(vars.fechas_sin_clasificar)})` : '',
+      excesoDesc > 0 ? `Descuentos exceden ${_fmtPesos(excesoDesc)}` : '',
+    ].filter(Boolean).join(' · ');
+    const estadoKey = mesCerrado ? 'cerrado' : (est.estado === 'desactualizada' ? 'cambio' : (yaGenerada ? 'gen' : 'pend'));
+    _repLiqDatos.push({ rut: t.rut, nombre: t.nombre, empresa: getEmpresaEmpleadora(vars.empresa_propia_id)?.razon_social || '',
+      estadoKey, estado: { pend: 'Por generar', gen: 'Lista', cambio: 'Datos cambiaron', cerrado: 'Mes cerrado' }[estadoKey],
+      diferencia: est.estado === 'desactualizada' ? (est.diferencia || 0) : null,
+      folio: est.guardada ? `${est.guardada.folio || ''}${est.guardada.version > 1 ? ' v' + est.guardada.version : ''}` : '',
+      diasPag, inasist: (vars.dias_ausencia || 0) ? `${vars.dias_ausencia}${faltasD.length ? ' (' + ffD(faltasD) + ')' : ''}` : '',
+      licencia: nLicD > 0 ? `${nLicD}${licD.length ? ' (' + ffD(licD) + ')' : ''}` : '',
+      sueldo: liq.sueldo_proporcional, bonosHE: bonos - (vars.asignacion_familiar || 0) + horasExtra, asig: vars.asignacion_familiar || 0,
+      imponible: liq.total_haberes_imponibles, haberes: liq.total_haberes, afp: liq.monto_afp, salud: (liq.monto_salud || 0) + (liq.monto_salud_adicional || 0),
+      otros: liq.total_desc_adicionales || 0, descuentos: liq.total_descuentos, liquido: liq.liquido, avisos: avisosTxt });
+    return { estado: estadoKey === 'cerrado' ? 'gen' : estadoKey, liquido: liq.liquido, html: `<tr>
       <td><input type="checkbox" class="chk-rep-liq" data-rut="${t.rut}" ${yaGenerada || mesCerrado ? 'disabled title="Ya generada — no se vuelve a generar"' : ''} onchange="toggleCheckRepLiq('${t.rut}', this.checked)" style="accent-color:var(--verde);width:16px;height:16px;"></td>
       ${_celdaTrabRepLiq(t, _notaRepLiq(vars, periodo))}
       <td style="text-align:center;">${diasPag}</td>
@@ -523,18 +545,23 @@ function renderReporteLiquidaciones(){
   filas.forEach(f => { if(f.estado === 'error') return; resumen.total++; resumen[f.estado]++; resumen.liquido += f.liquido || 0; });
   _renderKPIsRepLiq(resumen);
   const visibles = _repLiqFiltro ? filas.filter(f => f.estado === _repLiqFiltro) : filas;
+  _repLiqDatos = _repLiqFiltro ? _repLiqDatos.filter(x => (x.estadoKey === 'cerrado' ? 'gen' : x.estadoKey) === _repLiqFiltro) : _repLiqDatos;
+  const nCambio = filas.filter(f => f.estado === 'cambio').length;
+  const bRec = document.getElementById('btn-recalcular-cambios');
+  if(bRec){ bRec.style.display = nCambio ? '' : 'none'; const tx = document.getElementById('txt-recalcular-cambios'); if(tx) tx.textContent = `Recalcular las que cambiaron (${nCambio})`; }
   const aviso = document.getElementById('rep-liq-aviso-tarjeta');
   if(aviso){
-    const nom = { pend: 'Por generar', gen: 'Generadas' }[_repLiqFiltro];
+    const nom = { pend: 'Por generar', gen: 'Generadas al día', cambio: 'Datos cambiaron' }[_repLiqFiltro];
     aviso.style.display = nom ? 'flex' : 'none';
     aviso.innerHTML = nom ? `<span>Mostrando solo: <strong>${nom}</strong></span><button type="button" class="ce-limpiar" onclick="_repLiqTarjeta('${_repLiqFiltro}')">Ver todos</button>` : '';
   }
   tbody.innerHTML = visibles.length ? visibles.map(f => f.html).join('')
-    : `<tr><td colspan="10" style="text-align:center;padding:28px;color:var(--texto3);">${_repLiqFiltro === 'gen' ? 'Todavía no hay liquidaciones generadas este mes' : '✅ No quedan liquidaciones por generar'}</td></tr>`;
+    : `<tr><td colspan="10" style="text-align:center;padding:28px;color:var(--texto3);">${({ gen: 'No hay liquidaciones generadas al día este mes', cambio: '✅ Ninguna liquidación generada tiene datos cambiados' })[_repLiqFiltro] || '✅ No quedan liquidaciones por generar'}</td></tr>`;
 }
 
 /* ── Dic 2026 — piezas del rediseño de "Generar liquidaciones" ── */
 let _repLiqFiltro = '';
+let _repLiqDatos = [];   // filas visibles, para el Excel de detalle
 function _repLiqTarjeta(k){ _repLiqFiltro = _repLiqFiltro === k ? '' : k; renderReporteLiquidaciones(); }
 function limpiarFiltrosRepLiq(){
   ['rep-liq-buscar', 'rep-liq-empresa'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
@@ -559,17 +586,86 @@ function _repLiqMesLabel(){
 function _renderKPIsRepLiq(r){
   const wrap = document.getElementById('liq-gen-kpis');
   if(!wrap) return;
-  r = r || { total: 0, pend: 0, gen: 0, liquido: 0 };
+  r = r || { total: 0, pend: 0, gen: 0, cambio: 0, liquido: 0 };
   const fijo = (l, v, sub, c) => `<div class="kpi"><div class="kpi-label">${l}</div><div class="kpi-value" style="color:${c};">${v}</div><div class="kpi-sub">${sub}</div></div>`;
   const filtro = (k, l, v, sub, c) => `<button type="button" class="kpi kpi-filtro${_repLiqFiltro === k ? ' on' : ''}" onclick="_repLiqTarjeta('${k}')" title="${_repLiqFiltro === k ? 'Quitar filtro' : 'Ver solo estos'}"><div class="kpi-label">${l}</div><div class="kpi-value" style="color:${c};">${v}</div><div class="kpi-sub">${sub}</div></button>`;
   wrap.innerHTML = fijo('Trabajadores', r.total, 'con contrato en el mes', 'var(--t-acento)')
     + filtro('pend', 'Por generar', r.pend, 'liquidaciones', 'var(--t-aviso)')
-    + filtro('gen', 'Generadas', r.gen, 'liquidaciones', 'var(--t-ok)')
+    + filtro('gen', 'Generadas', r.gen, 'al día', 'var(--t-ok)')
+    + filtro('cambio', 'Datos cambiaron', r.cambio || 0, 'generadas con cambios', 'var(--t-peligro)')
     + fijo('Total líquido', _fmtPesos(r.liquido), 'estimado', 'var(--t-acento)');
 }
 function _celdaTrabRepLiq(t, nota){
   return `<td class="wrap-ok" style="min-width:150px;"><div style="font-size:14.5px;font-weight:700;">${t.nombre}</div><div class="tf-rut">${t.rut}${nota ? ' · ' + nota : ''}</div></td>`;
 }
+/* ── Excel de detalle (lo que se ve en pantalla) ── */
+function exportarReporteLiquidacionesExcel(){
+  renderReporteLiquidaciones();
+  const periodo = document.getElementById('rep-liq-periodo')?.value || '';
+  if(!_repLiqDatos.length){ toast('⚠️ No hay filas para exportar con estos filtros', 'error'); return; }
+  if(typeof XLSX === 'undefined'){ toast('⚠️ No se pudo cargar la librería de Excel', 'error'); return; }
+  const M = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  const [y, mm] = periodo.split('-').map(Number), mesTxt = `${M[mm - 1]} ${y}`;
+  const head = ['Mes','Empresa','RUT','Nombre','Estado','Diferencia','Folio','Días pagados','Días de inasistencia','Días de licencia','Sueldo del mes','Bonos y horas extra','Asignación familiar','Total imponible','Total haberes','AFP','Salud','Anticipos y cuotas','Total descuentos','Líquido','Avisos'];
+  const rows = _repLiqDatos.map(x => [mesTxt, x.empresa, x.rut, x.nombre, x.estado, x.diferencia, x.folio, x.diasPag, x.inasist, x.licencia, x.sueldo, x.bonosHE, x.asig, x.imponible, x.haberes, x.afp, x.salud, x.otros, x.descuentos, x.liquido, x.avisos]);
+  const sum = i => rows.reduce((s, r) => s + (+r[i] || 0), 0);
+  rows.push(['Total', '', '', `${rows.length} trabajador${rows.length === 1 ? '' : 'es'}`, '', '', '', '', '', '', sum(10), sum(11), sum(12), sum(13), sum(14), sum(15), sum(16), sum(17), sum(18), sum(19), '']);
+  const ws = XLSX.utils.aoa_to_sheet([head, ...rows]);
+  ws['!cols'] = [10,30,13,32,16,11,18,9,22,22,13,13,12,13,13,11,11,13,13,13,40].map(w => ({ wch: w }));
+  const fmt = '"$"#,##0;-"$"#,##0;"—"';
+  for(let r = 1; r <= rows.length; r++) [5,10,11,12,13,14,15,16,17,18,19].forEach(c => { const cell = ws[XLSX.utils.encode_cell({ r, c })]; if(cell && typeof cell.v === 'number') cell.z = fmt; });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Liquidaciones');
+  XLSX.writeFile(wb, `Liquidaciones_${periodo}.xlsx`);
+}
+
+/* ── Recalcular SOLO las generadas cuyos datos cambiaron ── */
+function abrirRecalcularCambios(){
+  const periodo = document.getElementById('rep-liq-periodo')?.value || '';
+  renderReporteLiquidaciones();
+  const filtroAnt = _repLiqFiltro; _repLiqFiltro = ''; renderReporteLiquidaciones();
+  const lista = _repLiqDatos.filter(x => x.estadoKey === 'cambio');
+  _repLiqFiltro = filtroAnt; renderReporteLiquidaciones();
+  if(!lista.length){ toast('✅ Ninguna liquidación generada tiene datos cambiados', 'exito'); return; }
+  document.getElementById('modal-reabrir-liq')?.remove();
+  const ov = document.createElement('div');
+  ov.id = 'modal-reabrir-liq';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:3000;';
+  ov.innerHTML = `<div style="background:#fff;border-radius:10px;max-width:560px;width:94%;padding:20px 22px;box-shadow:0 10px 30px rgba(0,0,0,.25);max-height:90vh;overflow:auto;">
+    <div style="font-size:16px;font-weight:700;margin-bottom:4px;">Recalcular las que cambiaron (${lista.length})</div>
+    <div style="font-size:14px;color:var(--texto2);margin-bottom:10px;">${getNombreMes(periodo)} · solo estas liquidaciones; las demás no se tocan.</div>
+    <table class="tabla" style="min-width:0;margin-bottom:12px;"><thead><tr><th>Trabajador</th><th style="text-align:right;">Generada</th><th style="text-align:right;">Con datos actuales</th></tr></thead><tbody>
+      ${lista.map(x => `<tr><td>${x.nombre}<div class="tf-rut">${x.rut}</div></td><td style="text-align:right;">${_fmtPesos(x.liquido - (x.diferencia || 0))}</td><td style="text-align:right;font-weight:700;">${_fmtPesos(x.liquido)}</td></tr>`).join('')}
+    </tbody></table>
+    <div class="form-group"><label>Motivo</label>
+      <select id="reabrir-motivo-tipo"><option value="">— Selecciona —</option>${Object.entries(MOTIVOS_REAPERTURA).map(([k,v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
+    <div class="form-group"><label>Detalle</label>
+      <textarea id="reabrir-motivo" rows="2" placeholder="Ej.: permisos y finiquitos registrados después de generar"></textarea></div>
+    <div style="font-size:11.5px;color:var(--texto3);margin-bottom:12px;">Cada una conserva su folio, sube de versión y guarda la anterior en su historial. Si ya se pagaron, entrega la nueva versión a cada trabajador.</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button class="btn btn-secondary btn-sm" onclick="document.getElementById('modal-reabrir-liq').remove()">Cancelar</button>
+      <button class="btn btn-primary btn-sm" onclick="_confirmarRecalcularCambios()"><i class="ti ti-refresh"></i> Recalcular ${lista.length}</button>
+    </div></div>`;
+  document.body.appendChild(ov);
+}
+function _confirmarRecalcularCambios(){
+  const periodo = document.getElementById('rep-liq-periodo')?.value || '';
+  const tipo = document.getElementById('reabrir-motivo-tipo')?.value || '';
+  const texto = (document.getElementById('reabrir-motivo')?.value || '').trim();
+  if(!tipo){ toast('⚠️ Selecciona el motivo', 'error'); return; }
+  if(texto.length < 5){ toast('⚠️ Escribe el detalle de la corrección', 'error'); return; }
+  if(!_verificarPreCondiciones(periodo)) return;
+  const ruts = (liquidaciones_guardadas || []).filter(l => l.periodo === periodo).map(l => l.rut)
+    .filter(rut => !(typeof esMesCerrado === 'function' && esMesCerrado(periodo, _empresaDelPeriodo(rut, periodo))))
+    .filter(rut => _estadoLiquidacion(rut, periodo).estado === 'desactualizada');
+  let ok = 0, err = 0;
+  ruts.forEach(rut => { const l = calcularYGuardarLiquidacion(rut, periodo, { reapertura: { tipo, motivo: texto } }); if(l.error) err++; else ok++; });
+  document.getElementById('modal-reabrir-liq')?.remove();
+  toast(`✅ ${ok} liquidación${ok === 1 ? '' : 'es'} recalculada${ok === 1 ? '' : 's'} (nueva versión)${err ? ` · ${err} con error` : ''}`, err ? 'error' : 'exito');
+  _actualizarBadgeLiquidacionesEmitidas();
+  renderReporteLiquidaciones();
+}
+
 /* Nota corta de lo que tiene el mes (licencia, faltas, ingreso, término, horas extra…) */
 function _notaRepLiq(v, periodo){
   const n = [], ff = f => f ? f.slice(8, 10) + '-' + f.slice(5, 7) : '';

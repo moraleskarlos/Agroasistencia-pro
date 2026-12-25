@@ -570,3 +570,5 @@ button.kpi-filtro.on{border-color:var(--t-acento);box-shadow:inset 0 0 0 2px var
 /* Descuentos (rediseño dic 2026) */
 #descuentos-kpis-wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))} #descuentos-kpis-wrap .kpi{min-width:0;max-width:none}
 .des-cuotas{display:grid;grid-template-columns:60px 150px 110px 1fr;gap:6px 12px;font-size:14px}
+
+#liq-gen-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))} #liq-gen-kpis .kpi{min-width:0;max-width:none}
