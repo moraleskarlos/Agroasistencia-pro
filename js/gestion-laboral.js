@@ -718,7 +718,9 @@ function _ausModalResumen(recalcFin){
       permiso_sin_goce: 'se descuentan los días de su jornada',
       ausencia_injustificada: 'se descuentan los días de su jornada',
       vacaciones: 'se cuentan días hábiles; se pagan' }[motivo] || '';
-    res.textContent = txt;
+    // Aviso: el derecho a vacaciones nace al año de servicio (Art. 67 CT)
+    const ant = motivo === 'vacaciones' && rut && typeof _vacEsAnticipada === 'function' && _vacEsAnticipada(rut, dEl.value);
+    res.textContent = txt + (ant ? ' · ⚠️ Anticipadas: tiene menos de 1 año de servicio; deben ser de común acuerdo' : '');
   } else res.textContent = '';
 }
 
@@ -750,7 +752,8 @@ function guardarAusenciaModal(){
   if(datos.fin < datos.inicio){ toast('⚠️ La fecha de término no puede ser anterior al inicio', 'error'); return; }
   const ok = _guardarNovedadCore(datos);
   if(!ok) return;
-  toast('✅ Ausencia registrada', 'exito');
+  toast(datos.tipo === 'vacaciones' && typeof _vacEsAnticipada === 'function' && _vacEsAnticipada(datos.rut, datos.inicio)
+    ? '✅ Vacaciones registradas (anticipadas: menos de 1 año de servicio, de común acuerdo)' : '✅ Ausencia registrada', 'exito');
   cerrarModalAusencia();
   _detalleAbiertoRut = rut;
   renderNovedades(); _renderKPIsGL();
@@ -867,6 +870,7 @@ function _guardarNovedadCore({ rut, tipo, inicio, fin, obs, extra }){
     // fecha_registro (abajo) quedan como el registro de auditoría de
     // quién ingresó la novedad y cuándo.
     aprobado:        true,
+    ...(tipo === 'vacaciones' && typeof _vacEsAnticipada === 'function' && _vacEsAnticipada(rut, inicio) ? { anticipadas: true } : {}),
     registrado_por:  sesionActiva?.usuario||'admin',
     fecha_registro:  hoyISO(),
     ...(extra || {}),
@@ -909,6 +913,7 @@ function eliminarNovedad(id){
   }
   renderNovedades();
   _renderKPIsGL();
+  if(typeof renderVacaciones === 'function' && document.getElementById('p-vacaciones')?.classList.contains('activa')) renderVacaciones();
 }
 
 function limpiarFiltroTrabajadorNov(){

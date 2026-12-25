@@ -293,6 +293,72 @@ function _fmtAntiguedad(meses){
 /* ════════════════════════════════════════════════════════
    RENDER PRINCIPAL — tabla de saldos
    ════════════════════════════════════════════════════════ */
+/* ✅ Módulo propio (dic 2026): decimales con coma, tarjetas que filtran,
+   botones con texto y "Revisar" con el historial y el feriado progresivo. */
+let _vacFiltro = '';      // '' | 'mes' (con vacaciones este mes) | 'alto' (saldo > 20)
+let _vacAbierto = null;   // RUT con el detalle abierto
+
+/* Número de días con coma decimal (2,25) */
+function _fmtDiasVac(n){
+  const v = +(+n || 0).toFixed(2);
+  return v.toLocaleString('es-CL', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+/* Vacaciones registradas de un trabajador en el contrato vigente */
+function _vacRegistros(rut, desde){
+  return (novedades || []).filter(n => n.trabajador_rut === rut && n.tipo === 'vacaciones' && n.aprobado && (!desde || n.fecha_inicio >= desde))
+    .sort((a, b) => b.fecha_inicio.localeCompare(a.fecha_inicio));
+}
+/* ¿Tiene vacaciones que tocan el mes actual? */
+function _vacEnMes(rut, desde){
+  const mes = hoyISO().slice(0, 7);
+  return _vacRegistros(rut, desde).some(n => n.fecha_inicio.slice(0, 7) <= mes && (n.fecha_fin || n.fecha_inicio).slice(0, 7) >= mes);
+}
+/* ¿Son anticipadas? El derecho nace al año de servicio (Art. 67 CT) */
+function _vacEsAnticipada(rut, inicio){
+  const s = typeof calcularSaldoVacaciones === 'function' ? calcularSaldoVacaciones(rut, inicio) : null;
+  return !!(s && !s.error && s.antiguedad_meses < 12);
+}
+function _vacTarjeta(k){ _vacFiltro = _vacFiltro === k ? '' : k; renderVacaciones(); }
+function limpiarFiltrosVacaciones(){
+  const b = document.getElementById('vac-buscar'); if(b) b.value = '';
+  const e = document.getElementById('vac-empresa-selector'); if(e) e.value = '';
+  _vacFiltro = ''; renderVacaciones();
+}
+function toggleDetalleVacaciones(rut){ _vacAbierto = _vacAbierto === rut ? null : rut; renderVacaciones(); }
+
+function _htmlDetalleVacaciones(s){
+  const regs = _vacRegistros(s.rut, s.fecha_ingreso);
+  const filas = regs.length ? regs.map(n => {
+    const d = typeof _diasHabilesFeriado === 'function' ? _diasHabilesFeriado(n.fecha_inicio, n.fecha_fin || n.fecha_inicio) : (n.dias || 0);
+    const rango = (n.fecha_fin && n.fecha_fin !== n.fecha_inicio) ? `${fmtFecha(n.fecha_inicio).slice(0, 5)} al ${fmtFecha(n.fecha_fin)}` : fmtFecha(n.fecha_inicio);
+    const ant = n.anticipadas || _vacEsAnticipada(s.rut, n.fecha_inicio);
+    return `<div class="vac-hist-fila">
+      <span>${rango}</span>
+      <span class="badge badge-azul" style="width:max-content;">${_fmtDiasVac(d)} día${d === 1 ? '' : 's'} hábil${d === 1 ? '' : 'es'}</span>
+      <span style="color:${ant ? 'var(--t-aviso)' : 'var(--texto2)'};">${ant ? '⚠️ Anticipadas (menos de 1 año de servicio)' : (n.observacion || '—')}</span>
+      <button class="btn btn-danger btn-sm" onclick="eliminarNovedad('${n.id}')" title="Eliminar"><i class="ti ti-trash"></i></button>
+    </div>`;
+  }).join('') : '<div style="color:var(--texto3);font-size:14.5px;padding:6px 0;">Sin vacaciones registradas en este contrato</div>';
+  const rid = s.rut.replace(/\W/g, '');
+  return filas + `<div class="vac-prog">Feriado progresivo (Art. 68 CT):
+      <input type="number" class="f-input" id="vac-prog-${rid}" min="0" step="1" value="${s.dias_progresivo}">
+      días adicionales <button class="btn btn-secondary btn-sm" onclick="guardarProgresivoVacaciones('${s.rut}')">Guardar</button>
+      <span class="tf-rut">1 día extra por cada 3 años nuevos con el mismo empleador, sobre 10 años cotizados.</span></div>`;
+}
+
+function _vacListaActual(){
+  const empresaId = document.getElementById('vac-empresa-selector')?.value || '';
+  const q = typeof _normBusqTrab === 'function' ? _normBusqTrab(document.getElementById('vac-buscar')?.value) : '';
+  const qRut = q.replace(/[.\-\s]/g, '');
+  let lista = trabajadores.filter(t => t.estado === 'activo');
+  if(empresaId) lista = lista.filter(t => t.empresa_propia_id === empresaId);
+  if(q) lista = lista.filter(t => _normBusqTrab(t.nombre).includes(q) || (/^[0-9k]+$/.test(qRut) && String(t.rut || '').replace(/[.\-\s]/g, '').toLowerCase().includes(qRut)));
+  let saldos = lista.map(t => calcularSaldoVacaciones(t.rut)).filter(s => !s.error);
+  if(_vacFiltro === 'mes')  saldos = saldos.filter(s => _vacEnMes(s.rut, s.fecha_ingreso));
+  if(_vacFiltro === 'alto') saldos = saldos.filter(s => s.dias_saldo > 20);
+  return saldos;
+}
+
 function renderVacaciones(){
   const selE = document.getElementById('vac-empresa-selector');
   if(selE?.options[0]) selE.options[0].text = 'Todas';
@@ -307,13 +373,22 @@ function renderVacaciones(){
   if(q) lista = lista.filter(t => (typeof _normBusqTrab === 'function' ? _normBusqTrab(t.nombre) : (t.nombre||'').toLowerCase()).includes(q)
     || (/^[0-9k]+$/.test(qRut) && String(t.rut || '').replace(/[.\-\s]/g, '').toLowerCase().includes(qRut)));
 
-  const saldos = lista.map(t => calcularSaldoVacaciones(t.rut)).filter(s => !s.error);
+  const todos = lista.map(t => calcularSaldoVacaciones(t.rut)).filter(s => !s.error);
+  _renderKPIsVacaciones(todos);
 
-  _renderKPIsVacaciones(saldos);
+  let saldos = todos;
+  if(_vacFiltro === 'mes')  saldos = todos.filter(s => _vacEnMes(s.rut, s.fecha_ingreso));
+  if(_vacFiltro === 'alto') saldos = todos.filter(s => s.dias_saldo > 20);
+  const aviso = document.getElementById('vac-aviso-tarjeta');
+  if(aviso){
+    const nom = { mes: 'Con vacaciones este mes', alto: 'Con saldo alto (más de 20 días)' }[_vacFiltro];
+    aviso.style.display = nom ? 'flex' : 'none';
+    aviso.innerHTML = nom ? `<span>Mostrando solo: <strong>${nom}</strong></span><button type="button" class="ce-limpiar" onclick="_vacTarjeta('${_vacFiltro}')">Ver todos</button>` : '';
+  }
 
   if(!saldos.length){
     tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:28px;color:var(--texto3);">
-      ${q || empresaId ? '🔍 Sin resultados para los filtros' : 'Sin trabajadores para mostrar'}</td></tr>`;
+      ${q || empresaId || _vacFiltro ? '🔍 Sin resultados para los filtros' : 'Sin trabajadores para mostrar'}</td></tr>`;
     return;
   }
 
@@ -321,61 +396,59 @@ function renderVacaciones(){
     const alerta = s.dias_saldo > 20; // acumulación excesiva — riesgo de fiscalización DT
     const tV = trabajadores.find(x => x.rut === s.rut);
     const epV = typeof getEmpresaEmpleadora === 'function' ? getEmpresaEmpleadora(tV?.empresa_propia_id) : null;
-    return `<tr>
+    const rid = s.rut.replace(/\W/g, '');
+    const abierto = _vacAbierto === s.rut;
+    return `<tr id="fila-vac-${rid}">
       <td class="wrap-ok" style="min-width:150px;"><div style="font-size:14.5px;font-weight:700;">${s.nombre}</div><div class="tf-rut">${s.rut}</div></td>
       <td class="wrap-ok" style="font-size:13.5px;min-width:110px;">${epV?.razon_social || epV?.nombre || '—'}</td>
       <td style="font-size:13.5px;">${fmtFecha(s.fecha_ingreso)}</td>
       <td style="font-size:13.5px;text-align:center;">${_fmtAntiguedad(s.antiguedad_meses)}</td>
-      <td style="font-size:13.5px;text-align:center;">${s.dias_devengados_total}</td>
-      <td style="font-size:13.5px;text-align:center;">${s.dias_tomados}</td>
+      <td style="font-size:13.5px;text-align:center;">${_fmtDiasVac(s.dias_devengados_total)}</td>
+      <td style="font-size:13.5px;text-align:center;">${_fmtDiasVac(s.dias_tomados)}</td>
       <td style="font-size:14.5px;text-align:center;font-weight:700;${alerta?'color:var(--t-peligro);':'color:var(--t-ok);'}">
-        ${s.dias_saldo} ${alerta ? '<i class="ti ti-alert-triangle" title="Saldo alto — riesgo de fiscalización"></i>' : ''}
+        ${_fmtDiasVac(s.dias_saldo)} ${alerta ? '<i class="ti ti-alert-triangle" title="Saldo alto — riesgo de fiscalización"></i>' : ''}
       </td>
       <td style="white-space:nowrap;">
-        <button class="btn btn-secondary btn-sm" onclick="_abrirAjusteProgresivo('${s.rut}')" title="Ajuste feriado progresivo">
-          <i class="ti ti-adjustments"></i>
-        </button>
-        <button class="btn btn-secondary btn-sm" onclick="imprimirCertificadoVacaciones('${s.rut}')" title="Certificado de saldo">
-          <i class="ti ti-printer"></i>
-        </button>
+        <button class="btn btn-secondary btn-sm" onclick="imprimirCertificadoVacaciones('${s.rut}')" title="Certificado de saldo"><i class="ti ti-printer"></i> Certificado</button>
+        <button class="btn btn-secondary btn-sm" onclick="toggleDetalleVacaciones('${s.rut}')"><i class="ti ti-chevron-${abierto ? 'up' : 'down'}"></i> ${abierto ? 'Cerrar' : 'Revisar'}</button>
       </td>
-    </tr>`;
+    </tr>
+    <tr id="detalle-vac-${rid}" style="display:${abierto ? '' : 'none'};"><td colspan="8" style="padding:0;background:var(--gris-bg);"><div style="padding:12px 18px;">${abierto ? _htmlDetalleVacaciones(s) : ''}</div></td></tr>`;
   }).join('');
 }
 
 function _renderKPIsVacaciones(saldos){
-  const setKPI = (id,v) => { const el=document.getElementById(id); if(el) el.textContent=v; };
-  setKPI('vac-kpi-trab',   saldos.length);
-  setKPI('vac-kpi-saldo-total', saldos.reduce((s,x)=>s+x.dias_saldo,0).toFixed(1));
-  setKPI('vac-kpi-alerta', saldos.filter(x=>x.dias_saldo>20).length);
-  const montoTotal = saldos.reduce((s,x)=>s+x.monto_saldo_pendiente,0);
-  setKPI('vac-kpi-provision', '$'+Math.round(montoTotal).toLocaleString('es-CL'));
+  const wrap = document.getElementById('vac-kpis-wrap');
+  if(!wrap) return;
+  const total = saldos.reduce((s, x) => s + x.dias_saldo, 0);
+  const enMes = saldos.filter(x => _vacEnMes(x.rut, x.fecha_ingreso)).length;
+  const altos = saldos.filter(x => x.dias_saldo > 20).length;
+  const monto = saldos.reduce((s, x) => s + x.monto_saldo_pendiente, 0);
+  const fijo = (l, v, sub, c) => `<div class="kpi"><div class="kpi-label">${l}</div><div class="kpi-value" style="color:${c};">${v}</div><div class="kpi-sub">${sub}</div></div>`;
+  const filtro = (k, l, v, sub, c) => `<button type="button" class="kpi kpi-filtro${_vacFiltro === k ? ' on' : ''}" onclick="_vacTarjeta('${k}')" title="${_vacFiltro === k ? 'Quitar filtro' : 'Ver solo estos'}"><div class="kpi-label">${l}</div><div class="kpi-value" style="color:${c};">${v}</div><div class="kpi-sub">${sub}</div></button>`;
+  wrap.innerHTML = fijo('Trabajadores', saldos.length, 'activos', 'var(--t-acento)')
+    + fijo('Saldo total', total.toLocaleString('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }), 'días hábiles pendientes', 'var(--t-ok)')
+    + filtro('mes', 'Con vacaciones este mes', enMes, 'trabajadores', 'var(--t-acento)')
+    + filtro('alto', 'Con saldo alto', altos, 'más de 20 días', 'var(--t-peligro)')
+    + fijo('Provisión', '$' + Math.round(monto).toLocaleString('es-CL'), 'si se finiquita hoy', 'var(--t-aviso)');
 }
 
 /* ── AJUSTE MANUAL DE FERIADO PROGRESIVO (Art. 68 CT) ───── */
-function _abrirAjusteProgresivo(rut){
-  const t = trabajadores.find(x => x.rut === rut);
-  if(!t) return;
-  const actual = getDiasProgresivoManual(rut);
-  const nuevo = prompt(
-    `Días adicionales por feriado progresivo (Art. 68 CT) para ${t.nombre}.\n` +
-    `Corresponde a 1 día extra por cada 3 nuevos años trabajados para el mismo empleador, sobre los primeros 10 años.\n` +
-    `Valor actual: ${actual}`, actual
-  );
-  if(nuevo === null) return;
-  const dias = parseFloat(nuevo);
-  if(isNaN(dias) || dias < 0){ toast('⚠️ Ingresa un número válido', 'error'); return; }
+function guardarProgresivoVacaciones(rut){
+  const el = document.getElementById('vac-prog-' + rut.replace(/\W/g, ''));
+  const dias = parseFloat(String(el?.value ?? '').replace(',', '.'));
+  if(isNaN(dias) || dias < 0){ toast('⚠️ Ingresa un número válido (0 o más)', 'error'); return; }
   setDiasProgresivoManual(rut, dias);
-  toast('✅ Ajuste guardado', 'exito');
+  toast('✅ Feriado progresivo guardado', 'exito');
   renderVacaciones();
 }
+/* Compatibilidad: el botón antiguo abría una ventanita; ahora abre "Revisar" */
+function _abrirAjusteProgresivo(rut){ _vacAbierto = rut; renderVacaciones(); }
 
 /* ── EXPORTAR EXCEL ──────────────────────────────────────── */
 function exportarVacacionesExcel(){
-  const empresaId = document.getElementById('vac-empresa-selector')?.value || '';
-  let lista = trabajadores.filter(t => t.estado === 'activo');
-  if(empresaId) lista = lista.filter(t => t.empresa_propia_id === empresaId);
-  const saldos = lista.map(t => calcularSaldoVacaciones(t.rut)).filter(s => !s.error);
+  // Exporta lo que se ve en pantalla (empresa, buscador y tarjeta elegida)
+  const saldos = _vacListaActual();
   if(!saldos.length){ toast('⚠️ Sin datos para exportar', 'error'); return; }
 
   const rows = saldos.map(s => ({
@@ -432,16 +505,16 @@ function imprimirCertificadoVacaciones(rut){
       <tr><td>Trabajador</td><td>${s.nombre}</td></tr>
       <tr><td>RUT</td><td>${s.rut}</td></tr>
       <tr><td>Fecha de ingreso</td><td>${fmtFecha(s.fecha_ingreso)}</td></tr>
-      <tr><td>Antigüedad</td><td>${s.antiguedad_anios} años (${s.antiguedad_meses} meses)</td></tr>
-      <tr><td>Días devengados (1,25 día hábil/mes — Art. 67 CT)</td><td>${s.dias_devengados_base}</td></tr>
-      <tr><td>Días adicionales feriado progresivo (Art. 68 CT)</td><td>${s.dias_progresivo}</td></tr>
-      <tr><td>Total días devengados</td><td>${s.dias_devengados_total}</td></tr>
-      <tr><td>Días ya tomados</td><td>${s.dias_tomados}</td></tr>
-      <tr class="destacado"><td>Saldo pendiente</td><td>${s.dias_saldo} días</td></tr>
+      <tr><td>Antigüedad</td><td>${_fmtDiasVac(s.antiguedad_anios)} años (${s.antiguedad_meses} meses)</td></tr>
+      <tr><td>Días devengados (1,25 día hábil/mes — Art. 67 CT)</td><td>${_fmtDiasVac(s.dias_devengados_base)}</td></tr>
+      <tr><td>Días adicionales feriado progresivo (Art. 68 CT)</td><td>${_fmtDiasVac(s.dias_progresivo)}</td></tr>
+      <tr><td>Total días devengados</td><td>${_fmtDiasVac(s.dias_devengados_total)}</td></tr>
+      <tr><td>Días ya tomados</td><td>${_fmtDiasVac(s.dias_tomados)}</td></tr>
+      <tr class="destacado"><td>Saldo pendiente</td><td>${_fmtDiasVac(s.dias_saldo)} días</td></tr>
       <tr><td>Sueldo base</td><td>$${s.sueldo_base.toLocaleString('es-CL')}</td></tr>
       <tr><td>Promedio remuneraciones variables (últimos ${s.meses_promedio.length||0} mes(es) trabajados — Art. 71 CT)</td><td>$${s.promedio_variables.toLocaleString('es-CL')}</td></tr>
       <tr><td>Valor día ((sueldo + promedio variables) / 30)</td><td>$${s.valor_dia_habil.toLocaleString('es-CL')}</td></tr>
-      <tr><td>Días a pagar si termina hoy (hábiles + sáb., dom. y festivos — Art. 73 CT)</td><td>${s.dias_corridos_pago}</td></tr>
+      <tr><td>Días a pagar si termina hoy (hábiles + sáb., dom. y festivos — Art. 73 CT)</td><td>${_fmtDiasVac(s.dias_corridos_pago)}</td></tr>
       <tr class="destacado"><td>Provisión estimada</td><td>$${s.monto_saldo_pendiente.toLocaleString('es-CL')}</td></tr>
     </table>
     <div class="firma">Firma empleador</div>

@@ -361,7 +361,7 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "📋",
         "titulo": "Paso a paso",
-        "contenido": "<ul><li>Busca por nombre o RUT, o filtra por empresa.</li><li><strong>Registrar vacaciones</strong> abre la ventana de registro con el motivo Vacaciones ya elegido.</li><li><strong>Descargar Excel</strong> exporta el saldo de todos.</li></ul>"
+        "contenido": "<ul><li>Busca por nombre o RUT, o filtra por empresa. Las tarjetas <strong>Con vacaciones este mes</strong> y <strong>Con saldo alto</strong> filtran la lista.</li><li><strong>Registrar vacaciones</strong> abre la ventana de registro con el motivo Vacaciones ya elegido. Si el trabajador tiene menos de 1 año de servicio, el sistema avisa que son <strong>anticipadas</strong> (de común acuerdo, Art. 67).</li><li><strong>Revisar</strong> muestra las vacaciones tomadas en el contrato (con botón para eliminar) y el ajuste de feriado progresivo (Art. 68).</li><li><strong>Certificado</strong> imprime el saldo; <strong>Descargar Excel</strong> exporta lo que ves en pantalla.</li></ul>"
       },
       {
         "icono": "🔗",

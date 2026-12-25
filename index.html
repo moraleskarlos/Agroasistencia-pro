@@ -1332,12 +1332,7 @@
           </div>
         </div>
         <div id="panel-rem-vacaciones">
-          <div class="kpi-grid" style="margin-bottom:16px;">
-            <div class="kpi azul"><div class="kpi-label">Trabajadores</div><div class="kpi-value" id="vac-kpi-trab">0</div><div class="kpi-sub">activos</div></div>
-            <div class="kpi verde"><div class="kpi-label">Saldo total</div><div class="kpi-value" id="vac-kpi-saldo-total" style="font-size:18px;">0</div><div class="kpi-sub">días pendientes</div></div>
-            <div class="kpi rojo"><div class="kpi-label">Con saldo alto</div><div class="kpi-value" id="vac-kpi-alerta">0</div><div class="kpi-sub">&gt; 20 días</div></div>
-            <div class="kpi amarillo"><div class="kpi-label">Provisión</div><div class="kpi-value" id="vac-kpi-provision" style="font-size:18px;">$0</div><div class="kpi-sub">estimada</div></div>
-          </div>
+          <div class="kpi-grid" id="vac-kpis-wrap"></div>
 
           <div class="card">
             <div class="tf-cabecera">
@@ -1351,8 +1346,10 @@
               <div class="tf-buscar"><i class="ti ti-search"></i><input type="text" class="f-input" id="vac-buscar" placeholder="Busca por nombre o RUT (con o sin puntos y guion)…" oninput="renderVacaciones()" autocomplete="off"></div>
               <div class="tf-fila">
                 <label class="tf-chip">Empresa: <select id="vac-empresa-selector" onchange="renderVacaciones()"><option value="">Todas</option></select></label>
+                <button type="button" class="ce-limpiar tf-limpiar" onclick="limpiarFiltrosVacaciones()">Limpiar filtros</button>
               </div>
             </div>
+            <div class="tf-seleccion" id="vac-aviso-tarjeta" style="display:none;"></div>
             <div class="tabla-wrap">
               <table class="tabla tabla-trab">
                 <thead><tr>
