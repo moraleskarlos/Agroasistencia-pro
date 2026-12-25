@@ -1113,14 +1113,16 @@ function _generarHTMLLiquidacion(liq, guardada){
   const fCorta = l => l.length ? ` (${_fechasLiq(l)})` : '';
   // ✅ H7 — si hubo anexo de sueldo a mitad de mes, se muestra el prorrateo
   const tramosTxt = (liq.sueldo_tramos || []).filter(t => t.dias > 0).map(t => `${t.dias} días × ${m(Math.round(t.monto/30))}`).join(' + ');
-  const habImp = [[tramosTxt ? `Sueldo base (${tramosTxt})` : 'Sueldo base', m(liq.sueldo_base)]];
-  if((liq.descuento_fuera_contrato || 0) > 0) habImp.push([`Días sin contrato en el mes (${liq.dias_fuera_contrato} × ${m(valorDia)})`, '-' + m(liq.descuento_fuera_contrato)]);
-  if(liq.descuento_ausencias > 0) habImp.push([`Inasistencia ${liq.dias_ausencia} día${liq.dias_ausencia!==1?'s':''}${fCorta([...faltas, ...sinGoce])}`, '-' + m(liq.descuento_ausencias)]);
+  // ✅ dic 2026 — el sueldo va en UNA línea con los días pagados (Art. 54:
+  // monto pagado y forma como se determinó). Los días antes del ingreso,
+  // las faltas y la licencia ya no aparecen como descuentos: los días de
+  // inasistencia y de licencia se informan con sus fechas en la ficha.
+  const sueldoDias = (liq.sueldo_proporcional || 0) + (liq.descuento_permiso_horas || 0);
+  const habImp = [[tramosTxt ? `Sueldo base (${tramosTxt})` : (diasTrab >= 30 ? 'Sueldo base (30 días)' : `Sueldo proporcional (${diasTrab} de 30 días)`), m(tramosTxt ? liq.sueldo_base : sueldoDias)]];
+  if(tramosTxt && sueldoDias !== liq.sueldo_base) habImp[0] = [`Sueldo proporcional (${diasTrab} de 30 días; ${tramosTxt})`, m(sueldoDias)];
   if((liq.descuento_permiso_horas || 0) > 0) habImp.push([`Permiso sin goce por horas (${String(liq.horas_permiso_sin_goce).replace('.', ',')} h)`, '-' + m(liq.descuento_permiso_horas)]);
-  if(liq.descuento_licencia > 0){
-    const dl = (liq.dias_a_descontar||0) - (liq.dias_ausencia||0) - (liq.dias_fuera_contrato||0);
-    habImp.push([`Licencia médica ${dl} día${dl!==1?'s':''}${fCorta(licencia)}`, '-' + m(liq.descuento_licencia)]);
-  }
+  const nInasist = faltas.length + sinGoce.length || (liq.dias_ausencia || 0);
+  const nLic = (liq.dias_a_descontar||0) - (liq.dias_ausencia||0) - (liq.dias_fuera_contrato||0);
   (liq.haberes_variables || []).filter(h => h.imponible !== false).forEach(h => habImp.push([esc(_labelHaber(h.tipo)), m(h.monto)]));
   (liq.horas_extra || []).forEach(h => habImp.push([`Horas extra ${String(h.horas).replace('.',',')} h ${h.recargo} (${(h.fecha||'').slice(8,10)}/${(h.fecha||'').slice(5,7)})`, m(h.monto_imponible)]));
   if((liq.gratificacion || 0) > 0) habImp.push([`Gratificación legal (Art. 50, 25%${liq.gratificacion_tope && liq.gratificacion >= liq.gratificacion_tope ? ', con tope' : ''})`, m(liq.gratificacion)]);
@@ -1136,8 +1138,9 @@ function _generarHTMLLiquidacion(liq, guardada){
     [`Cotiz. previsional obligatoria (${String(liq.pct_afp_trab).replace('.',',')}%)`, m(liq.monto_afp)],
     [`Cotiz. salud obligatoria (7%)`, m(liq.monto_salud)],
     ...((liq.monto_salud_adicional || 0) > 0 ? [[`Cotiz. salud adicional (plan ${String(liq.plan_isapre_uf).replace('.',',')} UF)`, m(liq.monto_salud_adicional)]] : []),
-    [`Seguro cesantía${liq.monto_afc_trab > 0 ? ' (0,6%)' : ' (0%, cargo empleador)'}`, m(liq.monto_afc_trab)],
-    ['Impuesto único', m(liq.iusc)],
+    // ✅ dic 2026 — seguro de cesantía e impuesto solo si hay monto (un $0 no es una deducción)
+    ...((liq.monto_afc_trab || 0) > 0 ? [['Seguro cesantía (0,6%)', m(liq.monto_afc_trab)]] : []),
+    ...((liq.iusc || 0) > 0 ? [['Impuesto único', m(liq.iusc)]] : []),
   ];
   const otros = (liq.descuentos_adicionales || []).map(d => {
     const nom = (d.tipo === 'otro' && d.observacion) ? 'Descuento: ' + esc(d.observacion) : esc(_labelDescuento(d.tipo));
@@ -1192,19 +1195,21 @@ function _generarHTMLLiquidacion(liq, guardada){
       <div><b>Inicio Contrato:</b> ${fLarga(liq.fecha_inicio_contrato)}</div>
       <div><b>Salud:</b> ${esc(liq.sistema_salud || 'Fonasa')}</div>
       <div><b>Cargo:</b> ${esc(cont.funcion_cargo || t.funcion_cargo || '—')}</div>
-      <div><b>Días Trabajados:</b> ${diasTrab} días</div>
+      <div><b>Días Trabajados:</b> ${diasTrab >= 30 ? '30 días' : `${diasTrab} de 30`}</div>
       <div><b>UF:</b> ${ind?.uf ? '$ ' + ind.uf.toLocaleString('es-CL',{minimumFractionDigits:2}) : '—'}</div>
+      ${nInasist > 0 ? `<div style="grid-column:2 / span 2;"><b>Días de inasistencia:</b> ${nInasist}${fCorta([...faltas, ...sinGoce])}</div>` : ''}
+      ${nLic > 0 ? `<div style="grid-column:2 / span 2;"><b>Días de licencia médica:</b> ${nLic}${fCorta(licencia)}</div>` : ''}
     </div>
-    <div style="font-size:12.5px;"><b>Sueldo Base:</b> ${m(liq.sueldo_base)}${cont.horas_semanales ? ` &nbsp;·&nbsp; <b>Jornada:</b> ${cont.horas_semanales} horas semanales` : ''}</div>
+    <div style="font-size:12.5px;"><b>Sueldo base pactado:</b> ${m(liq.sueldo_base)}${cont.horas_semanales ? ` &nbsp;·&nbsp; <b>Jornada:</b> ${cont.horas_semanales} horas semanales` : ''}</div>
 
     <div class="lq-cols">
       <div>
         ${bloque('Haberes imponibles', m(liq.total_haberes_imponibles), habImp)}
-        ${bloque('Haberes no imponibles', m(liq.total_haberes_no_imponibles), habNoImp)}
+        ${habNoImp.length ? bloque('Haberes no imponibles', m(liq.total_haberes_no_imponibles), habNoImp) : ''}
       </div>
       <div>
         ${bloque('Descuentos legales', m((liq.total_prev_trab || 0) + (liq.iusc || 0)), descLeg)}
-        ${bloque('Otros descuentos', m(liq.total_desc_adicionales || 0), otros)}
+        ${otros.length ? bloque('Otros descuentos', m(liq.total_desc_adicionales || 0), otros) : ''}
       </div>
     </div>
 
