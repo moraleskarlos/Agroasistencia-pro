@@ -1442,99 +1442,34 @@
           </div>
         </div>
 
-        <div class="kpi-grid" id="descuentos-kpis-wrap">
-          <div class="kpi rojo" id="gl-kpi-descuentos"><div class="kpi-label">Descuentos</div><div class="kpi-value">$0</div><div class="kpi-sub">total período</div></div>
-          <div class="kpi" id="gl-kpi-des-trabajadores"><div class="kpi-label">Trabajadores</div><div class="kpi-value">0</div><div class="kpi-sub">con descuento</div></div>
-          <div class="kpi" id="gl-kpi-des-cuotas"><div class="kpi-label">Cuotas activas</div><div class="kpi-value">0</div><div class="kpi-sub">en curso</div></div>
-          <div class="kpi amarillo" id="gl-kpi-des-saldo"><div class="kpi-label">Saldo pendiente</div><div class="kpi-value">$0</div><div class="kpi-sub">por cobrar</div></div>
-        </div>
+        <div class="kpi-grid" id="descuentos-kpis-wrap"></div>
 
+        <!-- Dic 2026 — rediseño (opción B): tarjetas que filtran, mes ‹ ›,
+             buscador grande y registro en ventana. -->
         <div id="panel-gl-descuentos">
-          <!-- BLOQUE 1 — Registrar -->
-          <div class="card" style="margin-bottom:14px;max-width:900px;">
-            <div class="card-title card-title-oscuro" style="justify-content:space-between;">
-              <span><i class="ti ti-plus"></i> Registrar Descuento</span>
-              <button class="btn btn-primary btn-sm" onclick="toggleFormDescuento()"><i class="ti ti-plus"></i> Registrar Descuento</button>
+          <div class="aus-barra">
+            <div class="plan-mes">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="moverMesDescuentos(-1)" aria-label="Mes anterior">‹</button>
+              <b id="des-mes-label">—</b>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="moverMesDescuentos(1)" aria-label="Mes siguiente">›</button>
+              <input type="month" id="des-mes" style="display:none;">
             </div>
-            <div id="gl-des-form-wrap" style="display:none;background:var(--gris-bg);border-radius:var(--radius);padding:16px;">
-              <form id="form-descuento" onsubmit="event.preventDefault();guardarDescuento();">
-                <div class="form-grid" style="margin-bottom:10px;">
-                  <div class="form-group"><label>Empresa</label>
-                    <select id="gl-des-reg-empresa"><option value="">— Seleccionar empresa —</option></select></div>
-                  <div class="form-group" style="position:relative;"><label>Trabajador</label>
-                    <input type="text" id="gl-des-reg-trabajador-input" placeholder="Buscar por nombre o RUT..." autocomplete="off">
-                    <input type="hidden" id="gl-des-reg-trabajador">
-                    <div id="gl-des-reg-trabajador-dropdown" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:20;background:var(--blanco);border:1px solid var(--borde);border-radius:var(--radius);max-height:220px;overflow-y:auto;box-shadow:0 4px 12px rgba(0,0,0,0.10);"></div>
-                  </div>
-                  <div class="form-group"><label>Tipo de descuento</label>
-                    <select id="gl-des-tipo">
-                      <option value="">— Seleccionar —</option>
-                      <option value="anticipo">💸 Anticipo</option>
-                      <option value="prestamo">🏦 Préstamo</option>
-                      <option value="caja_compensacion">🏢 Caja de Compensación</option>
-                      <option value="retencion_judicial">⚖️ Retención judicial</option>
-                      <option value="otro">📋 Otro</option>
-                    </select></div>
-                  <div class="form-group"><label>Monto total ($)</label>
-                    <input type="number" id="gl-des-monto" class="campo-corto" placeholder="0" min="0"></div>
-                  <div class="form-group"><label>N° de cuotas</label>
-                    <input type="number" id="gl-des-cuotas" class="campo-corto" placeholder="1" min="1" value="1"></div>
-                  <div class="form-group"><label>Fecha</label>
-                    <input type="date" id="gl-des-fecha" class="campo-fecha" onchange="onCambioFechaDescuento()" title="Día del anticipo o de la firma del acuerdo"></div>
-                  <div class="form-group"><label>Mes correspondiente</label>
-                    <input type="month" id="gl-des-mes" class="campo-fecha"></div>
-                  <div class="form-group full"><label>Observación</label>
-                    <input type="text" id="gl-des-obs" placeholder="Ej: Anticipo quincena, préstamo aprobado el..."></div>
-                </div>
-                <p style="font-size:13.5px;color:var(--texto2);margin:0 0 10px;">Si son varias cuotas, se generará una por mes automáticamente a partir del mes que elijas arriba.</p>
-                <div style="display:flex;gap:8px;">
-                  <button type="submit" class="btn btn-primary btn-sm"><i class="ti ti-check"></i> Guardar</button>
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="toggleFormDescuento()">Cancelar</button>
-                </div>
-              </form>
-            </div>
+            <button class="btn btn-primary" onclick="abrirModalDescuento()"><i class="ti ti-plus"></i> Registrar descuento</button>
           </div>
-
-          <!-- BLOQUE 2 — Resumen (filtros + tabla, una sola card) -->
           <div class="card">
-            <div class="card-title card-title-oscuro"><i class="ti ti-minus-vertical"></i> Descuentos del período</div>
-            <div class="form-grid" style="grid-template-columns:160px 1fr 1fr 1fr 1fr;margin-bottom:14px;">
-              <div class="form-group"><label>Mes</label>
-                <input type="month" id="gl-des-rev-mes" class="campo-fecha"></div>
-              <div class="form-group"><label>Fecha exacta</label>
-                <div style="display:flex;gap:4px;">
-                  <input type="date" id="gl-des-rev-fecha" class="campo-fecha" onchange="renderDescuentos(); _renderKPIsGL();">
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="limpiarFiltroFechaDescuento()" title="Limpiar fecha">✕</button>
-                </div>
+            <div class="tf-filtros">
+              <div class="tf-buscar"><i class="ti ti-search"></i><input type="text" class="f-input" id="des-buscar" placeholder="Busca por nombre o RUT (con o sin puntos y guion)…" oninput="renderDescuentos()" autocomplete="off"></div>
+              <div class="tf-fila">
+                <label class="tf-chip">Empresa: <select id="des-empresa" onchange="_renderDescuentosTodo()"><option value="">Todas</option></select></label>
+                <label class="tf-chip">Tipo: <select id="des-tipo" onchange="renderDescuentos()"><option value="">Todos</option></select></label>
+                <button type="button" class="ce-limpiar tf-limpiar" onclick="limpiarFiltrosDescuentos()">Limpiar filtros</button>
               </div>
-              <div class="form-group"><label>Empresa</label>
-                <div style="display:flex;gap:4px;">
-                  <select id="gl-des-rev-empresa" style="flex:1;"><option value="">Todas las Empresas</option></select>
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="limpiarFiltroEmpresaDescuento()" title="Limpiar empresa">✕</button>
-                </div>
-              </div>
-              <div class="form-group" style="position:relative;"><label>Trabajador</label>
-                <div style="display:flex;gap:4px;">
-                  <input type="text" id="gl-des-rev-trabajador-input" placeholder="Buscar por nombre o RUT (todos por defecto)" autocomplete="off" style="flex:1;">
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="limpiarFiltroTrabajadorDescuento()" title="Limpiar trabajador">✕</button>
-                </div>
-                <input type="hidden" id="gl-des-rev-trabajador">
-                <div id="gl-des-rev-trabajador-dropdown" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:20;background:var(--blanco);border:1px solid var(--borde);border-radius:var(--radius);max-height:220px;overflow-y:auto;box-shadow:0 4px 12px rgba(0,0,0,0.10);"></div>
-              </div>
-              <div class="form-group"><label>Tipo de Descuento</label>
-                <select id="gl-des-rev-tipo">
-                  <option value="">Todos los tipos</option>
-                  <option value="anticipo">💸 Anticipo</option>
-                  <option value="prestamo">🏦 Préstamo</option>
-                  <option value="caja_compensacion">🏢 Caja de Compensación</option>
-                  <option value="retencion_judicial">⚖️ Retención judicial</option>
-                  <option value="otro">📋 Otro</option>
-                </select></div>
             </div>
+            <div class="tf-seleccion" id="des-aviso-tarjeta" style="display:none;"></div>
             <div class="tabla-wrap">
-              <table class="tabla" style="min-width:900px;">
-                <thead><tr><th>Trabajador</th><th>Tipo</th><th>Fecha</th><th>Monto Total</th><th>Monto Cuota</th><th style="text-align:center;">N° Cuota</th><th>Saldo Restante</th><th>Observación</th><th></th></tr></thead>
-                <tbody id="tbody-descuentos"><tr><td colspan="9" style="text-align:center;padding:28px;color:var(--texto3);">Cargando...</td></tr></tbody>
+              <table class="tabla tabla-trab">
+                <thead><tr><th>Trabajador</th><th>Tipo</th><th>Fecha</th><th style="text-align:right;">Este mes</th><th style="text-align:center;">Cuota</th><th style="text-align:right;">Saldo</th><th></th></tr></thead>
+                <tbody id="tbody-descuentos"></tbody>
               </table>
             </div>
           </div>
@@ -2691,6 +2626,7 @@
   <script src="js/indicadores.js"></script>
   <script src="js/gestion-laboral.js"></script>
   <script src="js/bonos.js"></script>
+  <script src="js/descuentos.js"></script>
   <script src="js/previred.js"></script>
   <script src="js/centralizacion.js"></script>
   <script src="js/vacaciones.js"></script>

@@ -360,6 +360,7 @@ function verDatosFueraDePeriodo(rut, periodo){
 
   irA(destino.pagina);
   if(destino.pagina === 'bonos'){ setTimeout(() => { if(typeof _bonIrA === 'function') _bonIrA(destino.tab, destino.periodo, rut); }, 150); return; }
+  if(destino.pagina === 'descuentos'){ setTimeout(() => { if(typeof _desIrA === 'function') _desIrA(destino.periodo, rut); }, 150); return; }
   setTimeout(() => {
 
     const mesSel = document.getElementById(`gl-${destino.prefix}-rev-mes`);
@@ -1180,7 +1181,7 @@ function _labelDescuento(tipo){
   const map = {
     anticipo:'Anticipo', prestamo:'Préstamo',
     caja_compensacion:'Caja de Compensación', cuota_sindical:'Cuota sindical',
-    retencion_judicial:'Retención judicial', otro:'Descuento',
+    retencion_judicial:'Retención judicial', herramientas:'Pérdida o daño de herramientas', casino:'Casino o alimentación', otro:'Descuento',
   };
   return map[tipo] || tipo;
 }

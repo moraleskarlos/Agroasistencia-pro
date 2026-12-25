@@ -56,8 +56,7 @@ function initDescuentos(){
   cargarGestionLaboral();
   _poblarSelectsGL();
   _initBuscadoresGL();
-  renderDescuentos();
-  _renderKPIsGL();
+  _renderDescuentosTodo();
 }
 
 /* Compatibilidad: antes Ausencias tenía 2 pestañas. Vacaciones ahora es
@@ -129,8 +128,8 @@ let _buscadoresGLIniciados = false;
 function _initBuscadoresGL(){
   if(_buscadoresGLIniciados) return;
   _buscadoresGLIniciados = true;
-  const renders = { nov: renderNovedades, des: renderDescuentos };
-  ['nov','des'].forEach(prefix => {
+  const renders = { nov: renderNovedades };
+  ['nov'].forEach(prefix => {
     _buscadoresGL[prefix+'-rev'] = initBuscadorTrabajador({
       inputId:    `gl-${prefix}-rev-trabajador-input`,
       dropdownId: `gl-${prefix}-rev-trabajador-dropdown`,
@@ -162,23 +161,7 @@ function _renderKPIsGL(){
 
   if(document.getElementById('bonos-kpis-wrap') && typeof _renderKPIsBonos === 'function') _renderKPIsBonos();
 
-  const mesDes      = document.getElementById('gl-des-rev-mes')?.value || '';
-  const mandanteDes = document.getElementById('gl-des-rev-empresa')?.value || '';
-  const rutsDes     = _rutsFiltrados(mandanteDes);
-  const fechaDes    = document.getElementById('gl-des-rev-fecha')?.value || '';
-  let   desPer      = descuentos.filter(d => d.periodo === mesDes && rutsDes.includes(d.trabajador_rut));
-  if(fechaDes) desPer = desPer.filter(d => d.fecha === fechaDes);
-  const totalDes    = desPer.reduce((s,d) => s + (parseFloat(d.monto)||0), 0);
-  const trabDes     = new Set(desPer.map(d => d.trabajador_rut)).size;
-  // Con el modelo de "una cuota por mes", cada registro que aparece en el
-  // período YA es una cuota activa de ese mes — no hace falta comparar
-  // contra un contador de pagadas.
-  const cuotasAct   = desPer.length;
-  const saldoTotal  = desPer.reduce((s,d) => s + Math.max(0, parseFloat(d.monto_total||0) - (parseFloat(d.monto||0) * (d.numero_cuota||1))), 0);
-  _setKPI('gl-kpi-descuentos',      '$'+totalDes.toLocaleString('es-CL'), 'descuentos período');
-  _setKPI('gl-kpi-des-trabajadores', trabDes,                             'trabajadores');
-  _setKPI('gl-kpi-des-cuotas',       cuotasAct,                           'cuotas activas');
-  _setKPI('gl-kpi-des-saldo',        '$'+saldoTotal.toLocaleString('es-CL'), 'saldo pendiente');
+  if(document.getElementById('descuentos-kpis-wrap') && typeof _renderKPIsDescuentos === 'function') _renderKPIsDescuentos();
 
 }
 
@@ -919,70 +902,7 @@ function _errorFechaFueraDeContrato(rut, fecha){
   return null;
 }
 
-/* ════════════════════════════════════════════════════════
-   TAB 3 — DESCUENTOS
-   ════════════════════════════════════════════════════════ */
-function renderDescuentos(){
-  const periodo    = document.getElementById('gl-des-rev-mes')?.value || '';
-  const mandante   = document.getElementById('gl-des-rev-empresa')?.value || '';
-  const filtroTrab = document.getElementById('gl-des-rev-trabajador')?.value || '';
-  const filtroTipo = document.getElementById('gl-des-rev-tipo')?.value || '';
-  const ruts       = _rutsFiltrados(mandante);
 
-  const fechaExacta= document.getElementById('gl-des-rev-fecha')?.value || '';
-  let lista = descuentos.filter(d => d.periodo===periodo && ruts.includes(d.trabajador_rut));
-  // ✅ Filtro "Fecha exacta" (pedido del usuario) — por la fecha del
-  // anticipo o del acuerdo. Registros antiguos no tienen fecha.
-  if(fechaExacta) lista = lista.filter(d => d.fecha === fechaExacta);
-  if(filtroTrab) lista = lista.filter(d => d.trabajador_rut === filtroTrab);
-  if(filtroTipo) lista = lista.filter(d => d.tipo === filtroTipo);
-
-  const tbody = document.getElementById('tbody-descuentos');
-  if(!tbody) return;
-
-  if(!lista.length){
-    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:28px;color:var(--texto3);">Sin descuentos en este período</td></tr>`;
-    return;
-  }
-  tbody.innerHTML = lista.map(d => {
-    const t = trabajadores.find(x => x.rut === d.trabajador_rut);
-    // Saldo restante después de aplicar la cuota de ESTE mes.
-    // ✅ D2 — saldo = deuda − suma real de las cuotas hasta esta (la
-    // última puede ser distinta por el ajuste de redondeo).
-    const pagadoHastaAqui = d.grupo_id
-      ? descuentos.filter(x => x.grupo_id === d.grupo_id && (x.numero_cuota||1) <= (d.numero_cuota||1)).reduce((s,x) => s + (parseFloat(x.monto)||0), 0)
-      : parseFloat(d.monto||0) * (d.numero_cuota||1);
-    const saldoRestante = Math.max(0, Math.round(parseFloat(d.monto_total||0) - pagadoHastaAqui));
-    return `<tr>
-      <td style="font-size:14.5px;font-weight:500;">${t?.nombre||d.trabajador_rut}</td>
-      <td>${_badgeDescuento(d.tipo)}</td>
-      <td style="font-size:13.5px;">${d.fecha ? _fmtFecha(d.fecha) : '—'}</td>
-      <td style="font-size:14.5px;font-weight:600;color:var(--texto);">$${parseFloat(d.monto_total||0).toLocaleString('es-CL')}</td>
-      <td style="font-size:14.5px;font-weight:600;color:var(--danger);">$${parseFloat(d.monto||0).toLocaleString('es-CL')}</td>
-      <td style="font-size:13.5px;text-align:center;">${d.numero_cuota||1}/${d.cuotas_total||1}</td>
-      <td style="font-size:14.5px;font-weight:500;">$${saldoRestante.toLocaleString('es-CL')}</td>
-      <td style="font-size:13.5px;color:var(--texto2);">${d.observacion||'—'}</td>
-      <td>
-        <button class="btn btn-danger btn-sm" onclick="eliminarDescuento('${d.id}')" title="Eliminar solo esta cuota"><i class="ti ti-trash"></i></button>
-        ${(d.cuotas_total||1) > 1 ? `
-        <button class="btn btn-secondary btn-sm" onclick="eliminarSerieDescuento('${d.grupo_id}')" title="Eliminar todas las cuotas pendientes de este descuento (no toca las ya pasadas)"><i class="ti ti-trash-x"></i></button>` : ''}
-      </td>
-    </tr>`;
-  }).join('');
-}
-
-function toggleFormDescuento(forzar){
-  const wrap = document.getElementById('gl-des-form-wrap');
-  const abrir = forzar === true ? true : (forzar === false ? false : wrap.style.display === 'none');
-  wrap.style.display = abrir ? 'block' : 'none';
-  if(abrir){
-    _poblarEmpresasGL();
-    _buscadoresGL['des-reg']?.reset();
-    const elMes = document.getElementById('gl-des-mes');
-    if(elMes && !elMes.value) elMes.value = _mesActual();
-  }
-  return abrir;
-}
 
 /* Suma N meses a un período 'YYYY-MM' (N puede ser 0). */
 function _sumarMeses(periodo, n){
@@ -997,180 +917,9 @@ function _fmtMes(periodo){
   return `${meses[m-1]} de ${y}`;
 }
 
-function guardarDescuento(){
-  if(_guardandoGL) return;
-  const empresa    = document.getElementById('gl-des-reg-empresa')?.value;
-  const rut        = document.getElementById('gl-des-reg-trabajador')?.value;
-  const tipo       = document.getElementById('gl-des-tipo')?.value;
-  const montoTotal = document.getElementById('gl-des-monto')?.value;
-  const cuotas     = document.getElementById('gl-des-cuotas')?.value||1;
-  const mesInicio  = document.getElementById('gl-des-mes')?.value;
-  const obs        = document.getElementById('gl-des-obs')?.value||'';
-  const fecha      = document.getElementById('gl-des-fecha')?.value||'';
 
-  if(!empresa){ toast('⚠️ Selecciona la empresa','error'); return; }
-  if(!rut||!tipo||!montoTotal){ toast('⚠️ Completa trabajador, tipo y monto','error'); return; }
-  // ✅ Mes ahora obligatorio — mismo motivo que Bonificaciones/Horas
-  // Extra: sin esto, caía en silencio al mes calendario actual.
-  if(!mesInicio){ toast('⚠️ Selecciona el mes de inicio del descuento','error'); return; }
-  if(!fecha){ toast('⚠️ Ingresa la fecha (día del anticipo o de la firma del acuerdo)','error'); return; }
-  // ✅ D5 (auditoría Descuentos) — "Cuota sindical" se eliminó del
-  // formulario (el sistema es para pymes sin sindicato). "Otro" se
-  // mantiene, pero con el motivo obligatorio: se muestra en la
-  // liquidación para que el trabajador sepa qué se le descuenta.
-  if(tipo === 'cuota_sindical'){ toast('⚠️ El tipo "Cuota sindical" ya no está disponible','error'); return; }
-  if(tipo === 'otro' && !obs.trim()){ toast('⚠️ Para el tipo "Otro" escribe el motivo en Observación (aparecerá en la liquidación)','error'); return; }
-  // ✅ D1 — monto mayor que 0 (antes un "préstamo" de -$50.000 subía el líquido).
-  if(!(parseFloat(montoTotal) > 0)){ toast('⚠️ El monto debe ser mayor que $0','error'); return; }
-  if(mesInicio < fecha.slice(0,7)){ toast('⚠️ El mes del descuento no puede ser anterior a la fecha del anticipo o acuerdo','error'); return; }
-  // ✅ D4 — fecha y mes de inicio dentro del contrato.
-  {
-    const t = trabajadores.find(x => x.rut === rut);
-    const errC = (typeof _errorFechaFueraDeContrato === 'function') ? _errorFechaFueraDeContrato(rut, fecha) : null;
-    if(errC){ toast(`⚠️ No se puede registrar: ${t?.nombre||'el trabajador'} ${errC}`,'error'); return; }
-    const cont = _getContratoVigente(rut, mesInicio);
-    if(!cont || (cont.fecha_termino && mesInicio > cont.fecha_termino.slice(0,7))){
-      toast(`⚠️ No se puede registrar: ${t?.nombre||'el trabajador'} no tiene contrato vigente en ${_fmtMes(mesInicio)}`,'error'); return;
-    }
-  }
 
-  if(_bloqueaPorMesCerrado(rut, mesInicio)) return;
 
-  // El campo del formulario ("Monto total") es la deuda completa, no la
-  // cuota. La cuota mensual se calcula aquí.
-  const nCuotas    = parseInt(cuotas) || 1;
-
-  // ✅ NUEVO — Antes, un valor negativo (ej. "-3") pasaba silenciosamente:
-  // el bucle de más abajo con nCuotas negativo no corre ninguna vez, no
-  // guarda nada, pero el toast decía "✅ Descuento registrado" igual — el
-  // peor tipo de bug, porque no avisa que falló.
-  if(nCuotas < 1){ toast('⚠️ El número de cuotas debe ser 1 o más','error'); return; }
-
-  const totalNum   = parseFloat(montoTotal);
-  const montoCuota = Math.round(totalNum / nCuotas);
-
-  // ✅ D4 — cuotas que caen después del término del contrato: nunca se
-  // cobrarían en una liquidación. Aviso con confirmación (el saldo se
-  // debe resolver en el finiquito).
-  {
-    const cont = _getContratoVigente(rut, mesInicio);
-    const mesTermino = cont?.fecha_termino ? cont.fecha_termino.slice(0,7) : null;
-    if(mesTermino){
-      const fuera = [];
-      for(let i = 0; i < nCuotas; i++){ const p = _sumarMeses(mesInicio, i); if(p > mesTermino) fuera.push(p); }
-      if(fuera.length){
-        const t = trabajadores.find(x => x.rut === rut);
-        if(!confirm(`⚠️ El contrato de ${t?.nombre||'este trabajador'} termina el ${_fmtFecha(cont.fecha_termino)}: ${fuera.length} de las ${nCuotas} cuotas (${fuera.map(_fmtMes).join(', ')}) caen después y no se cobrarán en ninguna liquidación. Ese saldo deberá resolverse en el finiquito.\n\nSugerencia: reduce el número de cuotas.\n\n¿Registrar igual?`)) return;
-      }
-    }
-  }
-
-  // ✅ D3 (auditoría Descuentos) — tope del Art. 58 CT: los descuentos
-  // pactados para "pagos de cualquier naturaleza" (préstamos del
-  // empleador y otros) requieren acuerdo escrito y no pueden superar el
-  // 15% de la remuneración total del mes. No cuentan los anticipos (son
-  // sueldo pagado por adelantado) ni los obligatorios (Caja de
-  // Compensación, retención judicial). Se revisa cada mes con cuota.
-  // Solo avisa: puede haber pactos especiales (ej. vivienda, hasta 30%)
-  // que el sistema no conoce.
-  if(TIPOS_DESCUENTO_TOPE_15.includes(tipo)){
-    const excedidos = [];
-    for(let i = 0; i < nCuotas; i++){
-      const p = _sumarMeses(mesInicio, i);
-      const rem = _remuneracionTotalEstimada(rut, p);
-      if(!rem) continue;
-      const cuotaMes = (i === nCuotas - 1) ? Math.round(totalNum - montoCuota * (nCuotas - 1)) : montoCuota;
-      const yaMes = descuentos
-        .filter(d => d.trabajador_rut === rut && d.periodo === p && TIPOS_DESCUENTO_TOPE_15.includes(d.tipo))
-        .reduce((s, d) => s + (parseFloat(d.monto)||0), 0);
-      const total = yaMes + cuotaMes, tope = Math.round(rem * 0.15);
-      if(total > tope) excedidos.push(`${_fmtMes(p)}: $${total.toLocaleString('es-CL')} (${Math.round(total / rem * 100)}% de $${rem.toLocaleString('es-CL')}; tope 15% = $${tope.toLocaleString('es-CL')})`);
-    }
-    if(excedidos.length){
-      const t = trabajadores.find(x => x.rut === rut);
-      if(!confirm(`⚠️ Tope legal de descuentos (Art. 58 CT): los préstamos y otros descuentos pactados no pueden superar el 15% de la remuneración total del mes, y requieren acuerdo escrito con el trabajador.\n\n${t?.nombre||'Este trabajador'} lo supera en:\n• ${excedidos.slice(0,6).join('\n• ')}${excedidos.length > 6 ? `\n• … y ${excedidos.length - 6} mes(es) más` : ''}\n\nSugerencia: aumenta el número de cuotas.\n\n¿Registrar igual?`)) return;
-    }
-  }
-
-  // ✅ NUEVO — Aviso de dos niveles cuando el trabajador ya tiene un
-  // descuento ese mismo mes. No bloquea (Sí/No), porque puede ser legítimo
-  // (ej. anticipo Y préstamo el mismo mes) — pero si es el MISMO tipo, el
-  // mensaje es más directo, porque huele más a error de tipeo que a un
-  // caso real (especialmente en tipos como Retención judicial o Cuota
-  // sindical, que normalmente son una obligación única y continua).
-  const otroDelMes = descuentos.find(d => d.trabajador_rut === rut && d.periodo === mesInicio);
-  if(otroDelMes){
-    const t = trabajadores.find(x => x.rut === rut);
-    const nombre = t?.nombre || 'Este trabajador';
-    const mensaje = otroDelMes.tipo === tipo
-      ? `${nombre} ya tiene un descuento de tipo "${_labelDescuento(tipo)}" registrado en ${_fmtMes(mesInicio)} — ¿es un descuento distinto, o fue un error?`
-      : `${nombre} ya tiene un descuento este mes (${_labelDescuento(otroDelMes.tipo)}) — ¿confirmas agregar también este?`;
-    if(!confirm(mensaje + '\n\nAceptar = continuar de todas formas.\nCancelar = no guardar.')) return;
-  }
-
-  _guardandoGL = true;
-
-  // ✅ Recurrencia: se genera UN registro por cada cuota, cada uno en su mes
-  // correspondiente (mesInicio, mesInicio+1, ...). Como calculo.js ya filtra
-  // los descuentos por período exacto (getDescuentosPorRut), esto hace que
-  // cada mes futuro descuente su cuota automáticamente, sin tocar
-  // calculo.js ni variables.js — antes solo existía el registro del primer
-  // mes y las cuotas siguientes nunca se aplicaban solas.
-  const grupoId = Date.now().toString();
-  for(let i = 0; i < nCuotas; i++){
-    // ✅ D2 — la última cuota absorbe la diferencia del redondeo, para que
-    // la suma de las cuotas sea exactamente la deuda ($100.000 en 3 =
-    // 33.333 + 33.333 + 33.334; antes sumaba $99.999).
-    const esUltima = i === nCuotas - 1;
-    descuentos.push({
-      id:              grupoId + '-' + i,
-      grupo_id:        grupoId,
-      trabajador_rut:  rut,
-      periodo:         _sumarMeses(mesInicio, i),
-      fecha,
-      tipo,
-      monto:           esUltima ? Math.round(totalNum - montoCuota * (nCuotas - 1)) : montoCuota,
-      monto_total:     totalNum,
-      numero_cuota:    i + 1,
-      cuotas_total:    nCuotas,
-      observacion:     obs,
-      registrado_por:  sesionActiva?.usuario||'admin',
-    });
-  }
-  guardarDescuentos();
-  if(typeof _avisoLiquidacionGenerada === 'function') _avisoLiquidacionGenerada(rut, Array.from({length:nCuotas}, (_,i) => _sumarMeses(mesInicio, i)));
-
-  const mesFin = _sumarMeses(mesInicio, nCuotas - 1);
-  toast(nCuotas > 1
-    ? `✅ Descuento registrado — ${nCuotas} cuotas generadas, de ${_fmtMes(mesInicio)} a ${_fmtMes(mesFin)}`
-    : '✅ Descuento registrado', 'exito');
-  _resetForm('form-descuento');
-  _buscadoresGL['des-reg']?.reset();
-  document.getElementById('gl-des-form-wrap').style.display='none';
-  renderDescuentos();
-  _renderKPIsGL();
-  _guardandoGL = false;
-}
-
-function eliminarDescuento(id){
-  const d = descuentos.find(x => x.id === id);
-  if(d && _bloqueaPorMesCerrado(d.trabajador_rut, d.periodo)) return;
-  if(!confirm('¿Eliminar esta cuota? (Solo se borra la de este mes; las demás cuotas del mismo descuento no se ven afectadas)')) return;
-  descuentos = descuentos.filter(x => x.id!==id);
-  guardarDescuentos();
-  renderDescuentos();
-  _renderKPIsGL();
-}
-
-function limpiarFiltroTrabajadorDescuento(){
-  _buscadoresGL['des-rev']?.reset();
-  renderDescuentos();
-  _renderKPIsGL();
-}
-
-/* ✅ D3 — tipos sujetos al tope del 15% del Art. 58 (pagos de cualquier
-   naturaleza pactados por escrito). */
-const TIPOS_DESCUENTO_TOPE_15 = ['prestamo', 'otro'];
 
 /* Remuneración total estimada del mes (sueldo proporcional + bonos
    imponibles + horas extra), con los datos ya registrados. Si no se
@@ -1184,77 +933,11 @@ function _remuneracionTotalEstimada(rut, periodo){
   return sb?.monto ? Math.round(sb.monto) : 0;
 }
 
-function limpiarFiltroFechaDescuento(){
-  const el = document.getElementById('gl-des-rev-fecha');
-  if(el){ el.value = ''; renderDescuentos(); _renderKPIsGL(); }
-}
 
-/* Al elegir la fecha, si el mes está vacío se propone el mismo mes
-   (un préstamo puede empezar a cobrarse un mes después: es editable). */
-function onCambioFechaDescuento(){
-  const f = document.getElementById('gl-des-fecha')?.value || '';
-  const m = document.getElementById('gl-des-mes');
-  if(f && m && !m.value) m.value = f.slice(0,7);
-}
 
-function limpiarFiltroEmpresaDescuento(){
-  const el = document.getElementById('gl-des-rev-empresa');
-  if(el){ el.value = ''; renderDescuentos(); _renderKPIsGL(); }
-}
 
-/* Elimina de una sola vez todas las cuotas PENDIENTES (mes actual en
-   adelante) de un mismo descuento — ej. el trabajador pagó el préstamo
-   antes de tiempo, o el descuento se cargó mal y hay que anularlo
-   completo. Las cuotas de meses ya pasados NO se tocan — quedaron
-   reflejadas en liquidaciones ya generadas, borrarlas generaría
-   inconsistencia con pagos que ya se hicieron. */
-function eliminarSerieDescuento(grupoId){
-  if(!grupoId){ toast('⚠️ Este descuento no tiene cuotas vinculadas','error'); return; }
 
-  const mesActual = _mesActual();
-  const serie = descuentos.filter(x => x.grupo_id === grupoId);
-  const pendientes = serie.filter(x => x.periodo >= mesActual);
-  const pasadas = serie.length - pendientes.length;
 
-  if(!pendientes.length){
-    toast('⚠️ No hay cuotas pendientes de este descuento — todas ya pasaron', 'error');
-    return;
-  }
-
-  const t = trabajadores.find(x => x.rut === serie[0]?.trabajador_rut);
-  const nombreTipo = _labelDescuento(serie[0]?.tipo);
-  const aviso = pasadas > 0
-    ? `Se eliminarán ${pendientes.length} cuota${pendientes.length!==1?'s':''} pendiente${pendientes.length!==1?'s':''} de "${nombreTipo}" de ${t?.nombre||'este trabajador'}.\n\nLas ${pasadas} cuota${pasadas!==1?'s':''} de meses ya pasados NO se tocan.\n\n¿Continuar?`
-    : `Se eliminarán las ${pendientes.length} cuota${pendientes.length!==1?'s':''} de "${nombreTipo}" de ${t?.nombre||'este trabajador'} (ninguna se había cobrado todavía).\n\n¿Continuar?`;
-  if(!confirm(aviso)) return;
-
-  descuentos = descuentos.filter(x => !(x.grupo_id === grupoId && x.periodo >= mesActual));
-  guardarDescuentos();
-  renderDescuentos();
-  _renderKPIsGL();
-  toast(`✅ ${pendientes.length} cuota${pendientes.length!==1?'s':''} eliminada${pendientes.length!==1?'s':''}`, 'exito');
-}
-
-function _labelDescuento(tipo){
-  const map = {
-    anticipo:'Anticipo', prestamo:'Préstamo', caja_compensacion:'Caja de Compensación',
-    cuota_sindical:'Cuota sindical', retencion_judicial:'Retención judicial', otro:'Otro',
-  };
-  return map[tipo]||tipo;
-}
-
-function _badgeDescuento(tipo){
-  const map = {
-    anticipo:          ['badge-rojo',     '💸 Anticipo'],
-    prestamo:          ['badge-rojo',     '🏦 Préstamo'],
-    caja_compensacion: ['badge-amarillo', '🏢 Caja Comp.'],
-    cuota_sindical:    ['badge-gris',     '👥 Sindical'],
-    retencion_judicial:['badge-rojo',     '⚖️ Ret. Judicial'],
-    otro:              ['badge-gris',     '📋 Otro'],
-  };
-  const [cls,lbl] = map[tipo]||['badge-gris',tipo];
-  return `<span class="badge ${cls}">${lbl}</span>`;
-}
 
 /* ════════════════════════════════════════════════════════
    COMPONENTE REUTILIZABLE — BUSCADOR DE TRABAJADOR

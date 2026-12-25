@@ -429,12 +429,12 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "📋",
         "titulo": "Paso a paso",
-        "contenido": "<ol><li>Usa <strong>Registrar Descuento</strong>.</li><li>Elige al trabajador, el tipo, el monto y el mes.</li><li>Para un préstamo, indica en cuántas cuotas se paga: el sistema reparte las cuotas en los meses siguientes.</li></ol>"
+        "contenido": "<ol><li>Elige el mes con las flechas ‹ › y usa <strong>Registrar descuento</strong>.</li><li>Marca al trabajador (en <strong>anticipos</strong> puedes marcar varios), elige el tipo, el monto, la fecha y el mes en que se descuenta.</li><li>Préstamo y otros pactados: indica las cuotas; se imprime el <strong>Acuerdo de descuento</strong> para firmar. Anticipo: elige el medio de pago (efectivo por defecto) y se imprime el <strong>Comprobante</strong>.</li><li>Caja de Compensación y retención judicial: monto mensual, todos los meses hasta el término del contrato.</li><li><strong>Ver cuotas</strong> muestra cada cuota y si ya se cobró (mes cerrado) o queda para el finiquito.</li></ol>"
       },
       {
         "icono": "🔎",
-        "titulo": "Límite del 15%",
-        "contenido": "Los préstamos y \"otros\" descuentos voluntarios no pueden superar el <strong>15% de la remuneración</strong> del mes (Art. 58 CT). El sistema avisa si un mes se pasa."
+        "titulo": "Topes y prohibiciones",
+        "contenido": "<ul><li>Préstamos, herramientas, casino y \"otros\" requieren <strong>acuerdo escrito</strong> y no pueden superar el <strong>15%</strong> de la remuneración del mes (Art. 58).</li><li>El total de descuentos no puede superar el <strong>45%</strong>.</li><li>Pérdida de herramientas: solo si el trabajador fue responsable y lo autoriza por escrito para ese caso. Los EPP nunca se descuentan.</li><li>Prohibido descontar arriendo, luz, agua, uso de herramientas, medicinas, atención médica, prestaciones en especie y multas que no estén en el Reglamento Interno.</li></ul>"
       },
       {
         "icono": "💡",
