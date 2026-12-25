@@ -306,42 +306,142 @@ function _asistenciaSemanalDashboard(){
   return { vals, idxHoy };
 }
 
-function renderDashboard(){
-  const total=trabajadores.length, activos=trabajadores.filter(t=>t.estado==='activo').length;
-  document.getElementById('kpi-total').textContent=total;
-  document.getElementById('kpi-activos-sub').textContent=activos+' activos';
-  document.getElementById('kpi-contratistas').textContent=empresas.length;
+/* ════ DASHBOARD (dic 2026) ════
+   Cuenta a quienes tienen CONTRATO ese día (no "activos": un trabajador con
+   contrato terminado sigue activo hasta ratificar el finiquito). Presente =
+   tiene marcación de entrada ese día. Colores categóricos fijos (validados
+   para daltonismo): empresas contratistas azul/naranjo; mandantes verde agua,
+   amarillo y rosado; desde el 4.º, gris. */
+const _DASH_COL_CONTRATISTA = ['#257de0', '#f47230', '#008a17'];
+const _DASH_COL_MANDANTE    = ['#00b894', '#f2a600', '#ee7fac'];
+const _DASH_COL_OTRO        = '#9AA4AE';
+let _dashSemanaOffset = 0;
 
-  // ✅ Presentes hoy — conectado a Asistencia real (localStorage)
-  const { presentes, total: totalActivosHoy } = _presentesHoyDashboard();
-  document.getElementById('kpi-presentes').textContent = totalActivosHoy ? presentes : '—';
-  document.getElementById('kpi-presentes-sub').textContent = totalActivosHoy
-    ? `de ${totalActivosHoy} activos`
-    : 'sin trabajadores activos';
+function _dashConContrato(fecha){
+  return (trabajadores || []).filter(t => typeof _contratoEnFechaAsist === 'function' && _contratoEnFechaAsist(t, fecha));
+}
+function _dashPresentes(fecha, lista){
+  const data = Datos.leer('asistencia_' + fecha, []);
+  return lista.filter(t => data.some(m => m.rut === t.rut && m.hora_entrada && !m.pendiente_ficha));
+}
+function _dashEmpresaDe(t, fecha){
+  const c = _contratoEnFechaAsist(t, fecha);
+  return c?.empresa_propia_id || t.empresa_propia_id || '';
+}
+function _semanaISO(fechaISO){
+  const [y, m, d] = fechaISO.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const dia = dt.getUTCDay() || 7;
+  dt.setUTCDate(dt.getUTCDate() + 4 - dia);
+  const inicio = new Date(Date.UTC(dt.getUTCFullYear(), 0, 1));
+  return Math.ceil(((dt - inicio) / 86400000 + 1) / 7);
+}
+function moverSemanaDashboard(n){
+  _dashSemanaOffset = n === 0 ? 0 : Math.min(0, _dashSemanaOffset + n);
+  _renderSemanaDashboard();
+}
+
+/* Barras de una semana. vals[i] = { v, total, tip } */
+function _dashBarras(fechas, vals, color, colorSuave, mini){
+  const hoy = hoyISO();
+  const max = Math.max(1, ...vals.map(x => x.v));
+  const alto = mini ? 70 : 160;
+  const N = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+  return fechas.map((f, i) => {
+    const x = vals[i], esHoy = f === hoy;
+    const lbl = `${N[_diaSemanaISO(f)]} ${f.slice(8)}${esHoy && !mini ? ' · hoy' : ''}`;
+    const fer = (typeof esFeriado === 'function' && esFeriado(f)) ? '<div class="dash-nota">Feriado</div>' : '';
+    const barra = x.v
+      ? `<div class="dash-val">${x.v}</div><div class="dash-bar" style="height:${Math.round(x.v / max * alto)}px;background:${esHoy ? color : colorSuave}"></div>`
+      : `${fer}<div class="dash-bar dash-vacio"></div>`;
+    return `<div class="dash-col" title="${x.tip.replace(/"/g, '&quot;')}">${barra}<div class="dash-lbl${esHoy ? ' hoy' : ''}">${lbl}</div></div>`;
+  }).join('');
+}
+
+function _renderSemanaDashboard(){
+  const hoy = hoyISO();
+  const lunes = _sumarDiasISO(_lunesDeSemanaISO(hoy), 7 * _dashSemanaOffset);
+  const fechas = Array.from({ length: 7 }, (_, i) => _sumarDiasISO(lunes, i));
+  const titulo = document.getElementById('dash-semana-titulo');
+  if(titulo) titulo.textContent = `Semana ${_semanaISO(lunes)} · del ${fechas[0].slice(8)} al ${fmtFecha(fechas[6])} · presentes por día`;
+  const btnSig = document.getElementById('dash-btn-sem-sig');
+  if(btnSig){ btnSig.disabled = _dashSemanaOffset >= 0; btnSig.style.opacity = _dashSemanaOffset >= 0 ? '0.4' : ''; }
+  const btnEsta = document.getElementById('dash-btn-esta-semana');
+  if(btnEsta) btnEsta.style.display = _dashSemanaOffset ? '' : 'none';
+
+  // Por día: con contrato y presentes (en total y por empresa contratista)
+  const porDia = fechas.map(f => {
+    const cc = f <= hoy ? _dashConContrato(f) : [];
+    const pr = f <= hoy ? _dashPresentes(f, cc) : [];
+    return { f, cc, pr };
+  });
+  const N = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+  const chart = document.getElementById('chart-semanal');
+  if(chart) chart.innerHTML = _dashBarras(fechas, porDia.map(d => ({ v: d.pr.length, tip: `${N[_diaSemanaISO(d.f)]} ${fmtFecha(d.f)}: ${d.pr.length} de ${d.cc.length} con contrato` })), 'var(--t-acento)', '#A9C9CF', false);
+
+  // Tarjetas por empresa contratista
+  const cont = document.getElementById('dash-empresas-contratistas');
+  if(!cont) return;
+  const eps = (empresas_propias || []);
+  if(!eps.length){ cont.innerHTML = '<div class="card"><div class="vacio">Agrega tus empresas contratistas para ver este resumen</div></div>'; return; }
+  const diaRef = fechas.includes(hoy) ? hoy : fechas[6];
+  cont.innerHTML = eps.map((ep, i) => {
+    const color = _DASH_COL_CONTRATISTA[i] || _DASH_COL_OTRO;
+    const vals = porDia.map(d => {
+      const cc = d.cc.filter(t => _dashEmpresaDe(t, d.f) === ep.id), pr = d.pr.filter(t => _dashEmpresaDe(t, d.f) === ep.id);
+      return { v: pr.length, total: cc.length, tip: `${N[_diaSemanaISO(d.f)]} ${fmtFecha(d.f)} · ${ep.nombre}: ${pr.length} de ${cc.length} con contrato` };
+    });
+    const ref = vals[fechas.indexOf(diaRef)];
+    const pct = ref.total ? Math.round(ref.v / ref.total * 100) + '%' : '—';
+    const etiqueta = diaRef === hoy ? `Hoy, ${N[_diaSemanaISO(hoy)]} ${fmtFecha(hoy).slice(0,5)}` : `${N[_diaSemanaISO(diaRef)]} ${fmtFecha(diaRef).slice(0,5)}`;
+    return `<div class="card">
+      <div class="dash-emp-tit"><i class="dash-cuadro" style="background:${color};"></i>${ep.razon_social || ep.nombre}</div>
+      <div class="dash-emp-pct"><b class="big">${pct}</b><span class="dash-sub">${etiqueta}: <b style="color:var(--texto);">${ref.v} de ${ref.total}</b> con contrato</span></div>
+      <div class="dash-sub" style="font-size:12.5px;">Semana ${_semanaISO(lunes)} · presentes por día</div>
+      <div class="dash-chart mini">${_dashBarras(fechas, vals, color, color + '80', true)}</div>
+    </div>`;
+  }).join('');
+}
+
+/* Asistencia por empresa mandante (hoy): presentes / con contrato */
+function _renderMandantesDashboard(){
+  const hoy = hoyISO();
+  const barEl = document.getElementById('barras-contratistas');
+  const sub = document.getElementById('dash-mandante-sub');
+  const N = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+  if(sub) sub.textContent = `Hoy, ${N[_diaSemanaISO(hoy)]} ${fmtFecha(hoy).slice(0,5)}`;
+  if(!barEl) return;
+  if(!empresas.length){ barEl.innerHTML = '<div class="vacio">Agrega mandantes para ver el resumen</div>'; return; }
+  const cc = _dashConContrato(hoy), pr = _dashPresentes(hoy, cc);
+  barEl.innerHTML = empresas.map((e, i) => {
+    const id = e.id || e.rut;
+    const color = _DASH_COL_MANDANTE[i] || _DASH_COL_OTRO;
+    const t = cc.filter(w => _mandanteTrabEnFecha(w, hoy) === id).length;
+    const a = pr.filter(w => _mandanteTrabEnFecha(w, hoy) === id).length;
+    const pct = t ? Math.round(a / t * 100) : 0;
+    return `<div class="barra-row"><div class="barra-header"><span style="display:flex;align-items:center;gap:8px;"><i class="dash-cuadro" style="background:${color};width:10px;height:10px;"></i>${e.nombre}</span><span><b>${a} de ${t}</b> con contrato${t ? ' · ' + pct + '%' : ''}</span></div>
+      <div class="barra-track" style="height:10px;background:#E8ECEF;"><div class="barra-fill" style="width:${pct}%;background:${color};"></div></div></div>`;
+  }).join('');
+}
+
+function renderDashboard(){
+  const hoy = hoyISO();
+  if(typeof cargarContratos === 'function' && !(contratos || []).length) cargarContratos();
+  const total = trabajadores.length;
+  const conContrato = _dashConContrato(hoy);
+  const presentes = _dashPresentes(hoy, conContrato);
+  document.getElementById('kpi-total').textContent = total;
+  document.getElementById('kpi-activos-sub').textContent = `${conContrato.length} con contrato hoy`;
+  document.getElementById('kpi-contratistas').textContent = empresas.length;
+  document.getElementById('kpi-presentes').textContent = conContrato.length ? presentes.length : '—';
+  document.getElementById('kpi-presentes-sub').textContent = conContrato.length ? `de ${conContrato.length} con contrato hoy` : 'nadie con contrato hoy';
 
   // ✅ Asistencia mes — conectado a Asistencia real (localStorage)
   const pctMes = _asistenciaMesPromedio();
   document.getElementById('kpi-asistencia').textContent = pctMes !== null ? pctMes + '%' : '—%';
 
-  // Diseño 2.0: un solo color (el largo de la barra ya dice el dato)
-  const barEl=document.getElementById('barras-contratistas');
-  if(!empresas.length){
-    barEl.innerHTML='<div class="vacio">Agrega mandantes para ver el resumen</div>';
-  } else {
-    barEl.innerHTML=empresas.map((e,i)=>{
-      const t=trabajadores.filter(w=>w.mandante_id===( e.id||e.rut)).length;
-      const a=trabajadores.filter(w=>w.mandante_id===( e.id||e.rut)&&w.estado==='activo').length;
-      const pct=t?Math.round(a/t*100):0;
-      return`<div class="barra-row"><div class="barra-header"><span>${e.nombre}</span><span>${a}/${t} activos</span></div><div class="barra-track"><div class="barra-fill" style="width:${pct}%;background:var(--t-acento)"></div></div></div>`;
-    }).join('');
-  }
-  // ✅ Asistencia semanal — conectado a Asistencia real; se resalta la
-  // columna del día de HOY (antes resaltaba siempre "Viernes" a la fuerza,
-  // sin relación con la fecha real).
-  const dias=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
-  const { vals, idxHoy } = _asistenciaSemanalDashboard();
-  const max=Math.max(...vals,1);
-  document.getElementById('chart-semanal').innerHTML=dias.map((d,i)=>`<div class="chart-col"><div class="chart-val">${vals[i]||''}</div><div class="chart-bar" style="height:${Math.round(vals[i]/max*96)+4}px;background:${i===idxHoy?'var(--t-acento)':'#A9C9CF'}"></div><div class="chart-lbl">${d}</div></div>`).join('');
+  _renderMandantesDashboard();
+  _renderSemanaDashboard();
 
   const bMan=document.getElementById('badge-mandantes-tab'); if(bMan) bMan.textContent=empresas.length;
   const bMis=document.getElementById('badge-mis-empresas'); if(bMis) bMis.textContent=empresas_propias.length;

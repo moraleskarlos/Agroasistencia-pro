@@ -116,12 +116,12 @@
         <div class="kpi-grid">
           <div class="kpi"><div class="kpi-label">Trabajadores presentes hoy</div><div class="kpi-value" id="kpi-presentes">—</div><div class="kpi-sub" id="kpi-presentes-sub">sin datos</div></div>
           <div class="kpi"><div class="kpi-label">Total trabajadores</div><div class="kpi-value" id="kpi-total">0</div><div class="kpi-sub" id="kpi-activos-sub">0 activos</div></div>
-          <div class="kpi"><div class="kpi-label">Empresas Mandantes</div><div class="kpi-value" id="kpi-contratistas">0</div><div class="kpi-sub">activos en faena</div></div>
+          <div class="kpi"><div class="kpi-label">Empresas Mandantes</div><div class="kpi-value" id="kpi-contratistas">0</div><div class="kpi-sub">activas en faena</div></div>
           <div class="kpi"><div class="kpi-label">Asistencia mes</div><div class="kpi-value" id="kpi-asistencia">—%</div><div class="kpi-sub">promedio general</div></div>
         </div>
         <div class="g2" style="margin-bottom:16px;">
           <div class="card">
-            <div class="card-title card-title-oscuro"><i class="ti ti-building-factory"></i> Asistencia por Empresa Mandante</div>
+            <div class="card-title card-title-oscuro"><i class="ti ti-building-factory"></i> Asistencia por Empresa Mandante</div><div class="dash-sub" id="dash-mandante-sub" style="margin:-6px 0 6px;"></div>
             <div id="barras-contratistas"><div class="vacio">Agrega mandantes para ver el resumen</div></div>
           </div>
           <div class="card">
@@ -129,10 +129,22 @@
             <div id="ultimas-marcaciones"><div class="vacio">Sin marcaciones hoy</div></div>
           </div>
         </div>
-        <div class="card">
-          <div class="card-title card-title-oscuro"><i class="ti ti-calendar-week"></i> Asistencia semanal</div>
-          <div class="chart-bars" id="chart-semanal"></div>
+        <div class="card" style="margin-bottom:16px;">
+          <div class="dash-sem-head">
+            <div>
+              <div class="card-title card-title-oscuro" style="margin:0;"><i class="ti ti-calendar-week"></i> Asistencia semanal</div>
+              <div class="dash-sub" id="dash-semana-titulo"></div>
+            </div>
+            <div class="dash-sem-nav">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="moverSemanaDashboard(-1)" aria-label="Semana anterior" title="Semana anterior">‹</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="dash-btn-esta-semana" onclick="moverSemanaDashboard(0)">Esta semana</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="dash-btn-sem-sig" onclick="moverSemanaDashboard(1)" aria-label="Semana siguiente" title="Semana siguiente">›</button>
+            </div>
+          </div>
+          <div class="dash-chart" id="chart-semanal"></div>
         </div>
+        <div class="dash-sec-tit">Por empresa contratista</div>
+        <div class="g2" id="dash-empresas-contratistas"></div>
       </div>
 
       <!-- REGISTRO -->
