@@ -359,8 +359,8 @@ function verDatosFueraDePeriodo(rut, periodo){
   const t = trabajadores.find(x => x.rut === rut);
 
   irA(destino.pagina);
+  if(destino.pagina === 'bonos'){ setTimeout(() => { if(typeof _bonIrA === 'function') _bonIrA(destino.tab, destino.periodo, rut); }, 150); return; }
   setTimeout(() => {
-    if(destino.tab && typeof switchTabBonos === 'function') switchTabBonos(destino.tab);
 
     const mesSel = document.getElementById(`gl-${destino.prefix}-rev-mes`);
     if(mesSel) mesSel.value = destino.periodo;
@@ -1171,7 +1171,7 @@ function _labelHaber(tipo){
     bono_produccion:'Bono producción', bono_asistencia:'Bono asistencia',
     bono_puntualidad:'Bono puntualidad', bono_responsabilidad:'Bono responsabilidad',
     colacion:'Colación', movilizacion:'Movilización', viatico:'Viático',
-    asignacion_especial:'Asignación especial', otro:'Haber variable',
+    asignacion_especial:'Asignación especial', aguinaldo:'Aguinaldo', otro:'Haber variable',
   };
   return map[tipo] || tipo;
 }

@@ -71,24 +71,6 @@ function switchTabAusencias(tab){
    quedaron juntos en la página "Bonos y Horas Extras" (comparten el
    criterio "aumentan el pago", pero son 2 submódulos independientes,
    cada uno con sus propios 4 KPIs — no deben verse los 8 a la vez). */
-function switchTabBonos(tab){
-  _tabBonosActivo = tab;
-  ['gl-haberes','gl-jornada'].forEach(id => {
-    const btn     = document.getElementById('tab-' + id);
-    const panel   = document.getElementById('panel-' + id);
-    const activo  = id === tab;
-    if(btn)   { btn.classList.toggle('activo', activo); }
-    if(panel) { panel.style.display = activo ? 'block' : 'none'; }
-  });
-  const kpisHaberes = ['gl-kpi-haberes','gl-kpi-hab-trabajadores','gl-kpi-hab-registros','gl-kpi-hab-promedio'];
-  const kpisJornada = ['gl-kpi-hextra','gl-kpi-jor-trabajadores','gl-kpi-jor-registros','gl-kpi-jor-recargo100'];
-  kpisHaberes.forEach(id => { const el = document.getElementById(id); if(el) el.style.display = tab==='gl-haberes' ? '' : 'none'; });
-  kpisJornada.forEach(id => { const el = document.getElementById(id); if(el) el.style.display = tab==='gl-jornada' ? '' : 'none'; });
-  if(tab === 'gl-haberes') renderHaberes();
-  if(tab === 'gl-jornada') renderJornada();
-  _renderKPIsGL();
-}
-
 /* Mes actual en formato YYYY-MM, usado como valor por defecto de los
    4 selectores "Mes" (uno por submódulo). */
 function _mesActual(){
@@ -147,8 +129,8 @@ let _buscadoresGLIniciados = false;
 function _initBuscadoresGL(){
   if(_buscadoresGLIniciados) return;
   _buscadoresGLIniciados = true;
-  const renders = { nov: renderNovedades, hab: renderHaberes, des: renderDescuentos, jor: renderJornada };
-  ['nov','hab','des','jor'].forEach(prefix => {
+  const renders = { nov: renderNovedades, des: renderDescuentos };
+  ['nov','des'].forEach(prefix => {
     _buscadoresGL[prefix+'-rev'] = initBuscadorTrabajador({
       inputId:    `gl-${prefix}-rev-trabajador-input`,
       dropdownId: `gl-${prefix}-rev-trabajador-dropdown`,
@@ -178,19 +160,7 @@ function _initBuscadoresGL(){
 function _renderKPIsGL(){
   if(document.getElementById('aus-kpis-wrap')) _renderKPIsAusencias();
 
-  const mesHab      = document.getElementById('gl-hab-rev-mes')?.value || '';
-  const fechaHab    = document.getElementById('gl-hab-rev-fecha')?.value || '';
-  const mandanteHab = document.getElementById('gl-hab-rev-empresa')?.value || '';
-  const rutsHab     = _rutsFiltrados(mandanteHab);
-  let   habPer      = haberes_variables.filter(h => h.periodo === mesHab && rutsHab.includes(h.trabajador_rut));
-  if(fechaHab) habPer = habPer.filter(h => h.fecha === fechaHab);
-  const totalHab    = habPer.reduce((s,h) => s + (parseFloat(h.monto)||0), 0);
-  const trabHab     = new Set(habPer.map(h => h.trabajador_rut)).size;
-  const promHab     = habPer.length ? totalHab / habPer.length : 0;
-  _setKPI('gl-kpi-haberes',         '$'+totalHab.toLocaleString('es-CL'),          'bonificaciones');
-  _setKPI('gl-kpi-hab-trabajadores', trabHab,                                      'trabajadores');
-  _setKPI('gl-kpi-hab-registros',    habPer.length,                                'registros');
-  _setKPI('gl-kpi-hab-promedio',     '$'+Math.round(promHab).toLocaleString('es-CL'),'promedio por registro');
+  if(document.getElementById('bonos-kpis-wrap') && typeof _renderKPIsBonos === 'function') _renderKPIsBonos();
 
   const mesDes      = document.getElementById('gl-des-rev-mes')?.value || '';
   const mandanteDes = document.getElementById('gl-des-rev-empresa')?.value || '';
@@ -210,19 +180,6 @@ function _renderKPIsGL(){
   _setKPI('gl-kpi-des-cuotas',       cuotasAct,                           'cuotas activas');
   _setKPI('gl-kpi-des-saldo',        '$'+saldoTotal.toLocaleString('es-CL'), 'saldo pendiente');
 
-  const mesJor      = document.getElementById('gl-jor-rev-mes')?.value || '';
-  const fechaJor    = document.getElementById('gl-jor-rev-fecha')?.value || '';
-  const mandanteJor = document.getElementById('gl-jor-rev-empresa')?.value || '';
-  const rutsJor     = _rutsFiltrados(mandanteJor);
-  let   jorPer      = jornada_especial.filter(j => j.periodo === mesJor && rutsJor.includes(j.trabajador_rut));
-  if(fechaJor) jorPer = jorPer.filter(j => j.fecha === fechaJor);
-  const totalHex    = jorPer.filter(j => j.tipo==='hora_extra').reduce((s,j) => s + (parseFloat(j.horas)||0), 0);
-  const trabJor     = new Set(jorPer.map(j => j.trabajador_rut)).size;
-  const recargo100  = jorPer.filter(j => j.tipo==='hora_extra' && j.recargo==='100').reduce((s,j) => s + (parseFloat(j.horas)||0), 0);
-  _setKPI('gl-kpi-hextra',          totalHex.toFixed(1)+' h', 'horas extra');
-  _setKPI('gl-kpi-jor-trabajadores', trabJor,                 'trabajadores');
-  _setKPI('gl-kpi-jor-registros',    jorPer.length,            'registros');
-  _setKPI('gl-kpi-jor-recargo100',   recargo100.toFixed(1)+' h','recargo 100%');
 }
 
 function _setKPI(id, val, sub){
@@ -949,52 +906,7 @@ function _labelNovedad(tipo, n){
   return map[tipo]||tipo;
 }
 
-/* ════════════════════════════════════════════════════════
-   TAB 2 — BONIFICACIONES
-   ════════════════════════════════════════════════════════ */
-function renderHaberes(){
-  const periodo    = document.getElementById('gl-hab-rev-mes')?.value || '';
-  const fechaExacta= document.getElementById('gl-hab-rev-fecha')?.value || '';
-  const mandante   = document.getElementById('gl-hab-rev-empresa')?.value || '';
-  const filtroTrab = document.getElementById('gl-hab-rev-trabajador')?.value || '';
-  const filtroTipo = document.getElementById('gl-hab-rev-tipo')?.value || '';
-  const ruts       = _rutsFiltrados(mandante);
-
-  let lista = haberes_variables.filter(h => h.periodo===periodo && ruts.includes(h.trabajador_rut));
-  if(fechaExacta) lista = lista.filter(h => h.fecha === fechaExacta);
-  if(filtroTrab) lista = lista.filter(h => h.trabajador_rut === filtroTrab);
-  if(filtroTipo) lista = lista.filter(h => h.tipo === filtroTipo);
-
-  const tbody = document.getElementById('tbody-haberes');
-  if(!tbody) return;
-
-  if(!lista.length){
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:28px;color:var(--texto3);">Sin bonificaciones registradas en este período</td></tr>`;
-    return;
-  }
-  tbody.innerHTML = lista.map(h => {
-    const t = trabajadores.find(x => x.rut === h.trabajador_rut);
-    return `<tr>
-      <td style="font-size:14.5px;font-weight:500;">${t?.nombre||h.trabajador_rut}</td>
-      <td>${_badgeHaber(h.tipo)}</td>
-      <td style="font-size:14.5px;font-weight:600;color:var(--verde-dark);">$${parseFloat(h.monto||0).toLocaleString('es-CL')}</td>
-      <td style="font-size:13.5px;">${_fmtFecha(h.fecha)||'—'}</td>
-      <td style="font-size:13.5px;color:var(--texto2);">${h.observacion||'—'}</td>
-      <td><button class="btn btn-danger btn-sm" onclick="eliminarHaber('${h.id}')"><i class="ti ti-trash"></i></button></td>
-    </tr>`;
-  }).join('');
-}
-
-function toggleFormHaber(forzar){
-  const wrap = document.getElementById('gl-hab-form-wrap');
-  const abrir = forzar === true ? true : (forzar === false ? false : wrap.style.display === 'none');
-  wrap.style.display = abrir ? 'block' : 'none';
-  if(abrir){
-    _poblarEmpresasGL();
-    _buscadoresGL['hab-reg']?.reset();
-  }
-  return abrir;
-}
+/* Bonificaciones y Horas Extras: ver js/bonos.js (rediseño dic 2026). */
 
 /* ✅ B2 (auditoría Bonos y Horas Extras) — ¿la fecha cae dentro del
    contrato vigente del trabajador? Devuelve un texto de error o null.
@@ -1005,120 +917,6 @@ function _errorFechaFueraDeContrato(rut, fecha){
   if(contrato.fecha_inicio && fecha < contrato.fecha_inicio) return `su contrato empieza el ${_fmtFecha(contrato.fecha_inicio)}`;
   if(contrato.fecha_termino && fecha > contrato.fecha_termino) return `su contrato terminó el ${_fmtFecha(contrato.fecha_termino)}`;
   return null;
-}
-
-function guardarHaber(){
-  if(_guardandoGL) return;
-  const empresa = document.getElementById('gl-hab-reg-empresa')?.value;
-  const rut     = document.getElementById('gl-hab-reg-trabajador')?.value;
-  const tipo    = document.getElementById('gl-hab-tipo')?.value;
-  const monto   = document.getElementById('gl-hab-monto')?.value;
-  const fecha   = document.getElementById('gl-hab-fecha')?.value;
-  const obs     = document.getElementById('gl-hab-obs')?.value||'';
-
-  if(!empresa){ toast('⚠️ Selecciona la empresa','error'); return; }
-  if(!rut||!tipo||!monto){ toast('⚠️ Completa trabajador, tipo y monto','error'); return; }
-  // ✅ Fecha ahora obligatoria — antes, si quedaba vacía, el registro
-  // caía en silencio al mes CALENDARIO actual (_mesActual()) en vez del
-  // período que el usuario tenía en pantalla, generando bonos "perdidos"
-  // en el mes equivocado sin ningún aviso.
-  if(!fecha){ toast('⚠️ Ingresa la fecha de la bonificación','error'); return; }
-
-  // ✅ B1 — el monto debe ser un número mayor que 0 (antes se aceptaban
-  // negativos y cero: un bono de -$50.000 bajaba la base imponible).
-  if(!(parseFloat(monto) > 0)){ toast('⚠️ El monto debe ser mayor que $0','error'); return; }
-  // ✅ B2 — la fecha debe estar dentro del contrato del trabajador.
-  {
-    const errC = _errorFechaFueraDeContrato(rut, fecha);
-    if(errC){ const t = trabajadores.find(x => x.rut === rut); toast(`⚠️ No se puede registrar: ${t?.nombre||'el trabajador'} ${errC}`,'error'); return; }
-  }
-
-  if(_bloqueaPorMesCerrado(rut, fecha)) return;
-
-  // ✅ NUEVO — Aviso (no bloqueo) si el trabajador tiene una ausencia,
-  // licencia médica o permiso registrado justo ese día. A diferencia de
-  // Ausencias (que si bloquea contra Asistencia real), acá se avisa nomás
-  // y se puede confirmar igual — hay bonos legítimos que no dependen de
-  // la asistencia puntual de ese día (ej. un bono ya devengado, o una
-  // corrección retroactiva).
-  {
-    const novedadEseDia = novedades.find(n =>
-      n.trabajador_rut === rut && n.fecha_inicio <= fecha && n.fecha_fin >= fecha);
-    if(novedadEseDia){
-      const t = trabajadores.find(x => x.rut === rut);
-      const seguro = confirm(
-        `⚠️ ${t?.nombre||'Este trabajador'} tiene "${_labelNovedad(novedadEseDia.tipo)}" registrado el ${_fmtFecha(fecha)}.\n\n¿Confirmas que igual quieres registrar esta bonificación ese día?`
-      );
-      if(!seguro) return;
-    }
-  }
-
-  const yaExiste = haberes_variables.some(h =>
-    h.trabajador_rut === rut && h.tipo === tipo &&
-    h.monto === parseFloat(monto) && h.fecha === (fecha||''));
-  if(yaExiste){ toast('⚠️ Ya existe una bonificación idéntica registrada','error'); return; }
-
-  _guardandoGL = true;
-
-  const h = {
-    id:             Date.now().toString(),
-    trabajador_rut: rut,
-    periodo:        fecha.slice(0,7),
-    tipo, monto: parseFloat(monto), fecha, observacion: obs,
-    registrado_por: sesionActiva?.usuario||'admin',
-  };
-  haberes_variables.push(h);
-  guardarHaberes();
-  toast('✅ Bonificación registrada','exito');
-  if(typeof _avisoLiquidacionGenerada === 'function') _avisoLiquidacionGenerada(rut, h.periodo);
-  _resetForm('form-haber');
-  _buscadoresGL['hab-reg']?.reset();
-  document.getElementById('gl-hab-form-wrap').style.display='none';
-  renderHaberes();
-  _renderKPIsGL();
-  _guardandoGL = false;
-}
-
-function eliminarHaber(id){
-  const h = haberes_variables.find(x => x.id === id);
-  if(h && _bloqueaPorMesCerrado(h.trabajador_rut, h.fecha)) return;
-  if(!confirm('¿Eliminar esta bonificación?')) return;
-  haberes_variables = haberes_variables.filter(x => x.id!==id);
-  guardarHaberes();
-  renderHaberes();
-  _renderKPIsGL();
-}
-
-function limpiarFiltroFechaHaber(){
-  const el = document.getElementById('gl-hab-rev-fecha');
-  if(el){ el.value = ''; renderHaberes(); _renderKPIsGL(); }
-}
-
-function limpiarFiltroEmpresaHaber(){
-  const el = document.getElementById('gl-hab-rev-empresa');
-  if(el){ el.value = ''; _buscadoresGL['hab-rev']?.reset(); renderHaberes(); _renderKPIsGL(); }
-}
-
-function limpiarFiltroTrabajadorHaber(){
-  _buscadoresGL['hab-rev']?.reset();
-  renderHaberes();
-  _renderKPIsGL();
-}
-
-function _badgeHaber(tipo){
-  const map = {
-    bono_produccion:    ['badge-verde',   '🌿 Producción'],
-    bono_asistencia:    ['badge-verde',   '📅 Asistencia'],
-    bono_puntualidad:   ['badge-azul',    '⏰ Puntualidad'],
-    bono_responsabilidad:['badge-azul',   '⭐ Responsabilidad'],
-    colacion:           ['badge-amarillo','🍽️ Colación'],
-    movilizacion:       ['badge-amarillo','🚌 Movilización'],
-    viatico:            ['badge-gris',    '✈️ Viático'],
-    asignacion_especial:['badge-azul',    '💼 Asig. Especial'],
-    otro:               ['badge-gris',    '📋 Otro'],
-  };
-  const [cls,lbl] = map[tipo]||['badge-gris',tipo];
-  return `<span class="badge ${cls}">${lbl}</span>`;
 }
 
 /* ════════════════════════════════════════════════════════
@@ -1453,255 +1251,6 @@ function _badgeDescuento(tipo){
     cuota_sindical:    ['badge-gris',     '👥 Sindical'],
     retencion_judicial:['badge-rojo',     '⚖️ Ret. Judicial'],
     otro:              ['badge-gris',     '📋 Otro'],
-  };
-  const [cls,lbl] = map[tipo]||['badge-gris',tipo];
-  return `<span class="badge ${cls}">${lbl}</span>`;
-}
-
-/* ════════════════════════════════════════════════════════
-   TAB 4 — HORAS EXTRAS
-   ════════════════════════════════════════════════════════ */
-function renderJornada(){
-  const periodo    = document.getElementById('gl-jor-rev-mes')?.value || '';
-  const fechaExacta= document.getElementById('gl-jor-rev-fecha')?.value || '';
-  const mandante   = document.getElementById('gl-jor-rev-empresa')?.value || '';
-  const filtroTrab = document.getElementById('gl-jor-rev-trabajador')?.value || '';
-  const filtroTipo = document.getElementById('gl-jor-rev-tipo')?.value || '';
-  const ruts       = _rutsFiltrados(mandante);
-
-  let lista = jornada_especial.filter(j => j.periodo===periodo && ruts.includes(j.trabajador_rut));
-  if(fechaExacta) lista = lista.filter(j => j.fecha === fechaExacta);
-  if(filtroTrab) lista = lista.filter(j => j.trabajador_rut === filtroTrab);
-  if(filtroTipo) lista = lista.filter(j => j.tipo === filtroTipo);
-
-  const tbody = document.getElementById('tbody-jornada');
-  if(!tbody) return;
-
-  if(!lista.length){
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:28px;color:var(--texto3);">Sin registros de horas extras en este período</td></tr>`;
-    return;
-  }
-  tbody.innerHTML = lista.map(j => {
-    const t      = trabajadores.find(x => x.rut === j.trabajador_rut);
-    const recargo = j.tipo==='hora_extra' ? (j.recargo==='100'?'100%':'50%') : '—';
-    const monto   = _montoHoraExtra(j);
-    return `<tr>
-      <td style="font-size:14.5px;font-weight:500;">${t?.nombre||j.trabajador_rut}</td>
-      <td>${_badgeJornada(j.tipo)}</td>
-      <td style="font-size:13.5px;">${_fmtFecha(j.fecha)||'—'}</td>
-      <td style="font-size:14.5px;font-weight:600;text-align:center;">${parseFloat(j.horas||0).toFixed(1)} h</td>
-      <td style="font-size:13.5px;text-align:center;">${recargo}</td>
-      <td style="font-size:14.5px;font-weight:600;color:var(--verde-dark);">${monto!==null ? '$'+monto.toLocaleString('es-CL') : '—'}</td>
-      <td style="font-size:13.5px;color:var(--texto2);">${j.observacion||'—'}</td>
-      <td><button class="btn btn-danger btn-sm" onclick="eliminarJornada('${j.id}')"><i class="ti ti-trash"></i></button></td>
-    </tr>`;
-  }).join('');
-}
-
-/* ✅ NUEVO — Monto a pagar por un registro de hora extra. Solo aplica a
-   tipo='hora_extra'; los otros 3 tipos (compensada, cambio turno, turno
-   especial) no tienen una fórmula de pago asociada. Si no hay contrato
-   vigente para calcular, retorna null (la tabla muestra "—" en ese caso).
-   ✅ H1 (auditoría Liquidaciones, 04-10-2026) — antes repetía aquí su
-   propia copia de la fórmula (la de semana de 5 días, 28,6% bajo lo
-   legal). Ahora usa la misma función que la liquidación
-   (_montoHorasExtra en variables.js, fórmula DT), así ambas pantallas
-   nunca pueden volver a mostrar montos distintos. */
-function _montoHoraExtra(j){
-  if(j.tipo !== 'hora_extra') return null;
-  if(typeof _getContratoVigente !== 'function' || typeof _getSueldoBase !== 'function' || typeof _montoHorasExtra !== 'function' || typeof _jornadaEfectiva !== 'function') return null;
-  const contrato   = _getContratoVigente(j.trabajador_rut, j.periodo);
-  const sueldoInfo = _getSueldoBase(j.trabajador_rut, j.periodo);
-  if(!contrato || !sueldoInfo || !sueldoInfo.monto) return null;
-  // ✅ B4 — misma jornada vigente que la liquidación (anexo de jornada).
-  const hs = (j.fecha && typeof _horasSemanalesVigentes === 'function')
-    ? _horasSemanalesVigentes(j.trabajador_rut, j.fecha, contrato)
-    : _jornadaEfectiva(contrato.horas_semanales, j.periodo || (j.fecha||'').slice(0,7));
-  const sueldoHE = (j.fecha && typeof _sueldoEnFecha === 'function') ? (_sueldoEnFecha(j.trabajador_rut, j.fecha) || sueldoInfo.monto) : sueldoInfo.monto;
-  return _montoHorasExtra(sueldoHE, hs, j.horas, j.recargo);
-}
-
-function toggleFormJornada(forzar){
-  const wrap = document.getElementById('gl-jor-form-wrap');
-  const abrir = forzar === true ? true : (forzar === false ? false : wrap.style.display === 'none');
-  wrap.style.display = abrir ? 'block' : 'none';
-  if(abrir){
-    _poblarEmpresasGL();
-    _buscadoresGL['jor-reg']?.reset();
-  }
-  onCambioTipoJornada();
-  return abrir;
-}
-
-function onCambioTipoJornada(){
-  const tipo   = document.getElementById('gl-jor-tipo')?.value;
-  const recGrp = document.getElementById('gl-jor-recargo-grp');
-  if(recGrp) recGrp.style.display = tipo==='hora_extra' ? 'block' : 'none';
-}
-
-function guardarJornada(){
-  if(_guardandoGL) return;
-  const empresa = document.getElementById('gl-jor-reg-empresa')?.value;
-  const rut     = document.getElementById('gl-jor-reg-trabajador')?.value;
-  const tipo    = document.getElementById('gl-jor-tipo')?.value;
-  const fecha   = document.getElementById('gl-jor-fecha')?.value;
-  const horas   = document.getElementById('gl-jor-horas')?.value;
-  const recargo = document.getElementById('gl-jor-recargo')?.value||'50';
-  const obs     = document.getElementById('gl-jor-obs')?.value||'';
-
-  if(!empresa){ toast('⚠️ Selecciona la empresa','error'); return; }
-  if(!rut||!tipo||!horas){ toast('⚠️ Completa trabajador, tipo y horas','error'); return; }
-  // ✅ Fecha ahora obligatoria — mismo motivo que en Bonificaciones: sin
-  // esto, un registro sin fecha caía en silencio al mes calendario
-  // actual en vez del período que el usuario tenía en pantalla.
-  if(!fecha){ toast('⚠️ Ingresa la fecha de la hora extra','error'); return; }
-
-  // ✅ B1 — horas mayores que 0 (antes -2 horas restaban $10.000).
-  if(!(parseFloat(horas) > 0)){ toast('⚠️ Las horas deben ser mayores que 0','error'); return; }
-  // ✅ B2 — la fecha debe estar dentro del contrato del trabajador.
-  {
-    const errC = _errorFechaFueraDeContrato(rut, fecha);
-    if(errC){ const t = trabajadores.find(x => x.rut === rut); toast(`⚠️ No se puede registrar: ${t?.nombre||'el trabajador'} ${errC}`,'error'); return; }
-  }
-
-  if(_bloqueaPorMesCerrado(rut, fecha)) return;
-
-  // ✅ NUEVO — Tope legal diario (Art. 31 Código del Trabajo): máximo 2
-  // horas extraordinarias por día. Solo aplica al tipo "hora_extra" — los
-  // otros 3 tipos no son horas extraordinarias legales, no tienen tope.
-  if(tipo === 'hora_extra'){
-    // ✅ NUEVO — Bloqueo legal (Art. 32 Código del Trabajo): la hora extra
-    // es, por definición, tiempo trabajado "en exceso de la jornada
-    // pactada" — exige que haya existido una jornada ordinaria ese día.
-    // Si el trabajador tiene una ausencia registrada ese día (licencia
-    // médica, permiso con o sin goce, vacaciones, injustificada), no
-    // pudo haber trabajado jornada ordinaria, así que tampoco puede
-    // haber hora extra — no es cuestión de criterio, es estructuralmente
-    // imposible. Licencia médica además está prohibida por ley: trabajar
-    // durante ella es fraude frente al sistema de salud (fiscalizado por
-    // la SUSESO), sin importar si se paga como hora extra o no.
-    const novedadEseDia = novedades.find(n =>
-      n.trabajador_rut === rut && n.fecha_inicio <= fecha && n.fecha_fin >= fecha);
-    if(novedadEseDia){
-      const t = trabajadores.find(x => x.rut === rut);
-      toast(`❌ ${t?.nombre||'Este trabajador'} tiene "${_labelNovedad(novedadEseDia.tipo)}" registrado el ${_fmtFecha(fecha)} — no puede tener horas extra ese día (Art. 32 CT exige jornada ordinaria trabajada para poder excederla)`, 'error');
-      return;
-    }
-
-    const yaHorasDia = jornada_especial
-      .filter(j => j.trabajador_rut === rut && j.tipo === 'hora_extra' && j.fecha === fecha)
-      .reduce((s,j) => s + (parseFloat(j.horas)||0), 0);
-    const totalDia = yaHorasDia + parseFloat(horas);
-    if(totalDia > 2){
-      const t = trabajadores.find(x => x.rut === rut);
-      toast(`⚠️ Tope legal superado (Art. 31 Código del Trabajo — máx. 2h extra por día). ${t?.nombre||'Este trabajador'} ya tiene ${yaHorasDia.toFixed(1)}h registradas el ${_fmtFecha(fecha)}`, 'error');
-      return;
-    }
-
-    // ✅ NUEVO — Tope legal semanal (Art. 31/32 CT, confirmado con
-    // Dictamen DT N°60157): máximo 12 horas extraordinarias por semana
-    // (lunes a domingo), sin importar cómo se repartan entre los días.
-    // Combinado con el tope diario de arriba, esto ya cubre correctamente
-    // el caso del "6º día" (si los primeros 5 días ya usaron las 12h,
-    // el 6º día queda igual sin margen; si sobró margen, el 6º día puede
-    // usarlo, pero nunca más de 2h por el tope diario de todas formas).
-    const { inicio: semInicio, fin: semFin } = _semanaDeFecha(fecha);
-    const yaHorasSemana = jornada_especial
-      .filter(j => j.trabajador_rut === rut && j.tipo === 'hora_extra' && j.fecha >= semInicio && j.fecha <= semFin)
-      .reduce((s,j) => s + (parseFloat(j.horas)||0), 0);
-    const totalSemana = yaHorasSemana + parseFloat(horas);
-    if(totalSemana > 12){
-      const t = trabajadores.find(x => x.rut === rut);
-      toast(`⚠️ Tope legal superado (Art. 31/32 Código del Trabajo — máx. 12h extra por semana). ${t?.nombre||'Este trabajador'} ya tiene ${yaHorasSemana.toFixed(1)}h registradas esta semana (${_fmtFecha(semInicio)} al ${_fmtFecha(semFin)})`, 'error');
-      return;
-    }
-
-    // ✅ B3 + B5 (auditoría Bonos y Horas Extras) — avisos con
-    // confirmación (no bloqueo):
-    //  · B5: día fuera de su jornada o feriado. Trabajar en día de
-    //    descanso tiene reglas propias (Arts. 35–38, descanso
-    //    compensatorio); puede ser válido en agricultura, pero conviene
-    //    revisarlo.
-    //  · B3: ese día otros trabajadores marcaron en Asistencia y él no.
-    //    Datos contradictorios: o trabajó, o falta. Aviso y no bloqueo
-    //    porque la App de terreno puede fallar (criterio del usuario).
-    {
-      const avisos = [];
-      const diaLaboral = typeof _esDiaLaboral !== 'function' || _esDiaLaboral(rut, fecha);
-      if(!diaLaboral){
-        const esFer = typeof esFeriado === 'function' && esFeriado(fecha);
-        const nomDia = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'][new Date(fecha + 'T12:00:00').getDay()];
-        avisos.push(esFer
-          ? `El ${_fmtFecha(fecha)} es feriado.`
-          : `El ${_fmtFecha(fecha)} (${nomDia}) no es día de su jornada.`);
-      }
-      let marcas = [];
-      try{ marcas = Datos.leer('asistencia_' + fecha, []); }catch{ marcas = []; }
-      if(marcas.length && !marcas.some(x => x.rut === rut && x.hora_entrada)){
-        avisos.push(`No tiene marca de asistencia ese día (otros trabajadores sí marcaron).${diaLaboral ? ' Si no se registra su asistencia, ese día además se descontará como falta.' : ''}`);
-      }
-      if(avisos.length){
-        const t = trabajadores.find(x => x.rut === rut);
-        if(!confirm(`⚠️ Revisa antes de registrar horas extra a ${t?.nombre||'este trabajador'}:\n\n• ${avisos.join('\n• ')}\n\n¿Registrar igual?`)) return;
-      }
-    }
-  }
-
-  _guardandoGL = true;
-
-  const j = {
-    id:             Date.now().toString(),
-    trabajador_rut: rut,
-    periodo:        fecha.slice(0,7),
-    tipo, fecha, horas: parseFloat(horas),
-    recargo:        tipo==='hora_extra' ? recargo : null,
-    observacion:    obs,
-    registrado_por: sesionActiva?.usuario||'admin',
-  };
-  jornada_especial.push(j);
-  guardarJornadaEspecial();
-  toast('✅ Registro de horas extras guardado','exito');
-  if(typeof _avisoLiquidacionGenerada === 'function') _avisoLiquidacionGenerada(rut, j.periodo);
-  _resetForm('form-jornada');
-  _buscadoresGL['jor-reg']?.reset();
-  document.getElementById('gl-jor-form-wrap').style.display='none';
-  renderJornada();
-  _renderKPIsGL();
-  _guardandoGL = false;
-}
-
-function eliminarJornada(id){
-  const j = jornada_especial.find(x => x.id === id);
-  if(j && _bloqueaPorMesCerrado(j.trabajador_rut, j.fecha)) return;
-  if(!confirm('¿Eliminar este registro?')) return;
-  jornada_especial = jornada_especial.filter(x => x.id!==id);
-  guardarJornadaEspecial();
-  renderJornada();
-  _renderKPIsGL();
-}
-
-function limpiarFiltroFechaJornada(){
-  const el = document.getElementById('gl-jor-rev-fecha');
-  if(el){ el.value = ''; renderJornada(); _renderKPIsGL(); }
-}
-
-function limpiarFiltroEmpresaJornada(){
-  const el = document.getElementById('gl-jor-rev-empresa');
-  if(el){ el.value = ''; _buscadoresGL['jor-rev']?.reset(); renderJornada(); _renderKPIsGL(); }
-}
-
-function limpiarFiltroTrabajadorJornada(){
-  _buscadoresGL['jor-rev']?.reset();
-  renderJornada();
-  _renderKPIsGL();
-}
-
-function _badgeJornada(tipo){
-  const map = {
-    hora_extra:      ['badge-rojo',     '⏱️ Hora Extra'],
-    hora_compensada: ['badge-azul',     '🔄 Compensada'],
-    cambio_turno:    ['badge-amarillo', '🔀 Cambio Turno'],
-    turno_especial:  ['badge-gris',     '📋 T. Especial'],
   };
   const [cls,lbl] = map[tipo]||['badge-gris',tipo];
   return `<span class="badge ${cls}">${lbl}</span>`;

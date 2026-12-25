@@ -1,0 +1,579 @@
+/* ════════════════════════════════════════════════════════
+   BONOS Y HORAS EXTRAS — rediseño dic 2026 (opción B)
+   - 2 pestañas (Bonificaciones / Horas Extras), cada una con sus 4
+     tarjetas que filtran, buscador grande y registro en ventana.
+   - Bonificaciones: se puede registrar el mismo bono a varios
+     trabajadores a la vez. Tipo nuevo "Aguinaldo" (imponible, LRE 2110).
+     "Bono producción" guarda si se gana por día o por kilo (genera
+     semana corrida; el cálculo se hará en Liquidaciones).
+   - Horas Extras: bloque "Detectadas en Asistencia" (Aprobar/Descartar).
+     Recargo 50% por defecto; 100% solo si está pactado.
+     Topes (Art. 31 CT y doctrina DT, ORD. 332/23, 1673/103 y 5632):
+       · día de su jornada: máx. 2 h;
+       · día fuera de la jornada (sábado con jornada L–V, domingo,
+         feriado): máx. 8 h, o 2 h si hizo horas extra en cada día de
+         jornada de esa semana; la colación no cuenta;
+       · siempre máx. 12 h por semana (lunes a domingo).
+     Domingo o feriado: aviso de descanso compensatorio (Art. 38).
+   ════════════════════════════════════════════════════════ */
+
+const _BON_TIPOS = [
+  ['bono_produccion', '🌿 Bono producción'], ['bono_asistencia', '📅 Bono asistencia'],
+  ['bono_puntualidad', '⏰ Bono puntualidad'], ['bono_responsabilidad', '⭐ Bono responsabilidad'],
+  ['aguinaldo', '🎁 Aguinaldo'], ['colacion', '🍽️ Colación'], ['movilizacion', '🚌 Movilización'],
+  ['viatico', '✈️ Viático'], ['asignacion_especial', '💼 Asignación especial'], ['otro', '📋 Otro'],
+];
+const _BON_NO_IMPONIBLES = ['colacion', 'movilizacion', 'viatico'];
+const LOCAL_HE_DESCARTADAS = 'agro_he_descartadas';
+let _bonFiltro = { hab: '', jor: '' };
+let _bonSeleccion = new Set();   // RUTs marcados en la ventana de bonificación
+
+/* ── Mes y pestañas ────────────────────────────────────── */
+function _bonPeriodo(){
+  const el = document.getElementById('bon-mes');
+  if(el && !el.value) el.value = _mesActual();
+  return el?.value || _mesActual();
+}
+function moverMesBonos(n){
+  const el = document.getElementById('bon-mes');
+  const [y, m] = _bonPeriodo().split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  el.value = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+  _renderBonos();
+}
+function _bonMesLabel(){
+  const [y, m] = _bonPeriodo().split('-').map(Number);
+  const lbl = document.getElementById('bon-mes-label');
+  if(lbl) lbl.textContent = `${_AUS_MESES[m - 1]} ${y}`;
+}
+function switchTabBonos(tab){
+  _tabBonosActivo = tab;
+  ['gl-haberes', 'gl-jornada'].forEach(id => {
+    document.getElementById('tab-' + id)?.classList.toggle('activo', id === tab);
+    const panel = document.getElementById('panel-' + id);
+    if(panel) panel.style.display = id === tab ? 'block' : 'none';
+  });
+  const btn = document.getElementById('bon-btn-registrar');
+  if(btn) btn.innerHTML = `<i class="ti ti-plus"></i> ${tab === 'gl-haberes' ? 'Registrar bonificación' : 'Registrar horas extra'}`;
+  _renderBonos();
+}
+function _renderBonos(){
+  _bonMesLabel();
+  _bonPoblarEmpresas();
+  if(_tabBonosActivo === 'gl-jornada') renderJornada(); else renderHaberes();
+  _renderKPIsBonos();
+}
+function _bonPoblarEmpresas(){
+  ['hab-empresa', 'jor-empresa'].forEach(id => {
+    const sel = document.getElementById(id);
+    if(!sel || sel.options.length > 1) return;
+    sel.innerHTML = '<option value="">Todas</option>' + (empresas_propias || []).map(e => `<option value="${e.id}">${e.nombre || e.razon_social}</option>`).join('');
+  });
+}
+function limpiarFiltrosBonos(){
+  ['hab-buscar', 'hab-empresa', 'hab-tipo', 'jor-buscar', 'jor-empresa'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  _bonFiltro = { hab: '', jor: '' };
+  _renderBonos();
+}
+function _bonTarjeta(cual, k){ _bonFiltro[cual] = _bonFiltro[cual] === k ? '' : k; _renderBonos(); }
+
+/* ¿El trabajador pasa el buscador y el filtro de empresa? */
+function _bonPasaFiltro(rut, pref){
+  const t = trabajadores.find(x => x.rut === rut);
+  const emp = document.getElementById(pref + '-empresa')?.value || '';
+  if(emp && t?.empresa_propia_id !== emp) return false;
+  const q = _normBusqTrab(document.getElementById(pref + '-buscar')?.value || '');
+  if(!q) return true;
+  const qRut = q.replace(/[.\-\s]/g, '');
+  return _normBusqTrab(t?.nombre || '').includes(q) || (/^[0-9k]+$/.test(qRut) && String(rut).replace(/[.\-\s]/g, '').toLowerCase().includes(qRut));
+}
+function _bonCeldaTrab(rut){
+  const t = trabajadores.find(x => x.rut === rut);
+  return `<td class="wrap-ok" style="min-width:150px;"><div style="font-size:14.5px;font-weight:700;">${t?.nombre || rut}</div><div class="tf-rut">${rut}</div></td>`;
+}
+function _fmtHoras(h){ return (+(+h || 0).toFixed(1)).toLocaleString('es-CL', { maximumFractionDigits: 1 }) + ' h'; }
+function _fmtPesos(n){ return '$' + Math.round(+n || 0).toLocaleString('es-CL'); }
+function _bonEsImponible(tipo){ return !_BON_NO_IMPONIBLES.includes(tipo); }
+function _bonAviso(id, nom, cual){
+  const el = document.getElementById(id);
+  if(!el) return;
+  el.style.display = nom ? 'flex' : 'none';
+  el.innerHTML = nom ? `<span>Mostrando solo: <strong>${nom}</strong></span><button type="button" class="ce-limpiar" onclick="_bonTarjeta('${cual}','${_bonFiltro[cual]}')">Ver todos</button>` : '';
+}
+
+/* ── KPIs: 4 por pestaña ───────────────────────────────── */
+function _renderKPIsBonos(){
+  const wrap = document.getElementById('bonos-kpis-wrap');
+  if(!wrap) return;
+  const fijo = (l, v, sub, c) => `<div class="kpi"><div class="kpi-label">${l}</div><div class="kpi-value" style="color:${c};">${v}</div><div class="kpi-sub">${sub}</div></div>`;
+  const filtro = (cual, k, l, v, sub, c) => `<button type="button" class="kpi kpi-filtro${_bonFiltro[cual] === k ? ' on' : ''}" onclick="_bonTarjeta('${cual}','${k}')" title="${_bonFiltro[cual] === k ? 'Quitar filtro' : 'Ver solo estos'}"><div class="kpi-label">${l}</div><div class="kpi-value" style="color:${c};">${v}</div><div class="kpi-sub">${sub}</div></button>`;
+  if(_tabBonosActivo === 'gl-jornada'){
+    const lista = _heListaMes().filter(j => _bonPasaFiltro(j.trabajador_rut, 'jor'));
+    const horas = lista.reduce((s, j) => s + (parseFloat(j.horas) || 0), 0);
+    const monto = lista.reduce((s, j) => s + (_montoHoraExtra(j) || 0), 0);
+    const pend = _heDetectadas().filter(d => _bonPasaFiltro(d.rut, 'jor')).length;
+    const desc = lista.filter(j => !_esDiaLaboral(j.trabajador_rut, j.fecha)).length;
+    wrap.innerHTML = fijo('Horas extra del mes', _fmtHoras(horas), `${new Set(lista.map(j => j.trabajador_rut)).size} trabajadores`, 'var(--t-acento)')
+      + fijo('Monto', _fmtPesos(monto), 'imponible', 'var(--t-ok)')
+      + filtro('jor', 'pend', 'Por aprobar', pend, 'detectadas en Asistencia', 'var(--t-aviso)')
+      + filtro('jor', 'desc', 'Día de descanso o feriado', desc, 'sábado, domingo o feriado', 'var(--t-acento)');
+  } else {
+    const lista = _habListaMes().filter(h => _bonPasaFiltro(h.trabajador_rut, 'hab'));
+    const total = lista.reduce((s, h) => s + (parseFloat(h.monto) || 0), 0);
+    const imp = lista.filter(h => _bonEsImponible(h.tipo)).reduce((s, h) => s + (parseFloat(h.monto) || 0), 0);
+    wrap.innerHTML = fijo('Bonificaciones del mes', _fmtPesos(total), `${lista.length} registros`, 'var(--t-ok)')
+      + fijo('Trabajadores', new Set(lista.map(h => h.trabajador_rut)).size, 'con bonificación', 'var(--t-acento)')
+      + filtro('hab', 'imp', 'Imponibles', _fmtPesos(imp), 'pagan cotizaciones', 'var(--t-acento)')
+      + filtro('hab', 'noimp', 'No imponibles', _fmtPesos(total - imp), 'colación, movilización, viático', 'var(--t-aviso)');
+  }
+}
+
+/* ════════════════════════════════════════════════════════
+   BONIFICACIONES
+   ════════════════════════════════════════════════════════ */
+function _habListaMes(){ return (haberes_variables || []).filter(h => h.periodo === _bonPeriodo()); }
+
+function renderHaberes(){
+  const tbody = document.getElementById('tbody-haberes');
+  if(!tbody) return;
+  const tipo = document.getElementById('hab-tipo')?.value || '';
+  let lista = _habListaMes().filter(h => _bonPasaFiltro(h.trabajador_rut, 'hab'));
+  if(tipo) lista = lista.filter(h => h.tipo === tipo);
+  if(_bonFiltro.hab === 'imp')   lista = lista.filter(h => _bonEsImponible(h.tipo));
+  if(_bonFiltro.hab === 'noimp') lista = lista.filter(h => !_bonEsImponible(h.tipo));
+  _bonAviso('hab-aviso-tarjeta', { imp: 'Imponibles', noimp: 'No imponibles' }[_bonFiltro.hab], 'hab');
+  lista.sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || _nombreTrab(a.trabajador_rut).localeCompare(_nombreTrab(b.trabajador_rut)));
+  if(!lista.length){
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:28px;color:var(--texto3);">Sin bonificaciones para los filtros en este mes</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = lista.map(h => `<tr>
+      ${_bonCeldaTrab(h.trabajador_rut)}
+      <td>${_badgeHaber(h.tipo)}${h.variable_diario ? '<div class="tf-rut">genera semana corrida</div>' : ''}</td>
+      <td style="font-size:14.5px;font-weight:600;text-align:right;color:var(--t-ok);">${_fmtPesos(h.monto)}</td>
+      <td style="font-size:13.5px;">${_fmtFecha(h.fecha) || '—'}</td>
+      <td class="wrap-ok" style="font-size:13.5px;color:var(--texto2);">${h.observacion || '—'}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="eliminarHaber('${h.id}')" title="Eliminar"><i class="ti ti-trash"></i></button></td>
+    </tr>`).join('');
+}
+function _nombreTrab(rut){ return trabajadores.find(x => x.rut === rut)?.nombre || rut; }
+
+function _badgeHaber(tipo){
+  const cls = { bono_produccion: 'badge-verde', bono_asistencia: 'badge-verde', bono_puntualidad: 'badge-azul', bono_responsabilidad: 'badge-azul', aguinaldo: 'badge-verde', colacion: 'badge-amarillo', movilizacion: 'badge-amarillo', viatico: 'badge-gris', asignacion_especial: 'badge-azul' }[tipo] || 'badge-gris';
+  const lbl = (_BON_TIPOS.find(([v]) => v === tipo) || [tipo, tipo])[1];
+  return `<span class="badge ${cls}">${lbl}</span>`;
+}
+
+function abrirRegistroBonos(){ if(_tabBonosActivo === 'gl-jornada') abrirModalHoraExtra(); else abrirModalBonificacion(); }
+function cerrarModalBonos(){ const m = document.getElementById('modal-bonos'); if(m) m.style.display = 'none'; }
+
+/* Fecha propuesta: hoy si cae en el mes elegido; si no, el último día del mes */
+function _bonFechaPropuesta(){
+  const p = _bonPeriodo(), hoy = hoyISO();
+  if(hoy.slice(0, 7) === p) return hoy;
+  const [y, m] = p.split('-').map(Number);
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+}
+
+function abrirModalBonificacion(ruts){
+  _bonSeleccion = new Set(ruts || []);
+  document.getElementById('bon-modal-titulo').textContent = 'Registrar bonificación';
+  document.getElementById('bon-modal-cuerpo').innerHTML = `
+    <div class="f-group"><label class="form-label">Trabajadores * <span class="tf-rut" style="display:inline;" id="bon-m-cuenta"></span></label>
+      <div class="tf-buscar" style="margin:0;"><i class="ti ti-search"></i><input class="f-input" id="bon-m-buscar" placeholder="Busca por nombre o RUT…" autocomplete="off" oninput="_bonModalLista()"></div>
+      <div style="display:flex;gap:8px;margin:6px 0;">
+        <button type="button" class="ce-limpiar" onclick="_bonModalMarcar(true)">Marcar los de la lista</button>
+        <button type="button" class="ce-limpiar" onclick="_bonModalMarcar(false)">Quitar todos</button></div>
+      <div id="bon-m-lista" class="bon-m-lista"></div></div>
+    <div class="form-grid" style="margin-top:10px;">
+      <div class="f-group"><label class="form-label">Tipo *</label>
+        <select class="f-input" id="bon-m-tipo" onchange="_bonModalTipo()"><option value="">— Seleccionar —</option>
+          ${_BON_TIPOS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div>
+      <div class="f-group"><label class="form-label">Monto por trabajador ($) *</label>
+        <input class="f-input" type="number" id="bon-m-monto" min="1" placeholder="0"></div>
+      <div class="f-group"><label class="form-label">Fecha *</label>
+        <input class="f-input" type="date" id="bon-m-fecha" value="${_bonFechaPropuesta()}"></div>
+      <div class="f-group"><label class="form-label">Observación</label>
+        <input class="f-input" id="bon-m-obs" maxlength="160" placeholder="Opcional"></div>
+    </div>
+    <label id="bon-m-variable-wrap" class="bon-m-check" style="display:none;">
+      <input type="checkbox" id="bon-m-variable"> Se gana por día o por kilo (genera semana corrida)</label>
+    <div id="bon-m-nota" class="tf-rut" style="margin-top:6px;"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+      <button class="btn btn-secondary" onclick="cerrarModalBonos()">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarBonificacionModal()"><i class="ti ti-check"></i> Guardar</button></div>`;
+  document.getElementById('modal-bonos').style.display = 'flex';
+  _bonModalLista();
+  setTimeout(() => document.getElementById('bon-m-buscar')?.focus(), 50);
+}
+/* Trabajadores con contrato en el mes elegido */
+function _bonCandidatos(){
+  const ruts = new Set(typeof _rutsConContratoEnMes === 'function' ? _rutsConContratoEnMes(_bonPeriodo(), '') : []);
+  return (trabajadores || []).filter(t => ruts.has(t.rut)).sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
+}
+function _bonModalVisibles(){
+  const q = _normBusqTrab(document.getElementById('bon-m-buscar')?.value || ''), qRut = q.replace(/[.\-\s]/g, '');
+  return _bonCandidatos().filter(t => !q || _normBusqTrab(t.nombre).includes(q) || (/^[0-9k]+$/.test(qRut) && String(t.rut).replace(/[.\-\s]/g, '').toLowerCase().includes(qRut)));
+}
+function _bonModalLista(){
+  const el = document.getElementById('bon-m-lista');
+  if(!el) return;
+  const vis = _bonModalVisibles();
+  el.innerHTML = vis.length ? vis.map(t => `<label class="bon-m-op"><input type="checkbox" ${_bonSeleccion.has(t.rut) ? 'checked' : ''} onchange="_bonModalToggle('${t.rut}', this.checked)"><span>${t.nombre}</span><span class="tf-rut">· ${t.rut}</span></label>`).join('')
+    : '<div style="color:var(--texto3);padding:8px;">Sin trabajadores con contrato en el mes</div>';
+  const c = document.getElementById('bon-m-cuenta');
+  if(c) c.textContent = `· ${_bonSeleccion.size} seleccionado${_bonSeleccion.size === 1 ? '' : 's'}`;
+}
+function _bonModalToggle(rut, on){ if(on) _bonSeleccion.add(rut); else _bonSeleccion.delete(rut); _bonModalLista(); }
+function _bonModalMarcar(on){
+  if(on) _bonModalVisibles().forEach(t => _bonSeleccion.add(t.rut)); else _bonSeleccion.clear();
+  _bonModalLista();
+}
+function _bonModalTipo(){
+  const tipo = document.getElementById('bon-m-tipo')?.value || '';
+  const w = document.getElementById('bon-m-variable-wrap');
+  if(w) w.style.display = tipo === 'bono_produccion' ? 'flex' : 'none';
+  const nota = document.getElementById('bon-m-nota');
+  if(nota) nota.textContent = !tipo ? '' : (_bonEsImponible(tipo)
+    ? (tipo === 'bono_produccion' ? 'Imponible. Si se paga por día o por kilo, genera semana corrida (Art. 45).' : 'Imponible: paga cotizaciones e impuesto.')
+    : 'No imponible (Art. 41): no paga cotizaciones.');
+}
+
+function guardarBonificacionModal(){
+  if(_guardandoGL) return;
+  const ruts = [..._bonSeleccion];
+  const tipo = document.getElementById('bon-m-tipo')?.value || '';
+  const monto = parseFloat(document.getElementById('bon-m-monto')?.value || '');
+  const fecha = document.getElementById('bon-m-fecha')?.value || '';
+  const obs = (document.getElementById('bon-m-obs')?.value || '').trim();
+  const variable = tipo === 'bono_produccion' && !!document.getElementById('bon-m-variable')?.checked;
+  if(!ruts.length){ toast('⚠️ Marca al menos un trabajador', 'error'); return; }
+  if(!tipo){ toast('⚠️ Elige el tipo de bonificación', 'error'); return; }
+  if(!(monto > 0)){ toast('⚠️ El monto debe ser mayor que $0', 'error'); return; }
+  if(!fecha){ toast('⚠️ Ingresa la fecha', 'error'); return; }
+
+  // Revisión previa de cada trabajador
+  const omitidos = [], conNovedad = [], ok = [];
+  ruts.forEach(rut => {
+    const nom = _nombreTrab(rut);
+    const errC = _errorFechaFueraDeContrato(rut, fecha);
+    if(errC){ omitidos.push(`${nom}: ${errC}`); return; }
+    if(typeof esMesCerrado === 'function' && esMesCerrado(fecha.slice(0, 7), _empresaDelPeriodo(rut, fecha.slice(0, 7)))){ omitidos.push(`${nom}: mes cerrado`); return; }
+    if(haberes_variables.some(h => h.trabajador_rut === rut && h.tipo === tipo && h.monto === monto && h.fecha === fecha)){ omitidos.push(`${nom}: ya tiene esa bonificación`); return; }
+    const n = novedades.find(x => x.trabajador_rut === rut && x.fecha_inicio <= fecha && (x.fecha_fin || x.fecha_inicio) >= fecha);
+    if(n) conNovedad.push(`${nom} (${_labelNovedad(n.tipo, n)})`);
+    ok.push(rut);
+  });
+  if(!ok.length){ toast('⚠️ No se registró nada: ' + omitidos.join(' · '), 'error'); return; }
+  if(conNovedad.length && !confirm(`⚠️ El ${_fmtFecha(fecha)} tienen una ausencia registrada:\n\n• ${conNovedad.join('\n• ')}\n\n¿Registrar igual la bonificación?`)) return;
+
+  _guardandoGL = true;
+  const base = Date.now();
+  ok.forEach((rut, i) => haberes_variables.push({
+    id: String(base + i), trabajador_rut: rut, periodo: fecha.slice(0, 7), tipo, monto, fecha, observacion: obs,
+    ...(variable ? { variable_diario: true } : {}),
+    registrado_por: sesionActiva?.usuario || 'admin',
+  }));
+  guardarHaberes();
+  _guardandoGL = false;
+  ok.forEach(rut => { if(typeof _avisoLiquidacionGenerada === 'function') _avisoLiquidacionGenerada(rut, fecha.slice(0, 7)); });
+  toast(`✅ Bonificación registrada a ${ok.length} trabajador${ok.length === 1 ? '' : 'es'}` + (omitidos.length ? ` · No se registró a: ${omitidos.join(' · ')}` : ''), omitidos.length ? 'error' : 'exito');
+  cerrarModalBonos();
+  const el = document.getElementById('bon-mes'); if(el) el.value = fecha.slice(0, 7);
+  _renderBonos();
+}
+
+function eliminarHaber(id){
+  const h = haberes_variables.find(x => x.id === id);
+  if(h && _bloqueaPorMesCerrado(h.trabajador_rut, h.fecha)) return;
+  if(!confirm('¿Eliminar esta bonificación?')) return;
+  haberes_variables = haberes_variables.filter(x => x.id !== id);
+  guardarHaberes();
+  _renderBonos();
+}
+
+/* ════════════════════════════════════════════════════════
+   HORAS EXTRAS
+   ════════════════════════════════════════════════════════ */
+function _heListaMes(){ return (jornada_especial || []).filter(j => j.periodo === _bonPeriodo() && j.tipo === 'hora_extra'); }
+
+/* Monto de un registro (misma fórmula DT que la liquidación) */
+function _montoHoraExtra(j){
+  if(j.tipo !== 'hora_extra') return null;
+  if(typeof _getContratoVigente !== 'function' || typeof _getSueldoBase !== 'function' || typeof _montoHorasExtra !== 'function') return null;
+  const contrato = _getContratoVigente(j.trabajador_rut, j.periodo);
+  const sueldoInfo = _getSueldoBase(j.trabajador_rut, j.periodo);
+  if(!contrato || !sueldoInfo || !sueldoInfo.monto) return null;
+  const hs = (j.fecha && typeof _horasSemanalesVigentes === 'function') ? _horasSemanalesVigentes(j.trabajador_rut, j.fecha, contrato) : _jornadaEfectiva(contrato.horas_semanales, j.periodo);
+  const sueldo = (j.fecha && typeof _sueldoEnFecha === 'function') ? (_sueldoEnFecha(j.trabajador_rut, j.fecha) || sueldoInfo.monto) : sueldoInfo.monto;
+  return _montoHorasExtra(sueldo, hs, j.horas, j.recargo);
+}
+
+/* Horas extra ya registradas de un trabajador en un rango */
+function _heHoras(rut, desde, hasta, ignorarId){
+  return (jornada_especial || []).filter(j => j.trabajador_rut === rut && j.tipo === 'hora_extra' && j.fecha >= desde && j.fecha <= hasta && j.id !== ignorarId)
+    .reduce((s, j) => s + (parseFloat(j.horas) || 0), 0);
+}
+
+/* Tope legal disponible para un trabajador en una fecha.
+   Devuelve { maxDia, disponible, yaDia, yaSemana, fueraJornada, motivo }. */
+function _heTope(rut, fecha, ignorarId){
+  const { inicio, fin } = _semanaDeFecha(fecha);
+  const yaSemana = _heHoras(rut, inicio, fin, ignorarId);
+  const yaDia = _heHoras(rut, fecha, fecha, ignorarId);
+  const fueraJornada = !_esDiaLaboral(rut, fecha);
+  let maxDia = 2, motivo = 'máx. 2 h en un día de su jornada (Art. 31)';
+  if(fueraJornada){
+    // Día fuera de la jornada: hasta 8 h, salvo que haya hecho horas
+    // extra en CADA día de jornada de esa semana (entonces 2 h).
+    const diasJornada = [];
+    for(let i = 0; i < 7; i++){
+      const f = new Date(Date.UTC(...inicio.split('-').map((v, k) => k === 1 ? v - 1 : +v)) + i * 864e5).toISOString().slice(0, 10);
+      if(f !== fecha && _esDiaLaboral(rut, f)) diasJornada.push(f);
+    }
+    const todos = diasJornada.length > 0 && diasJornada.every(f => _heHoras(rut, f, f, ignorarId) > 0);
+    maxDia = todos ? 2 : 8;
+    motivo = todos ? 'máx. 2 h: ya hizo horas extra todos los días de jornada de esa semana'
+                   : 'día fuera de su jornada: máx. 8 h (la colación no cuenta)';
+  }
+  const disponible = Math.max(0, Math.min(maxDia - yaDia, 12 - yaSemana));
+  return { maxDia, disponible, yaDia, yaSemana, fueraJornada, motivo, semana: { inicio, fin } };
+}
+
+/* Valida un registro de horas extra. Devuelve { error } o { avisos: [] } */
+function _validarHE(rut, fecha, horas, ignorarId){
+  const nom = _nombreTrab(rut);
+  const errC = _errorFechaFueraDeContrato(rut, fecha);
+  if(errC) return { error: `${nom} ${errC}` };
+  if(!(horas > 0)) return { error: 'Las horas deben ser mayores que 0' };
+  const n = novedades.find(x => x.trabajador_rut === rut && x.fecha_inicio <= fecha && (x.fecha_fin || x.fecha_inicio) >= fecha && x.tipo !== 'permiso_horas');
+  if(n) return { error: `${nom} tiene "${_labelNovedad(n.tipo, n)}" el ${_fmtFecha(fecha)}: no puede tener horas extra ese día (Art. 32)` };
+  const tp = _heTope(rut, fecha, ignorarId);
+  if(tp.yaDia + horas > tp.maxDia) return { error: `Tope legal: ${tp.motivo}. ${nom} ya tiene ${_fmtHoras(tp.yaDia)} ese día` };
+  if(tp.yaSemana + horas > 12) return { error: `Tope legal: máx. 12 h extra por semana. ${nom} ya tiene ${_fmtHoras(tp.yaSemana)} entre el ${_fmtFecha(tp.semana.inicio)} y el ${_fmtFecha(tp.semana.fin)}` };
+  const avisos = [];
+  const dow = new Date(fecha + 'T12:00:00').getDay();
+  const fer = typeof esFeriado === 'function' && esFeriado(fecha);
+  if(dow === 0 || fer) avisos.push(`El ${_fmtFecha(fecha)} es ${fer ? 'feriado' : 'domingo'}: corresponde un día de descanso compensatorio (Art. 38).`);
+  let marcas = [];
+  try{ marcas = Datos.leer('asistencia_' + fecha, []); }catch{ marcas = []; }
+  if(marcas.length && !marcas.some(x => x.rut === rut && x.hora_entrada)) avisos.push('No tiene marca de asistencia ese día (otros trabajadores sí marcaron).');
+  return { avisos };
+}
+
+/* Registra (sin preguntar) un registro ya validado */
+function _guardarHE(rut, fecha, horas, recargo, obs, origen){
+  const j = {
+    id: Date.now().toString() + Math.floor(Math.random() * 1000), trabajador_rut: rut, periodo: fecha.slice(0, 7),
+    tipo: 'hora_extra', fecha, horas, recargo: recargo === '100' ? '100' : '50', observacion: obs || '',
+    origen: origen || 'manual', registrado_por: sesionActiva?.usuario || 'admin',
+  };
+  jornada_especial.push(j);
+  guardarJornadaEspecial();
+  if(typeof _avisoLiquidacionGenerada === 'function') _avisoLiquidacionGenerada(rut, j.periodo);
+  return j;
+}
+
+/* ── Detectadas en Asistencia ──────────────────────────── */
+function _heDescartadas(){ try{ return Datos.leer(LOCAL_HE_DESCARTADAS, []) || []; }catch{ return []; } }
+function _heDetectadas(){
+  const p = _bonPeriodo(), hoy = hoyISO();
+  const [y, m] = p.split('-').map(Number);
+  const ultimo = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const desc = new Set(_heDescartadas().map(d => d.rut + '|' + d.fecha));
+  const out = [];
+  for(let d = 1; d <= ultimo; d++){
+    const fecha = `${p}-${String(d).padStart(2, '0')}`;
+    if(fecha > hoy) break;
+    let marcas = [];
+    try{ marcas = Datos.leer('asistencia_' + fecha, []) || []; }catch{ marcas = []; }
+    marcas.forEach(r => {
+      if(!r?.rut || !r.hora_entrada || !r.hora_salida) return;
+      if(desc.has(r.rut + '|' + fecha) || _heHoras(r.rut, fecha, fecha) > 0) return;
+      const esperadas = _horasEsperadasDia(r.rut, fecha);
+      if(esperadas === null) return;
+      const col = typeof _colacionMinutosTrabajador === 'function' ? _colacionMinutosTrabajador(r.rut, fecha) : 0;
+      const trabajadas = r.horas_trabajadas ?? calcularHoras(r.hora_entrada, r.hora_salida, col);
+      const fuera = !_esDiaLaboral(r.rut, fecha);
+      const exceso = Math.floor(((trabajadas || 0) - (fuera ? 0 : esperadas)) * 2 + 1e-6) / 2;
+      if(exceso < 0.5) return;
+      if(_errorFechaFueraDeContrato(r.rut, fecha)) return;
+      const tp = _heTope(r.rut, fecha);
+      out.push({ rut: r.rut, fecha, entrada: r.hora_entrada, salida: r.hora_salida, exceso, propuesta: Math.min(exceso, tp.disponible), tope: tp, fuera });
+    });
+  }
+  return out;
+}
+function _renderHEDetectadas(lista){
+  const wrap = document.getElementById('he-detectadas-wrap');
+  if(!wrap) return;
+  if(!lista.length){ wrap.style.display = 'none'; wrap.innerHTML = ''; return; }
+  const dn = f => ['do', 'lu', 'ma', 'mi', 'ju', 'vi', 'sá'][new Date(f + 'T12:00:00').getDay()];
+  wrap.style.display = '';
+  wrap.innerHTML = `<div class="card-title" style="color:var(--t-aviso);"><i class="ti ti-clock-exclamation"></i> Detectadas en Asistencia · por aprobar (${lista.length})</div>
+    <div class="tabla-wrap"><table class="tabla tabla-trab"><tbody>${lista.map(d => {
+      const k = `${d.rut}|${d.fecha}`;
+      const nota = d.propuesta <= 0 ? '<span style="color:var(--t-peligro);">sin margen: tope legal alcanzado</span>'
+        : (d.propuesta < d.exceso ? `exceso ${_fmtHoras(d.exceso)} · se proponen ${_fmtHoras(d.propuesta)} (tope legal)` : (d.fuera ? 'día fuera de su jornada' : ''));
+      return `<tr>
+        ${_bonCeldaTrab(d.rut)}
+        <td style="font-size:13.5px;">${_fmtFecha(d.fecha)} (${dn(d.fecha)})</td>
+        <td style="font-size:13.5px;">${d.entrada}–${d.salida}</td>
+        <td style="font-size:14.5px;font-weight:700;text-align:center;">${d.propuesta > 0 ? _fmtHoras(d.propuesta) + ' · 50%' : '—'}<div class="tf-rut">${nota}</div></td>
+        <td style="white-space:nowrap;text-align:right;">
+          ${d.propuesta > 0 ? `<button class="btn btn-primary btn-sm" onclick="aprobarHEDetectada('${k}')"><i class="ti ti-check"></i> Aprobar</button>` : ''}
+          <button class="btn btn-secondary btn-sm" onclick="descartarHEDetectada('${k}')">Descartar</button></td>
+      </tr>`;
+    }).join('')}</tbody></table></div>`;
+}
+function aprobarHEDetectada(k){
+  const [rut, fecha] = k.split('|');
+  const d = _heDetectadas().find(x => x.rut === rut && x.fecha === fecha);
+  if(!d || d.propuesta <= 0) return;
+  if(_bloqueaPorMesCerrado(rut, fecha)) return;
+  const v = _validarHE(rut, fecha, d.propuesta);
+  if(v.error){ toast('⚠️ ' + v.error, 'error'); return; }
+  _guardarHE(rut, fecha, d.propuesta, '50', `Asistencia: ${d.entrada}–${d.salida}`, 'asistencia');
+  toast(`✅ ${_fmtHoras(d.propuesta)} extra aprobadas a ${_nombreTrab(rut)}` + (v.avisos.length ? ' · ' + v.avisos.join(' ') : ''), 'exito');
+  _renderBonos();
+}
+function descartarHEDetectada(k){
+  const [rut, fecha] = k.split('|');
+  if(!confirm(`¿Descartar las horas extra detectadas de ${_nombreTrab(rut)} el ${_fmtFecha(fecha)}? No se pagarán.`)) return;
+  const l = _heDescartadas();
+  l.push({ rut, fecha, por: sesionActiva?.usuario || 'admin', el: new Date().toISOString() });
+  Datos.guardar(LOCAL_HE_DESCARTADAS, l);
+  _renderBonos();
+}
+
+/* ── Tabla de registradas ──────────────────────────────── */
+function renderJornada(){
+  const tbody = document.getElementById('tbody-jornada');
+  if(!tbody) return;
+  const det = _heDetectadas().filter(d => _bonPasaFiltro(d.rut, 'jor'));
+  _renderHEDetectadas(det);
+  const regCard = tbody.closest('.card');
+  if(regCard) regCard.style.display = _bonFiltro.jor === 'pend' ? 'none' : '';
+  _bonAviso('jor-aviso-tarjeta', { desc: 'Día de descanso o feriado' }[_bonFiltro.jor], 'jor');
+  if(_bonFiltro.jor === 'pend' && !det.length){
+    const w = document.getElementById('he-detectadas-wrap');
+    if(w){ w.style.display = ''; w.innerHTML = `<div style="text-align:center;padding:18px;color:var(--texto3);">✅ No hay horas extra por aprobar este mes <button type="button" class="ce-limpiar" onclick="_bonTarjeta('jor','pend')">Ver todas</button></div>`; }
+  }
+  let lista = _heListaMes().filter(j => _bonPasaFiltro(j.trabajador_rut, 'jor'));
+  if(_bonFiltro.jor === 'desc') lista = lista.filter(j => !_esDiaLaboral(j.trabajador_rut, j.fecha));
+  lista.sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+  if(!lista.length){
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:28px;color:var(--texto3);">Sin horas extra registradas para los filtros en este mes</td></tr>`;
+    return;
+  }
+  const dn = f => ['do', 'lu', 'ma', 'mi', 'ju', 'vi', 'sá'][new Date(f + 'T12:00:00').getDay()];
+  tbody.innerHTML = lista.map(j => {
+    const m = _montoHoraExtra(j);
+    const dow = new Date(j.fecha + 'T12:00:00').getDay();
+    const fer = typeof esFeriado === 'function' && esFeriado(j.fecha);
+    const extra = fer ? ' · feriado' : (dow === 0 ? ' · domingo' : (dow === 6 && !_esDiaLaboral(j.trabajador_rut, j.fecha) ? ' · sábado' : ''));
+    const origen = j.origen === 'asistencia' ? '<span class="badge badge-verde">Asistencia</span>' : `<span class="badge badge-azul">Manual${extra}</span>`;
+    return `<tr>
+      ${_bonCeldaTrab(j.trabajador_rut)}
+      <td style="font-size:13.5px;">${_fmtFecha(j.fecha)} (${dn(j.fecha)})</td>
+      <td style="font-size:14.5px;font-weight:600;text-align:center;">${_fmtHoras(j.horas)}</td>
+      <td style="font-size:13.5px;text-align:center;">${j.recargo === '100' ? '100% pactado' : '50%'}</td>
+      <td style="font-size:14.5px;font-weight:600;text-align:right;color:var(--t-ok);">${m !== null ? _fmtPesos(m) : '—'}</td>
+      <td>${origen}${j.origen === 'asistencia' && extra ? `<div class="tf-rut">${extra.slice(3)}</div>` : ''}</td>
+      <td class="wrap-ok" style="font-size:13.5px;color:var(--texto2);">${j.observacion || '—'}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="eliminarJornada('${j.id}')" title="Eliminar"><i class="ti ti-trash"></i></button></td>
+    </tr>`;
+  }).join('');
+}
+
+/* ── Ventana de registro manual ────────────────────────── */
+function abrirModalHoraExtra(rut, fecha){
+  const t = rut ? trabajadores.find(x => x.rut === rut) : null;
+  document.getElementById('bon-modal-titulo').textContent = 'Registrar horas extra';
+  document.getElementById('bon-modal-cuerpo').innerHTML = `
+    <div class="f-group" style="position:relative;"><label class="form-label">Trabajador *</label>
+      <input class="f-input" id="he-m-buscar" placeholder="Busca por nombre o RUT…" autocomplete="off" value="${t ? `${t.nombre} · ${t.rut}` : ''}" oninput="_heModalBuscar()">
+      <input type="hidden" id="he-m-rut" value="${t ? t.rut : ''}">
+      <div id="he-m-lista" class="aus-m-lista" style="display:none;"></div></div>
+    <div class="form-grid" style="margin-top:10px;">
+      <div class="f-group"><label class="form-label">Fecha *</label>
+        <input class="f-input" type="date" id="he-m-fecha" value="${fecha || _bonFechaPropuesta()}" onchange="_heModalResumen()"></div>
+      <div class="f-group"><label class="form-label">Horas extra *</label>
+        <input class="f-input" type="number" id="he-m-horas" min="0.5" step="0.5" placeholder="0" oninput="_heModalResumen()"></div>
+    </div>
+    <label class="bon-m-check">
+      <input type="checkbox" id="he-m-100"> Recargo de 100% pactado con el trabajador (si no, 50%: mínimo legal, Art. 32)</label>
+    <div class="f-group" style="margin-top:10px;"><label class="form-label">Observación</label>
+      <input class="f-input" id="he-m-obs" maxlength="160" placeholder="Motivo"></div>
+    <div id="he-m-resumen" class="tf-rut" style="margin-top:8px;"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+      <button class="btn btn-secondary" onclick="cerrarModalBonos()">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarHoraExtraModal()"><i class="ti ti-check"></i> Guardar</button></div>`;
+  document.getElementById('modal-bonos').style.display = 'flex';
+  _heModalResumen();
+  if(!t) setTimeout(() => document.getElementById('he-m-buscar')?.focus(), 50);
+}
+function _heModalBuscar(){
+  const q = _normBusqTrab(document.getElementById('he-m-buscar').value), qRut = q.replace(/[.\-\s]/g, '');
+  document.getElementById('he-m-rut').value = '';
+  const lista = document.getElementById('he-m-lista');
+  if(!q){ lista.style.display = 'none'; _heModalResumen(); return; }
+  const res = _bonCandidatos().filter(t => _normBusqTrab(t.nombre).includes(q) || (/^[0-9k]+$/.test(qRut) && String(t.rut).replace(/[.\-\s]/g, '').toLowerCase().includes(qRut))).slice(0, 8);
+  lista.innerHTML = res.length ? res.map(t => `<div class="aus-m-op" onclick="_heModalElegir('${t.rut}')">${t.nombre} <span class="tf-rut" style="display:inline;">· ${t.rut}</span></div>`).join('') : '<div class="aus-m-op" style="color:var(--texto3);cursor:default;">Sin resultados</div>';
+  lista.style.display = 'block';
+  _heModalResumen();
+}
+function _heModalElegir(rut){
+  const t = trabajadores.find(x => x.rut === rut);
+  document.getElementById('he-m-rut').value = rut;
+  document.getElementById('he-m-buscar').value = t ? `${t.nombre} · ${t.rut}` : rut;
+  document.getElementById('he-m-lista').style.display = 'none';
+  _heModalResumen();
+}
+function _heModalResumen(){
+  const el = document.getElementById('he-m-resumen');
+  if(!el) return;
+  const rut = document.getElementById('he-m-rut')?.value || '';
+  const fecha = document.getElementById('he-m-fecha')?.value || '';
+  if(!rut || !fecha){ el.textContent = ''; return; }
+  const tp = _heTope(rut, fecha);
+  el.textContent = `Disponible ese día: ${_fmtHoras(tp.disponible)} (${tp.motivo}; lleva ${_fmtHoras(tp.yaSemana)} de 12 h en la semana).`;
+}
+function guardarHoraExtraModal(){
+  if(_guardandoGL) return;
+  const rut = document.getElementById('he-m-rut')?.value || '';
+  const fecha = document.getElementById('he-m-fecha')?.value || '';
+  const horas = parseFloat(String(document.getElementById('he-m-horas')?.value || '').replace(',', '.'));
+  const recargo = document.getElementById('he-m-100')?.checked ? '100' : '50';
+  const obs = (document.getElementById('he-m-obs')?.value || '').trim();
+  if(!rut){ toast('⚠️ Elige al trabajador de la lista', 'error'); return; }
+  if(!fecha){ toast('⚠️ Ingresa la fecha', 'error'); return; }
+  if(_bloqueaPorMesCerrado(rut, fecha)) return;
+  const v = _validarHE(rut, fecha, horas);
+  if(v.error){ toast('⚠️ ' + v.error, 'error'); return; }
+  if(v.avisos.length && !confirm(`⚠️ Revisa antes de registrar:\n\n• ${v.avisos.join('\n• ')}\n\n¿Registrar igual?`)) return;
+  _guardandoGL = true;
+  _guardarHE(rut, fecha, horas, recargo, obs, 'manual');
+  _guardandoGL = false;
+  toast('✅ Horas extra registradas', 'exito');
+  cerrarModalBonos();
+  const el = document.getElementById('bon-mes'); if(el) el.value = fecha.slice(0, 7);
+  _renderBonos();
+}
+
+function eliminarJornada(id){
+  const j = jornada_especial.find(x => x.id === id);
+  if(j && _bloqueaPorMesCerrado(j.trabajador_rut, j.fecha)) return;
+  if(!confirm('¿Eliminar este registro de horas extra?')) return;
+  jornada_especial = jornada_especial.filter(x => x.id !== id);
+  guardarJornadaEspecial();
+  _renderBonos();
+}
+
+/* Compatibilidad con llamadas antiguas (aviso de Liquidaciones) */
+function _bonIrA(tab, periodo, rut){
+  switchTabBonos(tab);
+  const el = document.getElementById('bon-mes'); if(el && periodo) el.value = periodo;
+  const b = document.getElementById(tab === 'gl-jornada' ? 'jor-buscar' : 'hab-buscar'); if(b && rut) b.value = rut;
+  _renderBonos();
+}

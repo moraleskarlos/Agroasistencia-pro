@@ -97,6 +97,7 @@ function _lreBonoCodigo(h){
   if(t === 'colacion') return 2301;
   if(t === 'movilizacion') return 2302;
   if(t === 'viatico') return 2303;
+  if(t === 'aguinaldo') return 2110;
   if(t === 'bono_responsabilidad' || t === 'asignacion_especial') return 2111;
   return 2113; // producción, asistencia, puntualidad, otro: variables
 }

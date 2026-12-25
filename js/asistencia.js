@@ -104,7 +104,9 @@ function _horasEsperadasDia(rut, fecha){
    trabajador y fecha — para no avisar dos veces algo que ya está
    registrado como corresponde. */
 function _horasExtraRegistradasDia(rut, fecha){
-  const lista = (typeof novedades !== 'undefined') ? novedades : [];
+  // ✅ dic 2026 — las horas extra viven en jornada_especial (antes se leía
+  // novedades y nunca encontraba nada, así que el aviso se repetía).
+  const lista = (typeof jornada_especial !== 'undefined') ? jornada_especial : [];
   return lista
     .filter(n => n.trabajador_rut === rut && n.tipo === 'hora_extra' && n.fecha === fecha)
     .reduce((s,n) => s + (parseFloat(n.horas) || 0), 0);

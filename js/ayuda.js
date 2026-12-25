@@ -388,17 +388,17 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "📋",
         "titulo": "Paso a paso",
-        "contenido": "<ul><li><strong>Bonificaciones:</strong> usa <strong>Registrar Bonificación</strong>, elige al trabajador, el tipo (producción, asistencia, colación, movilización, etc.), el monto y la fecha.</li><li><strong>Horas Extras:</strong> usa <strong>Registrar Horas Extras</strong> e indica la fecha y la cantidad de horas. El sistema calcula el recargo.</li></ul>"
+        "contenido": "<ul><li>Elige el mes con las flechas ‹ ›. Las tarjetas de arriba filtran la lista.</li><li><strong>Bonificaciones:</strong> <strong>Registrar bonificación</strong> abre una ventana: marca uno o varios trabajadores (por ejemplo, el aguinaldo para todos), elige el tipo, el monto por trabajador y la fecha.</li><li><strong>Horas Extras:</strong> el bloque <strong>Detectadas en Asistencia</strong> propone las horas que pasan del horario del contrato: <strong>Aprobar</strong> las registra; <strong>Descartar</strong> las saca de la lista. También puedes usar <strong>Registrar horas extra</strong>.</li><li>Recargo: 50% (mínimo legal). Marca 100% solo si está pactado con el trabajador.</li></ul>"
       },
       {
         "icono": "🔎",
         "titulo": "Imponible o no",
-        "contenido": "<ul><li><strong>Imponibles</strong> (bonos de producción, asistencia, etc.): pagan cotizaciones.</li><li><strong>No imponibles</strong> (colación, movilización, viático): no pagan cotizaciones, siempre que sean montos razonables.</li></ul>"
+        "contenido": "<ul><li><strong>Imponibles</strong> (bonos de producción, asistencia, aguinaldo, etc.): pagan cotizaciones.</li><li>Un <strong>bono de producción que se gana por día o por kilo</strong> genera semana corrida (Art. 45): márcalo al registrarlo.</li><li><strong>No imponibles</strong> (colación, movilización, viático): no pagan cotizaciones, siempre que sean montos razonables.</li></ul>"
       },
       {
         "icono": "💡",
         "titulo": "Consejo",
-        "contenido": "No se pueden registrar horas extra en un día con ausencia: para exceder la jornada primero hay que cumplirla (Art. 32 CT)."
+        "contenido": "<ul><li>Día de su jornada: máximo 2 h extra (Art. 31).</li><li>Sábado con jornada de lunes a viernes, domingo o feriado: hasta 8 h (la colación no cuenta), o 2 h si hizo horas extra todos los días de jornada de esa semana. Domingo y feriado dan derecho a un día de descanso compensatorio (Art. 38).</li><li>Siempre máximo 12 h extra por semana.</li><li>No se registran horas extra en un día con ausencia (Art. 32).</li></ul>"
       },
       {
         "icono": "🔗",
