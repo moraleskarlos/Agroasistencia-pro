@@ -511,3 +511,9 @@ thead .plan-nom{z-index:3}
 button.kpi-filtro{font:inherit;text-align:center;cursor:pointer;background:#fff;min-width:170px}
 button.kpi-filtro:hover{border-color:var(--t-acento)}
 button.kpi-filtro.on{border-color:var(--t-acento);box-shadow:inset 0 0 0 2px var(--t-acento)}
+/* Asistencia — barra de fechas y acciones */
+.asist-barra{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.asist-fechas,.asist-acciones{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.asist-fechas input[type=date]{width:auto;height:36px;padding:4px 10px}
+.asist-sep{color:var(--texto2)}
+.asist-sub{font-size:12.5px;color:var(--texto2);margin-top:2px;white-space:nowrap}

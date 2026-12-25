@@ -624,12 +624,12 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "🎯",
         "titulo": "Para qué sirve",
-        "contenido": "Controlar quién vino a trabajar cada día, a qué hora entró y salió, y cuántas horas hizo. Lo que se registra aquí es lo que usa la liquidación para descontar faltas y pagar horas."
+        "contenido": "Controlar quién vino a trabajar cada día, a qué hora entró y salió, y cuántas horas hizo. Lo que se registra aquí es lo que usa la liquidación para descontar faltas. La colación del contrato se descuenta solo en jornadas de más de 5 horas."
       },
       {
         "icono": "📋",
         "titulo": "Paso a paso",
-        "contenido": "<ul><li><strong>Asistencia del Día:</strong> marcaciones de hoy (las de la App con QR y las manuales). Si alguien marcó mal, usa <strong>Corregir</strong>: pide el motivo y guarda el historial. Al final de la jornada, <strong>Cerrar turno</strong> registra la salida de quienes quedaron abiertos.</li><li><strong>Registro Manual:</strong> para cargar a un trabajador a mano, o descargar la plantilla y subir un Excel con varios cuando no se usó la App. Las horas se escriben como 8:00 o 08:00.</li><li><strong>Planilla del mes:</strong> elige la empresa mandante y revisa el mes completo. Busca por trabajador o por día; al hacer clic en un día ves cuántos vinieron y cuántos faltaron, con la lista en una ventana.</li></ul>"
+        "contenido": "<ul><li><strong>Asistencia del Día:</strong> usa ‹ › y <strong>Hoy</strong> para cambiar de día. Salen quienes tenían contrato ese día o marcaron. La entrada es la hora fija del contrato (debajo, en gris, la hora real del escaneo); la jornada se compara con el horario del contrato: Completa, Incompleta, Con horas extra o Revisar (+12 h). Las tarjetas de arriba filtran la tabla. <strong>Marcar</strong> registra a quien no marcó (propone el horario del contrato); <strong>Corregir</strong> y <strong>Anular</strong> piden el motivo y quedan en el historial 🕘. <strong>Cerrar turno</strong> propone la hora de término del contrato.</li><li><strong>Registro Manual:</strong> para cargar a un trabajador a mano (mismas reglas: no deja fechas futuras ni fuera del contrato, y avisa si tiene permiso o licencia ese día), o descargar la plantilla y subir un Excel con varios cuando no se usó la App. Las horas se escriben como 8:00 o 08:00.</li><li><strong>Planilla del mes:</strong> elige la empresa mandante y revisa el mes completo. Busca por trabajador o por día; al hacer clic en un día ves cuántos vinieron y cuántos faltaron, con la lista en una ventana.</li></ul>"
       },
       {
         "icono": "🔎",
@@ -658,7 +658,7 @@ const AYUDA_CONTENIDO = {
       },
       {
         "p": "¿Qué pasa si borro una marcación?",
-        "r": "No se borra: queda anulada (tachada) con su motivo, para que exista respaldo."
+        "r": "No se borra: se anula con su motivo. Sale del día (no cuenta en horas ni faltas) y queda en el historial 🕘 como respaldo."
       },
       {
         "p": "¿Qué ve el operador de una empresa mandante?",

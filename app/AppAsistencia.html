@@ -317,7 +317,7 @@
       <div>
         <div style="font-size:13px;color:var(--texto3);font-weight:700;
           ">Hora estándar de entrada</div>
-        <div style="font-size:13px;color:var(--texto2);margin-top:2px;">Se aplica a todos los ingresos del turno</div>
+        <div style="font-size:13px;color:var(--texto2);margin-top:2px;">Se usa la hora de inicio del contrato de cada trabajador; esta, solo si su contrato no tiene horario</div>
       </div>
       <input type="time" id="hora-estandar" value="08:00" style="width:96px;padding:9px;
         border-radius:10px;border:1.5px solid var(--borde);font-size:15px;font-weight:700;text-align:center;">
@@ -514,6 +514,7 @@ let cfg          = {};
 let empresas     = [];
 let trabajadores = [];
 let contratos    = [];
+let anexosApp    = [];
 let sesion       = null;
 let qrStream     = null;
 let qrAnimId     = null;
@@ -528,6 +529,22 @@ function cargarDatos(){
   try{ empresas     = Datos.leer(LS_EMPRESAS, null) || {}; }catch{ empresas=[]; }
   try{ trabajadores = Datos.leer(LS_TRABAJ, null)   || []; }catch{ trabajadores=[]; }
   try{ contratos    = Datos.leer(LS_CONTRATOS, null)|| []; }catch{ contratos=[]; }
+  try{ anexosApp    = Datos.leer('agro_anexos', null) || []; }catch{ anexosApp=[]; }
+}
+
+/* Horario del contrato para un día ({inicio, fin} o null): anexo de cambio
+   de jornada vigente o, si no, la jornada del contrato más reciente.
+   Mismo criterio que _horarioContratoDia() del sistema (js/asistencia.js). */
+const _DIAS_APP = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+function _horarioDiaApp(t, fecha){
+  if(!t) return null;
+  const anx = (anexosApp || []).filter(a => a.tipo === 'cambio_jornada' && a.jornada_dias && a.fecha_vigencia <= fecha
+    && ((a.trabajador_id && a.trabajador_id === t.id) || a.trabajador_rut === t.rut))
+    .sort((a, b) => b.fecha_vigencia.localeCompare(a.fecha_vigencia))[0];
+  const jornada = anx?.jornada_dias || _contratoRecienteApp(t)?.jornada_dias;
+  const [y, m, d] = fecha.split('-').map(Number);
+  const dia = jornada?.[_DIAS_APP[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]];
+  return (dia && dia.activo && dia.inicio && dia.fin) ? { inicio: dia.inicio, fin: dia.fin } : null;
 }
 
 /* Mismo criterio que _getContratoVigente()/_colacionMinutosContrato() del
@@ -878,21 +895,34 @@ function marcarPorRut(){
 /* Mismo cálculo de horas/jornada que usa el sistema principal (descuenta
    la colación real del contrato) — compartido entre Ingreso (cierre
    individual histórico, si se necesitara) y el módulo de Salida. */
-function _calcularHorasYJornadaApp(horaEntrada, horaSalida, rut){
+function _horasEntreApp(horaEntrada, horaSalida, colMin){
   const [eh,em] = horaEntrada.split(':').map(Number);
   const [sh,sm] = horaSalida.split(':').map(Number);
-  let horas = (sh*60+sm - (eh*60+em)) / 60;
-  if(horas < 0) horas += 24;
+  let bruto = (sh*60+sm - (eh*60+em)) / 60;
+  if(bruto <= 0) bruto += 24;
+  // La colación se descuenta solo si la jornada supera 5 horas (igual que el sistema)
+  const horas = Math.max(0, bruto - (bruto > 5 ? (colMin || 0) / 60 : 0));
+  return Math.round(horas * 10) / 10;
+}
+function _calcularHorasYJornadaApp(horaEntrada, horaSalida, rut){
   const colMin = _colacionMinutosTrabajadorApp(rut);
-  horas = Math.max(0, horas - (colMin/60));
-  horas = Math.round(horas * 10) / 10;
+  const horas  = _horasEntreApp(horaEntrada, horaSalida, colMin);
+  const t = trabajadores.find(x => x.rut === rut);
+  const hor = _horarioDiaApp(t, hoyISO());
+  const esperadas = hor ? _horasEntreApp(hor.inicio, hor.fin, colMin) : null;
 
   let jornada = '—', jornada_valor = null;
-  if(horas === 0)      { jornada = 'Ausente';  jornada_valor = 0; }
-  else if(horas <= 5)  { jornada = 'Media';    jornada_valor = 0.5; }
-  else if(horas <= 10) { jornada = 'Completa'; jornada_valor = 1; }
-  else if(horas <= 12) { jornada = 'Extendida';jornada_valor = 1.5; }
-  else                 { jornada = '⚠️ Revisar'; }
+  if(horas === 0)        { jornada = 'Ausente'; jornada_valor = 0; }
+  else if(horas > 12)    { jornada = '⚠️ Revisar'; }
+  else if(esperadas){
+    const diff = Math.round((horas - esperadas) * 10) / 10;
+    if(Math.abs(diff) <= 0.2) { jornada = 'Completa'; jornada_valor = 1; }
+    else if(diff < 0)         { jornada = 'Incompleta'; jornada_valor = Math.round(horas / esperadas * 100) / 100; }
+    else                      { jornada = 'Con horas extra'; jornada_valor = 1; }
+  }
+  else if(horas <= 5)    { jornada = 'Media';    jornada_valor = 0.5; }
+  else if(horas <= 10)   { jornada = 'Completa'; jornada_valor = 1; }
+  else                   { jornada = 'Extendida';jornada_valor = 1.5; }
   return { horas, jornada, jornada_valor };
 }
 
@@ -937,7 +967,8 @@ function registrarIngreso(rut, opts = {}){
 
   const clave        = LS_ASIST + hoy;
   const data         = Datos.leer(clave, []);
-  const horaEstandar = document.getElementById('hora-estandar').value || '08:00';
+  // Hora fija: la de inicio del contrato de ese día; si no tiene horario, la estándar del turno
+  const horaEstandar = _horarioDiaApp(t, hoy)?.inicio || document.getElementById('hora-estandar').value || '08:00';
   const ahoraReal     = new Date().toTimeString().slice(0,5);
   const rutReg        = t ? t.rut : rut;
   const nombreReg     = t ? t.nombre : (opts.nombre || 'Sin nombre');
@@ -969,6 +1000,10 @@ function registrarIngreso(rut, opts = {}){
     marcacion.pendiente_ficha = true;
     marcacion.nombre_qr       = opts.nombre || '';
     marcacion.mandante_id     = sesion.mandante_id;
+  } else {
+    // Mandante donde trabaja hoy (queda fijo en la marcación aunque después cambie)
+    const cM = _contratoRecienteApp(t);
+    marcacion.mandante_id = cM?.mandante_actual_id || cM?.mandante_id || t.mandante_id || sesion.mandante_id || '';
   }
   if(opts.forzar && opts.motivo) marcacion.registrado_igual = opts.motivo;
   data.push(marcacion);
@@ -1106,7 +1141,9 @@ let _modoSalida = 'todos';
 
 function _initModuloSalida(){
   const horaEl = document.getElementById('hora-salida-elegida');
-  if(horaEl && !horaEl.value) horaEl.value = new Date().toTimeString().slice(0,5);
+  // Propone la hora de término del contrato (si todos los en curso coinciden)
+  const fines = [...new Set(_trabajadoresActivosHoy().map(r => _horarioDiaApp(trabajadores.find(x => x.rut === r.rut), hoyISO())?.fin).filter(Boolean))];
+  if(horaEl) horaEl.value = fines.length === 1 ? fines[0] : (horaEl.value || new Date().toTimeString().slice(0,5));
   cambiarModoSalida(_modoSalida);
 }
 

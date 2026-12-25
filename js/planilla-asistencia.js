@@ -131,8 +131,8 @@ function _calcularPlanilla(ym, mandanteId){
   const conMarca = new Set();
   dias.forEach(f => marcasDia[f].forEach(m => conMarca.add(m.rut)));
   const lista = (trabajadores || []).filter(t => {
+    if(conMarca.has(t.rut)) return true; // marcó en esta mandante (aunque después se cambiara)
     if(mandanteId && t.mandante_id !== mandanteId) return false;
-    if(conMarca.has(t.rut)) return true;
     const c = (typeof _getContratoVigente === 'function') ? _getContratoVigente(t.rut, ym) : null;
     return !!c || t.estado === 'activo';
   }).sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
@@ -225,7 +225,11 @@ function renderPlanillaAsistencia(){
   const p = _calcularPlanilla(_planMes, mandanteId);
   _planUltimo = p;
   const filas = buscar
-    ? p.filas.filter(r => (r.t.nombre || '').toLowerCase().includes(buscar) || (r.t.rut || '').toLowerCase().includes(buscar))
+    ? p.filas.filter(r => {
+        const q = typeof _normBusqTrab === 'function' ? _normBusqTrab(buscar) : buscar, qRut = q.replace(/[.\-\s]/g, '');
+        return (typeof _normBusqTrab === 'function' ? _normBusqTrab(r.t.nombre) : (r.t.nombre || '').toLowerCase()).includes(q)
+          || (/^[0-9k]+$/.test(qRut) && String(r.t.rut || '').replace(/[.\-\s]/g, '').toLowerCase().includes(qRut));
+      })
     : p.filas;
   const iSel = p.dias.indexOf(_planDiaSel);
 

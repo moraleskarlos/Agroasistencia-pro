@@ -378,43 +378,33 @@ function descargarPlantillaAsistencia(){
 function exportarAsistenciaExcel(){
   const fecha = document.getElementById('asist-fecha-desde')?.value;
   if(!fecha){ toast('⚠️ Selecciona una fecha primero','error'); return; }
+  // Lo que muestra la tabla del día (filtros), solo quienes tienen marcación
+  const filas = (typeof _filasDiaAsistencia === 'function' ? _filasDiaAsistencia(fecha) : []).filter(f => f.registro);
+  if(!filas.length){ toast('⚠️ Sin marcaciones para exportar','error'); return; }
 
-  const clave = 'asistencia_' + fecha;
-  const data  = Datos.leer(clave, []);
-
-  if(!data.length){ toast('⚠️ Sin marcaciones para exportar','error'); return; }
-
-  const rows = data.map(r => {
-    const t     = trabajadores.find(x => x.rut === r.rut);
-    const emp   = empresas.find(e =>
-      e.id  === t?.mandante_id ||
-      e.rut === t?.mandante_id
-    );
-    const estado = !r.hora_entrada ? 'Pendiente' : !r.hora_salida ? 'Activo' : 'Cerrado';
-
+  const rows = filas.map(({ t, registro: r, mandanteId, jor }) => {
+    const emp = empresas.find(e => e.id === mandanteId || e.rut === mandanteId);
     return {
-      Fecha:              r.fecha,
+      Fecha:              fmtFecha(fecha),
       RUT:                r.rut,
       Nombre:             t?.nombre || '',
       Mandante:           emp?.nombre || '',
       'Registrado por':   r.registrado_por || '',
       'Hora Entrada':     r.hora_entrada || '',
+      'Hora Escaneo':     r.hora_entrada_real || '',
       'Hora Salida':      r.hora_salida || '',
-      'Total Horas':      r.horas_trabajadas != null ? Number(r.horas_trabajadas).toFixed(1) : '',
-      Jornada:            r.jornada || '',
-      'Valor Jornada':    r.jornada_valor != null ? r.jornada_valor : '',
-      Estado:             estado,
+      'Total Horas':      r.horas_trabajadas != null ? Number(r.horas_trabajadas) : '',
+      'Horas Esperadas':  jor.esperadas || '',
+      Jornada:            jor.jornada === '⚠️ Revisar' ? 'Revisar (+12 h)' : (jor.jornada === '—' ? '' : jor.jornada || ''),
+      Estado:             r.hora_salida ? 'Cerrado' : 'En curso',
     };
   });
 
   const ws = XLSX.utils.json_to_sheet(rows);
-  ws['!cols'] = [
-    {wch:12},{wch:14},{wch:28},{wch:22},{wch:16},
-    {wch:12},{wch:12},{wch:12},{wch:12},{wch:13},{wch:10}
-  ];
+  ws['!cols'] = [{wch:12},{wch:14},{wch:28},{wch:22},{wch:16},{wch:12},{wch:12},{wch:12},{wch:11},{wch:14},{wch:16},{wch:10}];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Asistencia');
-  XLSX.writeFile(wb, `Asistencia_${fecha}.xlsx`);
+  XLSX.writeFile(wb, `Asistencia_${fmtFecha(fecha)}.xlsx`);
   toast('⬇️ Asistencia exportada','exito');
 }
 
@@ -430,16 +420,20 @@ function exportarAsistenciaPorMandante(){
   const wb = XLSX.utils.book_new();
 
   empresas.forEach(emp => {
-    const trabsEmp = trabajadores.filter(t =>
-      findMandante(t)?.id === emp.id || findMandante(t)?.rut === emp.rut
-    );
-    const registros = data.filter(r => trabsEmp.some(t => t.rut === r.rut));
+    // Mandante guardado en cada marcación (las antiguas, por la ficha)
+    const registros = data.filter(r => {
+      const tR = trabajadores.find(x => x.rut === r.rut);
+      if(!tR) return false;
+      const mid = typeof _mandanteMarcaAsist === 'function' ? _mandanteMarcaAsist(r, tR) : tR.mandante_id;
+      return mid === emp.id || mid === emp.rut;
+    });
 
     if(!registros.length) return; // omitir mandantes sin marcaciones ese día
 
     const rows = registros.map(r => {
       const t      = trabajadores.find(x => x.rut === r.rut);
-      const estado = !r.hora_entrada ? 'Pendiente' : !r.hora_salida ? 'Activo' : 'Cerrado';
+      const estado = !r.hora_entrada ? 'Sin marcar' : !r.hora_salida ? 'En curso' : 'Cerrado';
+      const jorM = r.hora_salida && typeof calcularJornada === 'function' ? calcularJornada(r.horas_trabajadas, r.rut, fecha).jornada : '';
       return {
         RUT:              r.rut,
         Nombre:           t?.nombre || '',
@@ -448,7 +442,7 @@ function exportarAsistenciaPorMandante(){
         'Hora Entrada':   r.hora_entrada || '',
         'Hora Salida':    r.hora_salida || '',
         'Total Horas':    r.horas_trabajadas != null ? Number(r.horas_trabajadas).toFixed(1) : '',
-        Jornada:          r.jornada || '',
+        Jornada:          jorM === '⚠️ Revisar' ? 'Revisar (+12 h)' : (jorM || ''),
         Estado:           estado,
       };
     });

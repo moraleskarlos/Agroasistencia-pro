@@ -2328,36 +2328,14 @@
         <!-- SUBMÓDULO ASISTENCIA DEL DÍA (centro de control en vivo, unificado con rango de fechas) -->
         <div id="sub-tab-asist-dia">
 
-        <div class="kpi-grid" id="asist-kpi-grid" style="margin-bottom:16px;"></div>
-
-        <div class="card" style="margin-bottom:14px;">
-          <div style="font-size:13px;font-weight:700;color:var(--texto3);margin-bottom:8px;">Filtrar</div>
-          <div class="fila-adaptable">
-            <div class="f-group">
-              <label class="form-label">Empresa Mandante</label>
-              <select id="asist-empresa" class="f-input" onchange="cargarAsistencia()"><option value="">Todos los mandantes</option></select>
-            </div>
-            <div class="f-group">
-              <label class="form-label">Fecha desde</label>
-              <input type="date" id="asist-fecha-desde" class="f-input" onchange="cargarAsistencia()">
-            </div>
-            <div class="f-group">
-              <label class="form-label">Fecha hasta</label>
-              <input type="date" id="asist-fecha-hasta" class="f-input" onchange="cargarAsistencia()">
-            </div>
-            <div class="f-group campo-flex">
-              <label class="form-label">Buscar trabajador</label>
-              <input type="text" id="asist-buscar" class="f-input" oninput="cargarAsistencia()" placeholder="Buscar nombre o RUT...">
-            </div>
-          </div>
-
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--borde);padding-top:12px;margin-top:12px;">
-            <!-- ✅ Reordenada en una sola fila, en 3 grupos: CONSULTAR · OPERAR · EXPORTAR.
-                 Se quitó "Generar reporte": hacía exactamente lo mismo que "Actualizar"
-                 (y los filtros ya se aplican solos al cambiarlos), y repetía la palabra
-                 "reporte", que ahora aparece una sola vez, en el menú Reportes. -->
-
-            <!-- CONSULTAR -->
+        <div class="asist-barra">
+          <div class="asist-fechas">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="moverDiaAsistencia(-1)" title="Día anterior" aria-label="Día anterior">‹</button>
+            <input type="date" id="asist-fecha-desde" class="f-input" onchange="_onCambioDesdeAsist()" title="Desde">
+            <span id="asist-sep-hasta" class="asist-sep" style="display:none;">a</span>
+            <input type="date" id="asist-fecha-hasta" class="f-input" onchange="cargarAsistencia()" title="Hasta" style="display:none;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="moverDiaAsistencia(1)" title="Día siguiente" aria-label="Día siguiente">›</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="irAHoyAsistencia()">Hoy</button>
             <div style="position:relative;">
               <button class="btn btn-secondary btn-sm" onclick="toggleMenuRangoAsistencia()"><i class="ti ti-calendar-stats"></i> Ver rango de fechas <i class="ti ti-chevron-down" style="font-size:13.5px;"></i></button>
               <div id="menu-rango-asist" style="display:none;position:absolute;top:100%;left:0;margin-top:4px;background:#fff;border:1px solid var(--borde);border-radius:8px;box-shadow:var(--shadow-md);z-index:20;min-width:160px;overflow:hidden;">
@@ -2369,17 +2347,10 @@
                 <button class="btn" style="display:block;width:100%;text-align:left;border-radius:0;background:none;" onclick="rangoRapidoAsistencia('mes_pasado')">Mes pasado</button>
               </div>
             </div>
-            <button class="btn btn-secondary btn-sm" onclick="cargarAsistencia()"><i class="ti ti-refresh"></i> Actualizar</button>
-
-            <div style="width:1px;height:20px;background:var(--borde);margin:0 4px;"></div>
-
-            <!-- OPERAR -->
+          </div>
+          <div class="asist-acciones">
             <button id="btn-asist-cerrar-turno" class="btn btn-dark btn-sm" onclick="cierreMasivoTurno()" title="Registra la hora de salida de los trabajadores marcados"><i class="ti ti-door-exit"></i> Cerrar turno</button>
             <button class="btn btn-secondary btn-sm" onclick="recalcularHorasRango()" title="Vuelve a calcular las horas de las marcaciones ya guardadas"><i class="ti ti-calculator"></i> Recalcular horas</button>
-
-            <div style="width:1px;height:20px;background:var(--borde);margin:0 4px;"></div>
-
-            <!-- EXPORTAR -->
             <div style="position:relative;">
               <button class="btn btn-secondary btn-sm" onclick="toggleMenuReportesAsistencia()"><i class="ti ti-download"></i> Reportes <i class="ti ti-chevron-down" style="font-size:13.5px;"></i></button>
               <div id="menu-reportes-asist" style="display:none;position:absolute;top:100%;left:0;margin-top:4px;background:#fff;border:1px solid var(--borde);border-radius:8px;box-shadow:var(--shadow-md);z-index:20;min-width:170px;overflow:hidden;">
@@ -2390,13 +2361,22 @@
             </div>
           </div>
         </div>
-
+        <div class="kpi-grid" id="asist-kpi-grid" style="margin-bottom:16px;"></div>
         <div class="card">
           <div class="card-title card-title-oscuro" id="asist-card-title"><i class="ti ti-calendar-check"></i> Asistencia del Día</div>
+          <div class="tf-filtros">
+            <div class="tf-buscar"><i class="ti ti-search"></i><input type="text" class="f-input" id="asist-buscar" placeholder="Busca por nombre o RUT (con o sin puntos y guion)…" oninput="cargarAsistencia()" autocomplete="off"></div>
+            <div class="tf-fila">
+              <label class="tf-chip">Empresa: <select id="asist-empresa-propia" onchange="cargarAsistencia()"><option value="">Todas</option></select></label>
+              <label class="tf-chip">Mandante: <select id="asist-empresa" onchange="cargarAsistencia()"><option value="">Todos</option></select></label>
+              <button type="button" class="ce-limpiar tf-limpiar" onclick="limpiarFiltrosAsist()">Limpiar filtros</button>
+            </div>
+          </div>
+          <div class="tf-seleccion" id="asist-aviso-tarjeta" style="display:none;"></div>
           <div class="tabla-wrap">
-            <table class="tabla">
+            <table class="tabla tabla-trab">
               <thead id="thead-asistencia"></thead>
-              <tbody id="tbody-asistencia"><tr><td colspan="10" style="text-align:center;padding:24px;color:var(--texto3);">Selecciona una fecha para ver la asistencia</td></tr></tbody>
+              <tbody id="tbody-asistencia"><tr><td colspan="8" style="text-align:center;padding:24px;color:var(--texto3);">Selecciona una fecha para ver la asistencia</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -2438,7 +2418,7 @@
               </div>
               <div style="display:flex;gap:8px;margin-top:12px;">
                 <button class="btn btn-primary" style="flex:1;justify-content:center;" onclick="guardarMarcacionManual()"><i class="ti ti-check"></i> Guardar</button>
-                <button class="btn btn-secondary" onclick="eliminarMarcacionManual()"><i class="ti ti-trash"></i> Eliminar</button>
+                <button class="btn btn-secondary" onclick="eliminarMarcacionManual()" title="Anular con motivo (queda en el historial)"><i class="ti ti-ban"></i> Anular</button>
                 <button class="btn btn-secondary" onclick="cancelarFormularioManual()"><i class="ti ti-x"></i> Cancelar</button>
               </div>
             </div>

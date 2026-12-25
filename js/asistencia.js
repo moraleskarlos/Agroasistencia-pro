@@ -65,7 +65,10 @@ function calcularHoras(entrada, salida, colacionMin){
   let   h2 = new Date('1970-01-01T' + salida);
   // Manejo trabajo nocturno
   if(h2 <= h1) h2 = new Date('1970-01-02T' + salida);
-  const horas = (h2 - h1) / (1000 * 60 * 60) - ((colacionMin||0) / 60);
+  const bruto = (h2 - h1) / (1000 * 60 * 60);
+  // ✅ dic 2026 — la colación se descuenta solo si la jornada del día supera
+  // 5 horas (media jornada o sábado corto no la incluyen).
+  const horas = bruto - (bruto > 5 ? (colacionMin || 0) / 60 : 0);
   return Math.round(Math.max(0, horas) * 10) / 10; // redondear a 1 decimal
 }
 
@@ -165,33 +168,112 @@ function _avisoHorasDia(rut, fecha, horasReales){
   return { nivel, texto: avisos.map(a => a.texto).join(' · ') };
 }
 
-function calcularJornada(horas){
+/* Etiqueta de la jornada comparada con el horario del contrato de ese día
+   (se paga por jornada): Completa / Incompleta / Con horas extra / Revisar.
+   Sin rut/fecha o sin horario en el contrato usa los cortes antiguos. */
+function calcularJornada(horas, rut, fecha){
   if(horas === null || horas === undefined) return { jornada: '—', valor: null, alerta: false };
-  if(horas === 0)   return { jornada: 'Ausente',   valor: 0,   alerta: false };
-  if(horas <= 5)    return { jornada: 'Media',      valor: 0.5, alerta: false };
-  if(horas <= 10)   return { jornada: 'Completa',   valor: 1,   alerta: false };
-  if(horas <= 12)   return { jornada: 'Extendida',  valor: 1.5, alerta: false };
-  return              { jornada: '⚠️ Revisar',   valor: null, alerta: true  };
+  if(horas === 0)  return { jornada: 'Ausente', valor: 0, alerta: false };
+  if(horas > 12)   return { jornada: '⚠️ Revisar', valor: null, alerta: true };
+  const esperadas = (rut && fecha) ? _horasEsperadasDia(rut, fecha) : null;
+  if(esperadas){
+    const diff = Math.round((horas - esperadas) * 10) / 10;
+    if(Math.abs(diff) <= 0.2) return { jornada: 'Completa',        valor: 1, alerta: false, esperadas };
+    if(diff < 0)              return { jornada: 'Incompleta',      valor: Math.round(horas / esperadas * 100) / 100, alerta: false, esperadas };
+    return                           { jornada: 'Con horas extra', valor: 1, alerta: false, esperadas };
+  }
+  if(horas <= 5)  return { jornada: 'Media',     valor: 0.5, alerta: false };
+  if(horas <= 10) return { jornada: 'Completa',  valor: 1,   alerta: false };
+  return            { jornada: 'Extendida', valor: 1.5, alerta: false };
 }
 
 function badgeJornada(jornada){
   const map = {
-    'Ausente':     'badge-rojo',
-    'Media':       'badge-amarillo',
-    'Completa':    'badge-verde',
-    'Extendida':   'badge-azul',
-    '⚠️ Revisar': 'badge-rojo',
-    '—':           'badge-gris',
+    'Ausente':         'badge-rojo',
+    'Media':           'badge-amarillo',
+    'Incompleta':      'badge-amarillo',
+    'Completa':        'badge-verde',
+    'Extendida':       'badge-azul',
+    'Con horas extra': 'badge-azul',
+    '⚠️ Revisar':      'badge-rojo',
+    '—':               'badge-gris',
   };
   const cls = map[jornada] || 'badge-gris';
-  return `<span class="badge ${cls}">${jornada}</span>`;
+  const txt = jornada === '⚠️ Revisar' ? '⚠️ Revisar +12 h' : jornada;
+  return `<span class="badge ${cls}" style="white-space:nowrap;">${txt}</span>`;
 }
 
 function badgeEstado(registro){
-  if(!registro)               return '<span class="badge badge-gris">Pendiente</span>';
-  if(!registro.hora_salida)   return '<span class="badge badge-azul" title="Jornada en curso">Activo</span>';
+  if(!registro)               return '<span class="badge badge-gris" style="white-space:nowrap;">Sin marcar</span>';
+  if(!registro.hora_salida)   return '<span class="badge badge-azul" title="Jornada en curso" style="white-space:nowrap;">En curso</span>';
   return                             '<span class="badge badge-verde">Cerrado</span>';
 }
+
+/* ── Contrato, horario y mandante de un trabajador en una fecha ── */
+function _contratoEnFechaAsist(t, fecha){
+  if(!t) return null;
+  const l = (contratos || []).filter(c => (_mismoTrabajador(c.trabajador_id, t.id) || c.trabajador_rut === t.rut)
+    && (!c.fecha_inicio || c.fecha_inicio <= fecha)
+    && (c.tipo === 'indefinido' || !c.fecha_termino || c.fecha_termino >= fecha));
+  return l.sort((a, b) => (b.fecha_inicio || '').localeCompare(a.fecha_inicio || ''))[0] || null;
+}
+/* Horario del contrato (o anexo de jornada) para ese día: { inicio, fin } o null */
+function _horarioContratoDia(rut, fecha){
+  const jornada = (typeof _jornadaVigenteTrabajador === 'function') ? _jornadaVigenteTrabajador(rut, fecha) : null;
+  const d = jornada?.[_NOMBRES_DIA_SEMANA[_diaSemanaISO(fecha)]];
+  return (d && d.activo && d.inicio && d.fin) ? { inicio: d.inicio, fin: d.fin } : null;
+}
+/* Mandante donde trabajaba ese día (contrato vigente; si no, la ficha) */
+function _mandanteTrabEnFecha(t, fecha){
+  const c = _contratoEnFechaAsist(t, fecha);
+  return c?.mandante_actual_id || c?.mandante_id || t?.mandante_id || '';
+}
+/* Mandante de una marcación: el guardado al marcar; las antiguas, por la ficha */
+function _mandanteMarcaAsist(m, t){
+  return m?.mandante_id || (typeof _mandanteDeMarca === 'function' ? _mandanteDeMarca(m) : '') || t?.mandante_id || '';
+}
+
+/* Reglas antes de guardar una marcación hecha a mano (día o Registro Manual):
+   { error } bloquea; { aviso } pide confirmar. */
+function _validarFechaMarcacion(t, fecha){
+  if(!t) return { error: 'Trabajador no encontrado' };
+  if(fecha > hoyISO()) return { error: `La fecha ${fmtFecha(fecha)} es futura` };
+  const tieneContratos = (contratos || []).some(c => _mismoTrabajador(c.trabajador_id, t.id) || c.trabajador_rut === t.rut);
+  if(tieneContratos && !_contratoEnFechaAsist(t, fecha)) return { error: `${t.nombre} no tenía contrato vigente el ${fmtFecha(fecha)}` };
+  const nov = (typeof novedades !== 'undefined' ? novedades : []).find(n => n.trabajador_rut === t.rut && n.fecha_inicio
+    && n.tipo !== 'hora_extra' && fecha >= n.fecha_inicio && fecha <= (n.fecha_fin || n.fecha_inicio));
+  if(nov) return { aviso: `${t.nombre} tiene registrado "${String(nov.tipo || 'ausencia').replace(/_/g, ' ')}" el ${fmtFecha(fecha)}.\n\n¿Registrar la marcación igual?` };
+  return {};
+}
+
+/* Ventana para elegir el motivo (anular o corregir), con lista corta. */
+function _pedirMotivoAsist(titulo, opciones, onOk){
+  let ov = document.getElementById('modal-motivo-asist');
+  if(!ov){ ov = document.createElement('div'); ov.id = 'modal-motivo-asist'; ov.className = 'modal-overlay modal-overlay--top'; document.body.appendChild(ov); }
+  ov.innerHTML = `<div style="background:#fff;border-radius:14px;padding:22px;width:460px;max-width:94vw;">
+    <div style="font-size:16px;font-weight:700;margin-bottom:12px;">${titulo}</div>
+    <div class="f-group"><label class="form-label">Motivo *</label>
+      <select class="f-input" id="motivo-asist-sel" onchange="document.getElementById('motivo-asist-otro').style.display=this.value==='Otro'?'':'none'">
+        ${opciones.map(o => `<option value="${o}">${o}</option>`).join('')}
+      </select></div>
+    <div class="f-group" id="motivo-asist-otro" style="display:none;margin-top:8px;"><label class="form-label">Detalle *</label><input class="f-input" id="motivo-asist-txt" maxlength="120" placeholder="Escribe el motivo"></div>
+    <div style="font-size:13px;color:var(--texto2);margin-top:8px;">Queda en el historial 🕘.</div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+      <button class="btn btn-secondary" id="motivo-asist-cancelar">Cancelar</button>
+      <button class="btn btn-primary" id="motivo-asist-ok">Confirmar</button>
+    </div></div>`;
+  ov.style.display = 'flex';
+  document.getElementById('motivo-asist-cancelar').onclick = () => { ov.style.display = 'none'; };
+  document.getElementById('motivo-asist-ok').onclick = () => {
+    const sel = document.getElementById('motivo-asist-sel').value;
+    const txt = (document.getElementById('motivo-asist-txt').value || '').trim();
+    if(sel === 'Otro' && !txt){ toast('⚠️ Escribe el detalle del motivo', 'error'); return; }
+    ov.style.display = 'none';
+    onOk(sel === 'Otro' ? txt : sel);
+  };
+}
+const _MOTIVOS_ANULAR   = ['Marcado por error', 'Corrección de hora', 'Otro'];
+const _MOTIVOS_CORREGIR = ['Corrección de hora', 'Marcado por error', 'Otro'];
 
 /* ════════════════════════════════════════════════════════
    ASISTENCIA DEL DÍA — unificada con "Ver rango de fechas"
@@ -201,17 +283,58 @@ function badgeEstado(registro){
    detalle agregado del período (antes era un reporte aparte).
    ════════════════════════════════════════════════════════ */
 function cargarAsistencia(){
-  const desde = document.getElementById('asist-fecha-desde')?.value;
-  const hasta = document.getElementById('asist-fecha-hasta')?.value;
-  if(!desde || !hasta) return;
-
+  const elD = document.getElementById('asist-fecha-desde'), elH = document.getElementById('asist-fecha-hasta');
+  const desde = elD?.value;
+  if(!desde) return;
+  if(elH && !elH.value) elH.value = desde;
+  const hasta = elH?.value || desde;
   if(desde > hasta){
     toast('⚠️ "Desde" no puede ser posterior a "Hasta"', 'error');
     return;
   }
-
+  // Textos cortos en los chips
+  const selEP = document.getElementById('asist-empresa-propia'); if(selEP?.options[0]) selEP.options[0].text = 'Todas';
+  const selM  = document.getElementById('asist-empresa');        if(selM?.options[0])  selM.options[0].text  = 'Todos';
+  _mostrarHastaAsist(desde !== hasta);
   if(desde === hasta) _renderAsistenciaDia(desde);
   else _renderAsistenciaRango(desde, hasta);
+}
+
+/* Un día: solo se ve "Desde". Rango: aparece "a [Hasta]". */
+function _mostrarHastaAsist(esRango){
+  const h = document.getElementById('asist-fecha-hasta'), s = document.getElementById('asist-sep-hasta');
+  if(h) h.style.display = esRango ? '' : 'none';
+  if(s) s.style.display = esRango ? '' : 'none';
+}
+function _onCambioDesdeAsist(){
+  const d = document.getElementById('asist-fecha-desde'), h = document.getElementById('asist-fecha-hasta');
+  // En modo día, cambiar la fecha mueve ambas
+  if(h && h.style.display === 'none') h.value = d.value;
+  cargarAsistencia();
+}
+/* ‹ › : un día, o el mismo largo del rango */
+function moverDiaAsistencia(n){
+  const d = document.getElementById('asist-fecha-desde'), h = document.getElementById('asist-fecha-hasta');
+  if(!d?.value) return;
+  const largo = _fechasEnRango(d.value, h?.value || d.value).length;
+  d.value = _sumarDiasISO(d.value, n * largo);
+  if(h) h.value = _sumarDiasISO(h.value || d.value, n * largo);
+  _filasEditandoAsist.clear();
+  cargarAsistencia();
+}
+function irAHoyAsistencia(){
+  const hoy = hoyISO();
+  document.getElementById('asist-fecha-desde').value = hoy;
+  document.getElementById('asist-fecha-hasta').value = hoy;
+  _filasEditandoAsist.clear();
+  cargarAsistencia();
+}
+function limpiarFiltrosAsist(){
+  const bus = document.getElementById('asist-buscar'); if(bus) bus.value = '';
+  const ep = document.getElementById('asist-empresa-propia'); if(ep) ep.value = '';
+  const m = document.getElementById('asist-empresa'); if(m && !m.disabled) m.value = '';
+  _asistFiltroTarjeta = '';
+  cargarAsistencia();
 }
 
 function toggleMenuRangoAsistencia(){
@@ -225,7 +348,6 @@ function rangoRapidoAsistencia(tipo){
   // ✅ Calendario puro (ver _sumarDiasISO): sin objetos Date en hora local.
   const hoy = hoyISO();
   let inicio, fin;
-
   if(tipo === 'hoy'){
     inicio = fin = hoy;
   } else if(tipo === 'ayer'){
@@ -243,7 +365,6 @@ function rangoRapidoAsistencia(tipo){
     fin = _sumarDiasISO(hoy.slice(0,7) + '-01', -1);   // último día del mes anterior
     inicio = fin.slice(0,7) + '-01';
   }
-
   document.getElementById('asist-fecha-desde').value = inicio;
   document.getElementById('asist-fecha-hasta').value = fin;
   toggleMenuRangoAsistencia();
@@ -251,8 +372,7 @@ function rangoRapidoAsistencia(tipo){
 }
 
 /* Las acciones que solo tienen sentido para UN día (Cerrar turno, PDF, Por
-   mandante) quedan visibles pero deshabilitadas al ver un rango, indicando
-   por qué — en vez de desaparecer sin explicación. */
+   mandante) quedan visibles pero deshabilitadas al ver un rango. */
 function _actualizarBarraAsistencia(esDia){
   const aviso = 'Solo disponible al ver un día';
   const cerrar = document.getElementById('btn-asist-cerrar-turno');
@@ -285,146 +405,156 @@ function _reporteAsistencia(tipo){
   if(tipo === 'mandante') exportarAsistenciaPorMandante();
 }
 
+/* ── Filtros comunes (buscador RUT/tildes, empresa, mandante) ── */
+function _filtroTextoAsist(){
+  const q = (typeof _normBusqTrab === 'function') ? _normBusqTrab(document.getElementById('asist-buscar')?.value) : (document.getElementById('asist-buscar')?.value || '').toLowerCase().trim();
+  const qRut = q.replace(/[.\-\s]/g, '');
+  return t => !q || (typeof _normBusqTrab === 'function' ? _normBusqTrab(t?.nombre) : (t?.nombre || '').toLowerCase()).includes(q)
+    || (/^[0-9k]+$/.test(qRut) && String(t?.rut || '').replace(/[.\-\s]/g, '').toLowerCase().includes(qRut));
+}
+
+/* Filas del día (lo mismo que se ve, imprime y exporta): quienes tenían
+   contrato ese día o marcaron ese día, con su mandante de ESE día. */
+function _filasDiaAsistencia(fecha){
+  const fEmp  = document.getElementById('asist-empresa')?.value || '';
+  const fEP   = document.getElementById('asist-empresa-propia')?.value || '';
+  const pasaTexto = _filtroTextoAsist();
+  const data  = Datos.leer('asistencia_' + fecha, []);
+  if(typeof cargarContratos === 'function' && !(contratos || []).length) cargarContratos();
+
+  const lista = trabajadores.filter(t => data.some(m => m.rut === t.rut && !m.pendiente_ficha) || _contratoEnFechaAsist(t, fecha)
+    || (t.estado === 'activo' && !(contratos || []).some(c => _mismoTrabajador(c.trabajador_id, t.id) || c.trabajador_rut === t.rut) && (!t.fecha_ingreso || t.fecha_ingreso <= fecha)));
+
+  return lista.map(t => {
+    const registro = data.find(x => x.rut === t.rut) || null;
+    const mandanteId = registro ? _mandanteMarcaAsist(registro, t) : _mandanteTrabEnFecha(t, fecha);
+    const horas = registro ? registro.horas_trabajadas : null;
+    const jor = registro && registro.hora_salida ? calcularJornada(horas, t.rut, fecha) : { jornada: '—', valor: null, alerta: false };
+    const estado = !registro ? 'sinmarcar' : !registro.hora_salida ? 'encurso' : 'cerrado';
+    const revisar = jor.jornada === '⚠️ Revisar' || jor.jornada === 'Incompleta';
+    return { t, registro, mandanteId, horas, jor, estado, revisar };
+  }).filter(f => (!fEmp || f.mandanteId === fEmp) && (!fEP || f.t.empresa_propia_id === fEP) && pasaTexto(f.t))
+    .sort((a, b) => (a.t.nombre || '').localeCompare(b.t.nombre || ''));
+}
+
+let _asistFiltroTarjeta = ''; // '' | encurso | cerrado | sinmarcar | revisar
+function _filtrarTarjetaAsist(k){
+  _asistFiltroTarjeta = _asistFiltroTarjeta === k ? '' : k;
+  cargarAsistencia();
+}
+
 /* ── Vista de un solo día (editable) ─────────────────────── */
 function _renderAsistenciaDia(fecha){
-  const filtro  = document.getElementById('asist-empresa').value;
-  const buscar  = (document.getElementById('asist-buscar')?.value || '').toLowerCase().trim();
-  const clave   = 'asistencia_' + fecha;
-  const data    = Datos.leer(clave, []);
+  const data   = Datos.leer('asistencia_' + fecha, []);
+  const todas  = _filasDiaAsistencia(fecha);
+  const n = k => todas.filter(f => k === 'revisar' ? f.revisar : f.estado === k).length;
 
-  let lista = trabajadores.filter(t => t.estado === 'activo');
-  if(filtro) lista = lista.filter(t => (t.mandante_id === filtro));
-  if(buscar) lista = lista.filter(t => t.nombre?.toLowerCase().includes(buscar) || t.rut?.toLowerCase().includes(buscar));
-
-  let activos = 0, cerrados = 0;
-  lista.forEach(t => {
-    const r = data.find(x => x.rut === t.rut);
-    if(r){ if(!r.hora_salida) activos++; else cerrados++; }
-  });
-  const sinMarcar = lista.length - activos - cerrados;
-  // ✅ Corregido — antes contaba TODAS las marcaciones del día, ignorando el
-  // filtro de mandante y el buscador (mostraba 2 con un solo trabajador a la
-  // vista). Ahora cuenta solo a los trabajadores que se están mostrando.
-  const anticipadas = lista.filter(t => {
-    const h = data.find(x => x.rut === t.rut)?.horas_trabajadas;
-    return h !== null && h !== undefined && h > 0 && h <= 5;
-  }).length;
-
+  const tarjetas = [
+    ['',          'Trabajadores', todas.length,    'con contrato ese día', 'var(--texto)'],
+    ['encurso',   'En curso',     n('encurso'),    'sin salida aún',       'var(--t-acento)'],
+    ['cerrado',   'Cerrados',     n('cerrado'),    'con entrada y salida', 'var(--t-ok)'],
+    ['sinmarcar', 'Sin marcar',   n('sinmarcar'),  'sin registro',         'var(--texto)'],
+    ['revisar',   'Por revisar',  n('revisar'),    'incompletas o +12 h',  'var(--t-peligro)'],
+  ];
   const kpis = document.getElementById('asist-kpi-grid');
-  if(kpis) kpis.innerHTML = `
-    <div class="kpi azul"><div class="kpi-label">Trabajadores</div><div class="kpi-value">${lista.length}</div><div class="kpi-sub">activos ese día</div></div>
-    <div class="kpi verde"><div class="kpi-label">Activos</div><div class="kpi-value">${activos}</div><div class="kpi-sub">jornada en curso</div></div>
-    <div class="kpi"><div class="kpi-label">Cerrados</div><div class="kpi-value">${cerrados}</div><div class="kpi-sub">jornada completa</div></div>
-    <div class="kpi"><div class="kpi-label">Sin marcar</div><div class="kpi-value">${sinMarcar}</div><div class="kpi-sub">sin registro ese día</div></div>
-    <div class="kpi amarillo"><div class="kpi-label">Salidas anticipadas</div><div class="kpi-value">${anticipadas}</div><div class="kpi-sub">≤5 horas</div></div>`;
+  if(kpis) kpis.innerHTML = tarjetas.map(([k, l, v, s, c]) =>
+    `<button type="button" class="kpi kpi-filtro${_asistFiltroTarjeta === k && k ? ' on' : ''}" onclick="_filtrarTarjetaAsist('${k}')" title="${k ? 'Ver solo estos' : 'Ver todos'}">
+      <div class="kpi-label">${l}</div><div class="kpi-value" style="color:${c};">${v}</div><div class="kpi-sub">${s}</div></button>`).join('');
 
+  const nombreTarjeta = tarjetas.find(x => x[0] === _asistFiltroTarjeta && x[0])?.[1];
+  const aviso = document.getElementById('asist-aviso-tarjeta');
+  if(aviso){
+    aviso.style.display = nombreTarjeta ? 'flex' : 'none';
+    aviso.innerHTML = nombreTarjeta ? `<span>Mostrando solo: <strong>${nombreTarjeta}</strong></span><button type="button" class="ce-limpiar" onclick="_filtrarTarjetaAsist('${_asistFiltroTarjeta}')">Ver todos</button>` : '';
+  }
+  const lista = !_asistFiltroTarjeta ? todas : todas.filter(f => _asistFiltroTarjeta === 'revisar' ? f.revisar : f.estado === _asistFiltroTarjeta);
+
+  const dia = _NOMBRES_DIA_SEMANA[_diaSemanaISO(fecha)];
   const titulo = document.getElementById('asist-card-title');
-  if(titulo) titulo.innerHTML = `<i class="ti ti-calendar-check"></i> Asistencia del Día — ${fmtFecha(fecha)}`;
+  if(titulo) titulo.innerHTML = `<i class="ti ti-calendar-check"></i> Asistencia del Día — ${dia} ${fmtFecha(fecha)}`;
 
   _actualizarBarraAsistencia(true);
 
   const thead = document.getElementById('thead-asistencia');
   if(thead) thead.innerHTML = `<tr>
-    <th style="width:30px;"><input type="checkbox" id="check-all" onchange="seleccionarTodosAsist(this.checked)" style="accent-color:var(--verde);width:16px;height:16px;"></th>
-    <th style="width:22%;">Trabajador</th>
-    <th style="width:12%;">RUT</th>
-    <th style="width:9%;">Registrado por</th>
-    <th style="width:11%;">Ingreso</th>
-    <th style="width:11%;">Salida</th>
-    <th style="width:10%;">Total Horas</th>
-    <th style="width:9%;">Jornada</th>
-    <th style="width:8%;">Estado</th>
-    <th style="width:8%;">Acción</th>
+    <th style="width:36px;"><input type="checkbox" id="check-all" onchange="seleccionarTodosAsist(this.checked)" title="Marcar los que están en curso (para Cerrar turno)" style="accent-color:var(--t-acento);width:16px;height:16px;"></th>
+    <th>Trabajador</th><th>Entrada</th><th>Salida</th><th>Horas</th><th>Jornada</th><th>Estado</th><th></th>
   </tr>`;
 
   const tbody = document.getElementById('tbody-asistencia');
-  const cols  = ['av-1','av-2','av-3','av-4','av-5','av-6'];
-
-  _renderSinFichaAsistencia(data, filtro); // ✅ Paso C
+  _renderSinFichaAsistencia(data, document.getElementById('asist-empresa')?.value || ''); // ✅ Paso C
 
   if(!lista.length){
-    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:24px;color:var(--texto3);">Sin trabajadores activos</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--texto3);">${todas.length ? '🔍 Sin resultados para los filtros' : 'Sin trabajadores con contrato ese día'}</td></tr>`;
     return;
   }
 
-  tbody.innerHTML = lista.map((t, i) => {
-    const ini      = (t.nombre||'??').split(' ').slice(0,2).map(n=>n[0]).join('').toUpperCase();
+  tbody.innerHTML = lista.map(({ t, registro, horas, jor }) => {
     const rid      = t.rut.replace(/\./g,'').replace('-','');
-    const registro = data.find(x => x.rut === t.rut);
     const editando = _filasEditandoAsist.has(t.rut);
-    const activo   = !!registro && !registro.hora_salida;
-
-    const horasGuardadas = registro ? registro.horas_trabajadas : null;
-    const { jornada }    = calcularJornada(horasGuardadas);
-    const horasTxt        = horasGuardadas !== null && horasGuardadas !== undefined
-      ? horasGuardadas.toFixed(1) + ' h' : '—';
+    const enCurso  = !!registro && !registro.hora_salida;
+    const horario  = _horarioContratoDia(t.rut, fecha);
+    const horasTxt = horas !== null && horas !== undefined ? String(horas.toFixed(1)).replace('.', ',') + ' h' : '—';
+    const real     = registro?.hora_entrada_real && registro.hora_entrada_real !== registro.hora_entrada
+      ? `<div class="asist-sub">escaneó ${registro.hora_entrada_real}</div>` : '';
 
     let celdaIngreso, celdaSalida, celdaAccion;
-
     if(editando){
-      celdaIngreso = `<input type="time" id="hora-entrada-${rid}" value="${registro?.hora_entrada||''}"
-          style="width:90px;padding:4px 7px;font-size:13.5px;" onchange="previewHoras('${rid}')">`;
-      celdaSalida  = `<input type="time" id="hora-salida-${rid}" value="${registro?.hora_salida||''}"
-          style="width:90px;padding:4px 7px;font-size:13.5px;" onchange="previewHoras('${rid}')">`;
+      celdaIngreso = `<input type="time" id="hora-entrada-${rid}" value="${registro?.hora_entrada || horario?.inicio || ''}" style="width:100px;padding:4px 7px;font-size:13.5px;" onchange="previewHoras('${rid}')">`;
+      celdaSalida  = `<input type="time" id="hora-salida-${rid}" value="${registro ? (registro.hora_salida || '') : (horario?.fin || '')}" style="width:100px;padding:4px 7px;font-size:13.5px;" onchange="previewHoras('${rid}')">`;
       celdaAccion  = `<button class="btn btn-primary btn-sm" onclick="guardarMarcacion('${t.rut}')"><i class="ti ti-check"></i> Guardar</button>
                       <button class="btn btn-secondary btn-sm" onclick="cancelarEdicionAsistencia('${t.rut}')" title="Cancelar"><i class="ti ti-x"></i></button>`;
     } else if(registro){
-      celdaIngreso = `<span style="font-size:14.5px;">${registro.hora_entrada || '—'}</span>`;
+      celdaIngreso = `<span style="font-size:14.5px;">${registro.hora_entrada || '—'}</span>${real}`;
       celdaSalida  = `<span style="font-size:14.5px;">${registro.hora_salida || '—'}</span>`;
       celdaAccion  = `<button class="btn btn-secondary btn-sm" onclick="habilitarEdicionAsistencia('${t.rut}')"><i class="ti ti-edit"></i> Corregir</button>
                       <button class="btn btn-secondary btn-sm" onclick="eliminarMarcacionAsistencia('${t.rut}')" title="Anular (con motivo)"><i class="ti ti-ban"></i></button>`;
     } else {
       celdaIngreso = `<span style="font-size:14.5px;color:var(--texto3);">Sin marcar</span>`;
-      celdaSalida  = `<span style="font-size:14.5px;color:var(--texto3);">Sin marcar</span>`;
-      celdaAccion  = `<span style="font-size:13.5px;color:var(--texto3);">—</span>`;
+      celdaSalida  = `<span style="color:var(--texto3);">—</span>`;
+      celdaAccion  = `<button class="btn btn-secondary btn-sm" onclick="habilitarEdicionAsistencia('${t.rut}')" title="Registrar la marcación"><i class="ti ti-plus"></i> Marcar</button>`;
     }
-    // ✅ Paso D — marcaciones anuladas (tachadas) y acceso al historial
-    const anuladasT = _anuladasDe(t.rut, fecha);
-    if(anuladasT.length && !editando){
-      celdaIngreso += anuladasT.map(a => `<div style="font-size:14.5px;color:var(--t-peligro);" title="Anulada: ${String(a.motivo_anulacion||'').replace(/"/g,'&quot;')}"><s>${a.hora_entrada||'—'}–${a.hora_salida||'—'}</s> anulada</div>`).join('');
-    }
-    if(!editando && ((registro?.historial || []).length || anuladasT.length)){
+    // Historial 🕘 (correcciones y anulaciones; la fila queda limpia)
+    if(!editando && ((registro?.historial || []).length || _anuladasDe(t.rut, fecha).length)){
       celdaAccion += ` <button class="btn btn-secondary btn-sm" onclick="verHistorialAsistencia('${t.rut}')" title="Historial de cambios">🕘</button>`;
     }
 
-    const aviso = registro ? _avisoHorasDia(t.rut, fecha, horasGuardadas) : null;
-    const colorAviso = aviso?.nivel === 'critico' ? 'var(--t-peligro)' : aviso?.nivel === 'aviso' ? 'var(--t-aviso)' : 'var(--t-acento)';
-    const iconoAviso = aviso ? `<i class="ti ${aviso.nivel==='critico'?'ti-alert-triangle':'ti-info-circle'}" title="${aviso.texto.replace(/"/g,'&quot;')}" style="color:${colorAviso};margin-left:4px;cursor:help;font-size:14px;vertical-align:middle;"></i>` : '';
+    const avisoH = registro && registro.hora_salida ? _avisoHorasDia(t.rut, fecha, horas) : null;
+    const colorAviso = avisoH?.nivel === 'critico' ? 'var(--t-peligro)' : avisoH?.nivel === 'aviso' ? 'var(--t-aviso)' : 'var(--t-acento)';
+    const iconoAviso = avisoH ? `<i class="ti ${avisoH.nivel==='critico'?'ti-alert-triangle':'ti-info-circle'}" title="${avisoH.texto.replace(/"/g,'&quot;')}" style="color:${colorAviso};margin-left:4px;cursor:help;font-size:14px;vertical-align:middle;"></i>` : '';
+    const esperadasTxt = jor.esperadas ? `<div class="asist-sub">esperadas ${String(jor.esperadas).replace('.', ',')} h</div>` : '';
 
-    return `<tr id="fila-${rid}">
+    return `<tr id="fila-${rid}" data-rut="${t.rut}">
       <td style="text-align:center;">
-        <input type="checkbox" class="asist-check" data-rut="${t.rut}"
-          ${activo ? '' : 'disabled'} title="${activo ? 'Seleccionar para cierre masivo' : 'Solo disponible para turnos activos'}"
-          style="width:16px;height:16px;accent-color:var(--verde);cursor:pointer;">
+        <input type="checkbox" class="asist-check" data-rut="${t.rut}" ${enCurso ? '' : 'disabled'}
+          title="${enCurso ? 'Seleccionar para Cerrar turno' : 'Solo para jornadas en curso'}" onchange="_actualizarBotonCierreAsist()"
+          style="width:16px;height:16px;accent-color:var(--t-acento);cursor:pointer;">
       </td>
-      <td>
-        <div class="row-av">
-          <div class="av ${cols[i%6]}">${ini}</div>
-          <div class="row-av-info"><div class="nombre">${t.nombre||'—'}</div></div>
-        </div>
-      </td>
-      <td class="rut-mono">${t.rut}</td>
-      <td style="font-size:13.5px;color:var(--texto2);">
-        ${registro?.registrado_por || '—'}
-      </td>
+      <td class="wrap-ok" style="min-width:150px;"><div style="font-size:14.5px;font-weight:700;">${t.nombre || '—'}</div><div class="tf-rut">${t.rut}</div></td>
       <td>${celdaIngreso}</td>
       <td>${celdaSalida}</td>
-      <td id="total-horas-${rid}" style="font-size:14.5px;font-weight:500;text-align:center;">
-        ${horasTxt}${iconoAviso}
-      </td>
-      <td id="jornada-badge-${rid}">
-        ${badgeJornada(jornada)}
-      </td>
-      <td>${badgeEstado(registro)}</td>
+      <td id="total-horas-${rid}" style="font-size:14.5px;white-space:nowrap;">${horasTxt}${iconoAviso}</td>
+      <td id="jornada-badge-${rid}">${badgeJornada(jor.jornada)}${esperadasTxt}</td>
+      <td>${badgeEstado(registro)}${registro?.registrado_por ? `<div class="asist-sub">por ${registro.registrado_por}</div>` : ''}</td>
       <td style="white-space:nowrap;">${celdaAccion}</td>
     </tr>`;
   }).join('');
+  _actualizarBotonCierreAsist();
+}
+
+function _actualizarBotonCierreAsist(){
+  const n = document.querySelectorAll('.asist-check:checked').length;
+  const b = document.getElementById('btn-asist-cerrar-turno');
+  if(b && !b.disabled) b.innerHTML = `<i class="ti ti-door-exit"></i> Cerrar turno${n ? ` (${n})` : ''}`;
 }
 
 /* ── Vista de rango (solo lectura, detalle del período) ──── */
 function _renderAsistenciaRango(inicio, fin){
   const filtroEmp = document.getElementById('asist-empresa')?.value || '';
-  const buscar    = (document.getElementById('asist-buscar')?.value || '').toLowerCase().trim();
+  const filtroEP  = document.getElementById('asist-empresa-propia')?.value || '';
+  const pasaTexto = _filtroTextoAsist();
+  const kpisPrev  = document.getElementById('asist-aviso-tarjeta'); if(kpisPrev) kpisPrev.style.display = 'none';
+  if(typeof cargarContratos === 'function' && !(contratos || []).length) cargarContratos();
 
   const fechas = _fechasEnRango(inicio, fin);
   const filas = [];
@@ -434,17 +564,20 @@ function _renderAsistenciaRango(inicio, fin){
     data.forEach(m => {
       const t = trabajadores.find(x => x.rut === m.rut);
       if(!t) return;
-      if(filtroEmp && !(t.mandante_id === filtroEmp)) return;
-      if(buscar && !(t.nombre?.toLowerCase().includes(buscar) || t.rut?.toLowerCase().includes(buscar))) return;
+      const mandanteId = _mandanteMarcaAsist(m, t);
+      if(filtroEmp && mandanteId !== filtroEmp) return;
+      if(filtroEP && t.empresa_propia_id !== filtroEP) return;
+      if(!pasaTexto(t)) return;
 
-      const mandante = (typeof findMandante === 'function') ? findMandante(t) : null;
+      const mandante = (empresas || []).find(e => e.id === mandanteId || e.rut === mandanteId) || null;
+      const jor = m.hora_salida ? calcularJornada(m.horas_trabajadas, t.rut, fecha) : { jornada: '—' };
       filas.push({
         fecha, nombre: t.nombre, rut: t.rut,
         mandante: mandante?.nombre || '—',
         hora_entrada: m.hora_entrada || '—',
         hora_salida: m.hora_salida || '—',
         horas: m.horas_trabajadas || 0,
-        jornada: m.jornada || '—',
+        jornada: jor.jornada || '—',
       });
     });
   });
@@ -454,14 +587,14 @@ function _renderAsistenciaRango(inicio, fin){
   const diasConDatos = new Set(filas.map(f => f.fecha)).size;
   const totalHoras   = filas.reduce((s,f) => s + (parseFloat(f.horas)||0), 0);
   const promedio     = filas.length ? (totalHoras / filas.length) : 0;
-  const porRevisar   = filas.filter(f => f.jornada === '⚠️ Revisar').length;
+  const porRevisar   = filas.filter(f => f.jornada === '⚠️ Revisar' || f.jornada === 'Incompleta').length;
 
   const kpis = document.getElementById('asist-kpi-grid');
   if(kpis) kpis.innerHTML = `
     <div class="kpi azul"><div class="kpi-label">Días con datos</div><div class="kpi-value">${diasConDatos}</div><div class="kpi-sub">en el rango</div></div>
     <div class="kpi verde"><div class="kpi-label">Total horas</div><div class="kpi-value">${totalHoras.toFixed(1)}</div><div class="kpi-sub">trabajadas</div></div>
     <div class="kpi azul"><div class="kpi-label">Promedio diario</div><div class="kpi-value">${promedio.toFixed(1)}</div><div class="kpi-sub">horas / marcación</div></div>
-    <div class="kpi amarillo"><div class="kpi-label">Por revisar</div><div class="kpi-value">${porRevisar}</div><div class="kpi-sub">jornadas +12h</div></div>`;
+    <div class="kpi amarillo"><div class="kpi-label">Por revisar</div><div class="kpi-value">${porRevisar}</div><div class="kpi-sub">incompletas o +12 h</div></div>`;
 
   const titulo = document.getElementById('asist-card-title');
   if(titulo) titulo.innerHTML = `<i class="ti ti-calendar-stats"></i> Detalle del período — ${fmtFecha(inicio)} a ${fmtFecha(fin)}`;
@@ -470,18 +603,17 @@ function _renderAsistenciaRango(inicio, fin){
 
   const thead = document.getElementById('thead-asistencia');
   if(thead) thead.innerHTML = `<tr>
-    <th>Fecha</th><th>Trabajador</th><th>RUT</th><th>Mandante</th>
+    <th>Fecha</th><th>Trabajador</th><th>Mandante</th>
     <th>Entrada</th><th>Salida</th><th>Horas</th><th>Jornada</th>
   </tr>`;
 
   const tbody = document.getElementById('tbody-asistencia');
   if(!filas.length){
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:28px;color:var(--texto3);">Sin marcaciones en este rango</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:28px;color:var(--texto3);">Sin marcaciones en este rango</td></tr>`;
   } else {
     tbody.innerHTML = filas.map(f => `<tr>
       <td style="font-size:13.5px;">${fmtFecha(f.fecha)}</td>
-      <td style="font-size:14.5px;font-weight:500;">${f.nombre}</td>
-      <td class="rut-mono">${f.rut}</td>
+      <td class="wrap-ok"><div style="font-size:14.5px;font-weight:700;">${f.nombre}</div><div class="tf-rut">${f.rut}</div></td>
       <td style="font-size:13.5px;">${f.mandante}</td>
       <td style="font-size:13.5px;">${f.hora_entrada}</td>
       <td style="font-size:13.5px;">${f.hora_salida}</td>
@@ -525,72 +657,71 @@ function exportarReporteAsistenciaExcel(){
 function previewHoras(rid){
   const entrada = document.getElementById(`hora-entrada-${rid}`)?.value;
   const salida  = document.getElementById(`hora-salida-${rid}`)?.value;
-  const rut     = document.querySelector(`#fila-${rid} .asist-check`)?.dataset.rut || '';
+  const rut     = document.getElementById(`fila-${rid}`)?.dataset.rut || '';
   const fecha   = document.getElementById('asist-fecha-desde').value;
   const colMin  = _colacionMinutosTrabajador(rut, fecha);
   const horas   = calcularHoras(entrada, salida, colMin);
-  const { jornada } = calcularJornada(horas);
+  const jor     = calcularJornada(horas, rut, fecha);
 
   const totalEl   = document.getElementById(`total-horas-${rid}`);
   const jornadaEl = document.getElementById(`jornada-badge-${rid}`);
-
   const aviso = horas !== null ? _avisoHorasDia(rut, fecha, horas) : null;
   const colorAviso = aviso?.nivel === 'critico' ? 'var(--t-peligro)' : aviso?.nivel === 'aviso' ? 'var(--t-aviso)' : 'var(--t-acento)';
   const iconoAviso = aviso ? `<i class="ti ${aviso.nivel==='critico'?'ti-alert-triangle':'ti-info-circle'}" title="${aviso.texto.replace(/"/g,'&quot;')}" style="color:${colorAviso};margin-left:4px;cursor:help;font-size:14px;vertical-align:middle;"></i>` : '';
+  if(totalEl)   totalEl.innerHTML   = (horas !== null ? String(horas.toFixed(1)).replace('.', ',') + ' h' : '—') + iconoAviso;
+  if(jornadaEl) jornadaEl.innerHTML = badgeJornada(jor.jornada) + (jor.esperadas ? `<div class="asist-sub">esperadas ${String(jor.esperadas).replace('.', ',')} h</div>` : '');
+}
 
-  if(totalEl)   totalEl.innerHTML     = (horas !== null ? horas.toFixed(1) + ' h' : '—') + iconoAviso;
-  if(jornadaEl) jornadaEl.innerHTML   = badgeJornada(jornada);
+/* Guarda una marcación desde Asistencia del Día o Registro Manual.
+   Reglas comunes: entrada obligatoria, fecha válida (contrato, futura,
+   permisos), motivo + historial si cambia una existente, mandante del día. */
+function _guardarMarcacionComun(rut, fecha, entrada, salida, alTerminar){
+  const t = trabajadores.find(x => x.rut === rut);
+  if(!t){ toast('⚠️ Trabajador no encontrado', 'error'); return; }
+  if(!entrada){ toast('⚠️ Ingresa la hora de entrada', 'error'); return; }
+  if(typeof _bloqueaPorMesCerrado === 'function' && _bloqueaPorMesCerrado(rut, fecha)) return;
+  const val = _validarFechaMarcacion(t, fecha);
+  if(val.error){ toast('⛔ ' + val.error, 'error'); return; }
+  if(val.aviso && !confirm('⚠️ ' + val.aviso)) return;
+
+  const colMin = _colacionMinutosTrabajador(rut, fecha);
+  const horas  = salida ? calcularHoras(entrada, salida, colMin) : null;
+  const jor    = salida ? calcularJornada(horas, rut, fecha) : { jornada: null, valor: null, alerta: false };
+  if(jor.alerta) toast(`⚠️ ${t.nombre} — más de 12 horas, revisar`, 'error');
+
+  const registradoPor = _nombreRegistrador(); // ✅ Seguridad S8 — firma con el usuario real
+  const clave = 'asistencia_' + fecha;
+  const data  = Datos.leer(clave, []);
+  const idx   = data.findIndex(x => x.rut === rut);
+  const marcacion = {
+    rut, fecha,
+    hora_entrada:     entrada,
+    hora_salida:      salida || null,
+    horas_trabajadas: horas,
+    jornada_valor:    jor.valor,
+    jornada:          jor.jornada,
+    mandante_id:      (idx >= 0 && data[idx].mandante_id) || _mandanteTrabEnFecha(t, fecha) || undefined,
+    registrado_por:   registradoPor,
+  };
+
+  const escribir = motivo => {
+    // Se mezcla con lo existente (no se pierde hora_entrada_real) y queda historial.
+    if(idx >= 0) data[idx] = _conHistorial(data[idx], marcacion, motivo, registradoPor); else data.push(marcacion);
+    Datos.guardar(clave, data);
+    toast(`✅ ${t.nombre.split(' ')[0]} — ${entrada}${salida ? ' → ' + salida : ''}`, 'exito');
+    if(alTerminar) alTerminar();
+  };
+  if(idx >= 0 && _cambioMarcacion(data[idx], entrada, salida)){
+    _pedirMotivoAsist(`Corregir la marcación de ${t.nombre} · ${fmtFecha(fecha)}`, _MOTIVOS_CORREGIR, escribir);
+  } else escribir('');
 }
 
 function guardarMarcacion(rut){
   const rid     = rut.replace(/\./g,'').replace('-','');
-  const entrada = document.getElementById(`hora-entrada-${rid}`)?.value
-    || new Date().toTimeString().slice(0,5);
+  const entrada = document.getElementById(`hora-entrada-${rid}`)?.value || '';
   const salida  = document.getElementById(`hora-salida-${rid}`)?.value || '';
   const fecha   = document.getElementById('asist-fecha-desde').value;
-
-  if(typeof _bloqueaPorMesCerrado === 'function' && _bloqueaPorMesCerrado(rut, fecha)) return;
-
-  const colMin           = _colacionMinutosTrabajador(rut, fecha);
-  const horas           = calcularHoras(entrada, salida, colMin);
-  const { jornada, alerta } = calcularJornada(horas);
-
-  if(alerta){
-    toast(`⚠️ ${rut} — más de 12 horas, revisar`, 'error');
-  }
-
-  const registradoPor = _nombreRegistrador(); // ✅ Seguridad S8 — firma con el usuario real
-
-  const marcacion = {
-    rut,
-    fecha,
-    hora_entrada:     entrada,
-    hora_salida:      salida,
-    horas_trabajadas: horas,
-    jornada_valor:    calcularJornada(horas).valor,
-    jornada,
-    registrado_por:   registradoPor
-  };
-
-  const clave = 'asistencia_' + fecha;
-  const data  = Datos.leer(clave, []);
-  const idx   = data.findIndex(x => x.rut === rut);
-  // ✅ Paso D — corregir una marcación existente pide motivo y deja historial.
-  let motivo = '';
-  if(idx >= 0 && _cambioMarcacion(data[idx], entrada, salida)){
-    motivo = (prompt('Motivo de la corrección (queda en el historial):') || '').trim();
-    if(!motivo){ toast('⚠️ Escribe el motivo de la corrección', 'error'); return; }
-  }
-  // ✅ Corregido — antes reemplazaba el registro completo y se perdía
-  // hora_entrada_real (la hora real del escaneo que guarda la App como
-  // respaldo). Ahora se mezcla, igual que ya hacía el Registro Manual.
-  if(idx >= 0) data[idx] = _conHistorial(data[idx], marcacion, motivo, registradoPor); else data.push(marcacion);
-  Datos.guardar(clave, data);
-
-  const t = trabajadores.find(x => x.rut === rut);
-  toast(`✅ ${t?.nombre?.split(' ')[0]||rut} — ${entrada}${salida ? ' → ' + salida : ''}`, 'exito');
-  _filasEditandoAsist.delete(rut);
-  cargarAsistencia();
+  _guardarMarcacionComun(rut, fecha, entrada, salida, () => { _filasEditandoAsist.delete(rut); cargarAsistencia(); });
 }
 
 let _filasEditandoAsist = new Set();
@@ -605,35 +736,35 @@ function cancelarEdicionAsistencia(rut){
   cargarAsistencia();
 }
 
-/* ✅ Paso D (18-12-2026) — una marcación ya no se borra: se ANULA con
-   motivo. Sale del día (así no cuenta en horas, faltas ni liquidaciones,
-   sin tocar los módulos que leen la asistencia) y se guarda en
-   'agro_asist_anuladas' con quién, cuándo y por qué. Se ve tachada en la
-   fila y en el historial 🕘. */
+/* ✅ Paso D — una marcación ya no se borra: se ANULA con motivo. Sale del
+   día (no cuenta en horas, faltas ni liquidaciones) y se guarda en
+   'agro_asist_anuladas'. La fila queda limpia; se ve en el historial 🕘. */
 const LOCAL_ASIST_ANULADAS = 'agro_asist_anuladas';
 function _leerAnuladasAsist(){ try{ return Datos.leer(LOCAL_ASIST_ANULADAS, null) || []; }catch{ return []; } }
 function _anuladasDe(rut, fecha){ return _leerAnuladasAsist().filter(a => a.rut === rut && a.fecha === fecha); }
 
-function eliminarMarcacionAsistencia(rut){
+function _anularMarcacionComun(rut, fecha, alTerminar){
   const t = trabajadores.find(x => x.rut === rut);
-  const fecha = document.getElementById('asist-fecha-desde').value;
   if(typeof _bloqueaPorMesCerrado === 'function' && _bloqueaPorMesCerrado(rut, fecha)) return;
-  const motivo = (prompt(`Anular la marcación de ${t?.nombre||rut} del ${fmtFecha ? fmtFecha(fecha) : fecha}.\n\nMotivo (queda en el historial):`) || '').trim();
-  if(!motivo){ toast('⚠️ Para anular una marcación escribe el motivo', 'error'); return; }
-
   const clave = 'asistencia_' + fecha;
-  const data  = Datos.leer(clave, []);
-  const idx   = data.findIndex(x => x.rut === rut);
-  if(idx < 0) return;
-  const anuladas = _leerAnuladasAsist();
-  anuladas.push({ ...data[idx], fecha, anulado_el: new Date().toISOString(), anulado_por: _nombreRegistrador(), motivo_anulacion: motivo });
-  Datos.guardar(LOCAL_ASIST_ANULADAS, anuladas);
-  data.splice(idx, 1);
-  Datos.guardar(clave, data);
+  if(Datos.leer(clave, []).findIndex(x => x.rut === rut) < 0){ toast('⚠️ No hay marcación para anular ese día', 'error'); return; }
+  _pedirMotivoAsist(`Anular la marcación de ${t?.nombre || rut} · ${fmtFecha(fecha)}`, _MOTIVOS_ANULAR, motivo => {
+    const data = Datos.leer(clave, []);
+    const idx  = data.findIndex(x => x.rut === rut);
+    if(idx < 0) return;
+    const anuladas = _leerAnuladasAsist();
+    anuladas.push({ ...data[idx], fecha, anulado_el: new Date().toISOString(), anulado_por: _nombreRegistrador(), motivo_anulacion: motivo });
+    Datos.guardar(LOCAL_ASIST_ANULADAS, anuladas);
+    data.splice(idx, 1);
+    Datos.guardar(clave, data);
+    toast('🚫 Marcación anulada — queda en el historial 🕘', 'exito');
+    if(alTerminar) alTerminar();
+  });
+}
 
-  _filasEditandoAsist.delete(rut);
-  toast('🚫 Marcación anulada — queda en el historial', 'exito');
-  cargarAsistencia();
+function eliminarMarcacionAsistencia(rut){
+  const fecha = document.getElementById('asist-fecha-desde').value;
+  _anularMarcacionComun(rut, fecha, () => { _filasEditandoAsist.delete(rut); cargarAsistencia(); });
 }
 
 /* ¿Cambió la entrada o la salida respecto de lo guardado? */
@@ -714,7 +845,7 @@ function recalcularHorasRango(){
 
       const colMin = _colacionMinutosTrabajador(m.rut, fecha);
       const horasNuevas = calcularHoras(m.hora_entrada, m.hora_salida, colMin);
-      const { jornada, valor } = calcularJornada(horasNuevas);
+      const { jornada, valor } = calcularJornada(horasNuevas, m.rut, fecha);
 
       if(horasNuevas !== m.horas_trabajadas){
         m.horas_trabajadas = horasNuevas;
@@ -765,7 +896,9 @@ function cierreMasivoTurno(){
   _cierreTurnoFecha = fecha;
   document.getElementById('cierre-turno-resumen').textContent =
     `${ruts.length} trabajador${ruts.length!==1?'es':''} · ${fmtFecha(fecha)}`;
-  document.getElementById('cierre-turno-hora').value = new Date().toTimeString().slice(0,5);
+  // Propone la hora de término del contrato de ese día (si todos coinciden); si no, la hora actual.
+  const fines = [...new Set(ruts.map(r => _horarioContratoDia(r, fecha)?.fin).filter(Boolean))];
+  document.getElementById('cierre-turno-hora').value = fines.length === 1 ? fines[0] : new Date().toTimeString().slice(0,5);
   document.getElementById('modal-cierre-turno').style.display = 'flex';
 }
 
@@ -792,7 +925,7 @@ function confirmarCierreTurno(){
     const entrada = data[idx].hora_entrada;
     const colMin  = _colacionMinutosTrabajador(rut, fecha);
     const horas   = calcularHoras(entrada, hora, colMin);
-    const { jornada, alerta, valor } = calcularJornada(horas);
+    const { jornada, alerta, valor } = calcularJornada(horas, rut, fecha);
     return { rut, idx, entrada, horas, jornada, valor, alerta };
   }).filter(Boolean);
 
@@ -826,26 +959,18 @@ function seleccionarTodosAsist(checked){
 /* ── EXPORTAR PDF (Asistencia del Día) — mismo patrón de ventana de impresión
    que ya usamos en Contratos y QR, sin agregar librerías nuevas ── */
 function exportarAsistenciaPDF(){
-  const filtro = document.getElementById('asist-empresa').value;
   const fecha  = document.getElementById('asist-fecha-desde').value;
-  const buscar = (document.getElementById('asist-buscar')?.value || '').toLowerCase().trim();
-  const clave  = 'asistencia_' + fecha;
-  const data   = Datos.leer(clave, []);
-
-  let lista = trabajadores.filter(t => t.estado === 'activo');
-  if(filtro) lista = lista.filter(t => (t.mandante_id === filtro));
-  if(buscar) lista = lista.filter(t => t.nombre?.toLowerCase().includes(buscar) || t.rut?.toLowerCase().includes(buscar));
-
+  const lista  = _filasDiaAsistencia(fecha);
   if(!lista.length){ toast('⚠️ Sin trabajadores para exportar', 'error'); return; }
 
-  const filasHTML = lista.map(t => {
-    const r = data.find(x => x.rut === t.rut);
-    const horasTxt = r?.horas_trabajadas != null ? r.horas_trabajadas.toFixed(1)+' h' : '—';
-    const estado = !r ? 'Pendiente' : !r.hora_salida ? 'Activo' : 'Cerrado';
+  const ESTADO = { sinmarcar:'Sin marcar', encurso:'En curso', cerrado:'Cerrado' };
+  const filasHTML = lista.map(({ t, registro: r, jor, estado }) => {
+    const horasTxt = r?.horas_trabajadas != null ? String(r.horas_trabajadas.toFixed(1)).replace('.', ',')+' h' : '—';
+    const jTxt = jor.jornada === '⚠️ Revisar' ? 'Revisar (+12 h)' : (jor.jornada || '—');
     return `<tr>
       <td>${t.nombre||'—'}</td><td class="rut-mono">${t.rut}</td>
       <td>${r?.hora_entrada||'—'}</td><td>${r?.hora_salida||'—'}</td>
-      <td>${horasTxt}</td><td>${r?.jornada||'—'}</td><td>${estado}</td>
+      <td>${horasTxt}</td><td>${jTxt}</td><td>${ESTADO[estado]}</td>
     </tr>`;
   }).join('');
 
@@ -895,9 +1020,12 @@ function _renderListaManualTrabajador(){
   const cont   = document.getElementById('manual-lista-trabajador');
   if(!cont) return;
 
+  const q = typeof _normBusqTrab === 'function' ? _normBusqTrab(buscar) : buscar;
+  const qRut = q.replace(/[.\-\s]/g, '');
   let lista = trabajadores.filter(t => t.estado === 'activo');
   if(empId) lista = lista.filter(t => t.empresa_propia_id === empId);
-  if(buscar) lista = lista.filter(t => t.nombre?.toLowerCase().includes(buscar) || t.rut?.toLowerCase().includes(buscar));
+  if(q) lista = lista.filter(t => (typeof _normBusqTrab === 'function' ? _normBusqTrab(t.nombre) : (t.nombre||'').toLowerCase()).includes(q)
+    || (/^[0-9k]+$/.test(qRut) && String(t.rut || '').replace(/[.\-\s]/g, '').toLowerCase().includes(qRut)));
   lista.sort((a,b) => a.nombre?.localeCompare(b.nombre));
 
   if(!lista.length){
@@ -940,8 +1068,9 @@ function _cargarFormularioManual(){
   const r     = data.find(x => x.rut === rut);
 
   document.getElementById('manual-trabajador-nombre').textContent = `${t.nombre} · ${t.rut}`;
-  document.getElementById('manual-hora-entrada').value = r?.hora_entrada || '';
-  document.getElementById('manual-hora-salida').value  = r?.hora_salida  || '';
+  const horario = _horarioContratoDia(rut, fecha);
+  document.getElementById('manual-hora-entrada').value = r ? (r.hora_entrada || '') : (horario?.inicio || '');
+  document.getElementById('manual-hora-salida').value  = r ? (r.hora_salida  || '') : (horario?.fin || '');
   document.getElementById('manual-form-horas').style.display = 'block';
 }
 
@@ -961,64 +1090,29 @@ function cancelarFormularioManual(){
 function guardarMarcacionManual(){
   const rut = _manualRutSeleccionado;
   if(!rut){ toast('⚠️ Busca y selecciona un trabajador', 'error'); return; }
-
-  const t = trabajadores.find(x => x.rut === rut);
-  if(!t){ toast('⚠️ Trabajador no encontrado', 'error'); return; }
-
-  const fecha  = document.getElementById('manual-fecha').value;
+  const fecha = document.getElementById('manual-fecha').value;
   if(!fecha){ toast('⚠️ Selecciona una fecha', 'error'); return; }
-
-  if(typeof _bloqueaPorMesCerrado === 'function' && _bloqueaPorMesCerrado(rut, fecha)) return;
-
   const entrada = document.getElementById('manual-hora-entrada').value;
   const salida  = document.getElementById('manual-hora-salida').value;
-  if(!entrada){ toast('⚠️ Ingresa al menos la hora de entrada', 'error'); return; }
-
-  const colMin = _colacionMinutosTrabajador(rut, fecha);
-  const horas = salida ? calcularHoras(entrada, salida, colMin) : null;
-  const { jornada, valor } = calcularJornada(horas);
-
-  const registradoPor = _nombreRegistrador(); // ✅ Seguridad S8
-  const clave = 'asistencia_' + fecha;
-  const data  = Datos.leer(clave, []);
-  const idx   = data.findIndex(x => x.rut === rut);
-
-  const marcacion = {
-    rut, fecha,
-    hora_entrada: entrada,
-    hora_salida: salida || null,
-    horas_trabajadas: horas,
-    jornada: salida ? jornada : null,
-    jornada_valor: salida ? valor : null,
-    registrado_por: registradoPor,
-  };
-
-  if(idx >= 0) data[idx] = { ...data[idx], ...marcacion };
-  else data.push(marcacion);
-
-  Datos.guardar(clave, data);
-  toast(`✅ Marcación guardada — ${t.nombre}`, 'exito');
-
-  // Si la fecha coincide con la que se ve en Asistencia del Día, refresca esa vista también
-  if(document.getElementById('asist-fecha-desde').value === fecha &&
-     document.getElementById('asist-fecha-hasta').value === fecha) cargarAsistencia();
+  // Mismas reglas que Asistencia del Día: validaciones, motivo e historial.
+  _guardarMarcacionComun(rut, fecha, entrada, salida, () => {
+    if(document.getElementById('asist-fecha-desde').value === fecha &&
+       document.getElementById('asist-fecha-hasta').value === fecha) cargarAsistencia();
+  });
 }
 
+/* "Anular" (antes Eliminar): pide motivo y queda en el historial, igual
+   que en Asistencia del Día; la marcación sale del día. */
 function eliminarMarcacionManual(){
   const rut = _manualRutSeleccionado;
   if(!rut) return;
   const fecha = document.getElementById('manual-fecha').value;
-  if(typeof _bloqueaPorMesCerrado === 'function' && _bloqueaPorMesCerrado(rut, fecha)) return;
-  const clave = 'asistencia_' + fecha;
-  const data  = Datos.leer(clave, []).filter(x => x.rut !== rut);
-  Datos.guardar(clave, data);
-
-  document.getElementById('manual-hora-entrada').value = '';
-  document.getElementById('manual-hora-salida').value  = '';
-  toast('🗑️ Marcación eliminada', 'exito');
-
-  if(document.getElementById('asist-fecha-desde').value === fecha &&
-     document.getElementById('asist-fecha-hasta').value === fecha) cargarAsistencia();
+  _anularMarcacionComun(rut, fecha, () => {
+    document.getElementById('manual-hora-entrada').value = '';
+    document.getElementById('manual-hora-salida').value  = '';
+    if(document.getElementById('asist-fecha-desde').value === fecha &&
+       document.getElementById('asist-fecha-hasta').value === fecha) cargarAsistencia();
+  });
 }
 
 /* ══════════════════════════════════════════
@@ -1219,9 +1313,11 @@ function subirMasivoAsistencia(){
     porFecha[fecha].forEach(d => {
       const colMin = _colacionMinutosTrabajador(d.rut, fecha);
       const horas = d.salida ? calcularHoras(d.entrada, d.salida, colMin) : null;
-      const { jornada, valor } = calcularJornada(horas);
+      const { jornada, valor } = calcularJornada(horas, d.rut, fecha);
+      const tMan = trabajadores.find(x => x.rut === d.rut);
 
       const marcacion = {
+        mandante_id: _mandanteTrabEnFecha(tMan, fecha) || undefined,
         rut: d.rut, fecha,
         hora_entrada: d.entrada,
         hora_salida: d.salida || null,
@@ -1229,7 +1325,6 @@ function subirMasivoAsistencia(){
         jornada: d.salida ? jornada : null,
         jornada_valor: d.salida ? valor : null,
         registrado_por: registradoPor,
-        mandante_id: (trabajadores.find(x => x.rut === d.rut) || {}).mandante_id || '',
       };
 
       const idx = data.findIndex(x => x.rut === d.rut);
