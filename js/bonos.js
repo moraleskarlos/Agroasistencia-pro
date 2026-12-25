@@ -437,13 +437,50 @@ function aprobarHEDetectada(k){
   toast(`✅ ${_fmtHoras(d.propuesta)} extra aprobadas a ${_nombreTrab(rut)}` + (v.avisos.length ? ' · ' + v.avisos.join(' ') : ''), 'exito');
   _renderBonos();
 }
+/* Descartar pide el motivo (dic 2026): nada se borra sin explicación.
+   1) Trabajó, pero no se pagan: queda descartada; la marca no cambia.
+   2) La hora de salida está mal: lleva a Asistencia, a ese día y
+      trabajador, para corregirla (motivo "Corrección de hora", queda en
+      el historial). Al corregirla, sale sola de Detectadas. */
 function descartarHEDetectada(k){
   const [rut, fecha] = k.split('|');
-  if(!confirm(`¿Descartar las horas extra detectadas de ${_nombreTrab(rut)} el ${_fmtFecha(fecha)}? No se pagarán.`)) return;
+  const d = _heDetectadas().find(x => x.rut === rut && x.fecha === fecha);
+  document.getElementById('bon-modal-titulo').textContent = 'Descartar horas extra detectadas';
+  document.getElementById('bon-modal-cuerpo').innerHTML = `
+    <div style="font-size:14.5px;margin-bottom:10px;"><strong>${_nombreTrab(rut)}</strong> · ${_fmtFecha(fecha)}${d ? ` · marcó ${d.entrada}–${d.salida} (exceso ${_fmtHoras(d.exceso)})` : ''}</div>
+    <label class="bon-m-check" style="align-items:flex-start;"><input type="radio" name="he-desc" value="nopagar" checked>
+      <span><strong>Trabajó, pero no se pagan como horas extra</strong><br><span class="tf-rut">Sale de la lista y la marca de Asistencia queda igual.</span></span></label>
+    <label class="bon-m-check" style="align-items:flex-start;"><input type="radio" name="he-desc" value="corregir">
+      <span><strong>La hora de salida está mal</strong><br><span class="tf-rut">Te lleva a Asistencia para corregirla (queda en el historial). Al corregirla, sale sola de esta lista.</span></span></label>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+      <button class="btn btn-secondary" onclick="cerrarModalBonos()">Cancelar</button>
+      <button class="btn btn-primary" onclick="_confirmarDescarteHE('${k}')"><i class="ti ti-check"></i> Continuar</button></div>`;
+  document.getElementById('modal-bonos').style.display = 'flex';
+}
+function _confirmarDescarteHE(k){
+  const [rut, fecha] = k.split('|');
+  const op = document.querySelector('input[name="he-desc"]:checked')?.value || 'nopagar';
+  cerrarModalBonos();
+  if(op === 'corregir'){ irACorregirSalidaAsistencia(rut, fecha); return; }
   const l = _heDescartadas();
-  l.push({ rut, fecha, por: sesionActiva?.usuario || 'admin', el: new Date().toISOString() });
+  l.push({ rut, fecha, motivo: 'Trabajó, pero no se pagan como horas extra', por: sesionActiva?.usuario || 'admin', el: new Date().toISOString() });
   Datos.guardar(LOCAL_HE_DESCARTADAS, l);
+  toast('Horas extra descartadas: no se pagarán', 'exito');
   _renderBonos();
+}
+/* Abre Asistencia en ese día con la fila del trabajador en edición */
+function irACorregirSalidaAsistencia(rut, fecha){
+  irA('asistencia');
+  setTimeout(() => {
+    const dEl = document.getElementById('asist-fecha-desde'), hEl = document.getElementById('asist-fecha-hasta');
+    if(dEl) dEl.value = fecha;
+    if(hEl) hEl.value = fecha;
+    if(typeof _filasEditandoAsist !== 'undefined') _filasEditandoAsist.clear();
+    if(typeof habilitarEdicionAsistencia === 'function') habilitarEdicionAsistencia(rut); else cargarAsistencia();
+    const fila = document.getElementById('fila-' + rut.replace(/\W/g, ''));
+    if(fila){ fila.scrollIntoView?.({ block: 'center' }); fila.classList.add('fila-destacada'); }
+    toast(`Corrige la hora de salida de ${_nombreTrab(rut)} y guarda con el motivo "Corrección de hora"`, 'exito');
+  }, 60);
 }
 
 /* ── Tabla de registradas ──────────────────────────────── */

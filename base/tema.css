@@ -565,3 +565,4 @@ button.kpi-filtro.on{border-color:var(--t-acento);box-shadow:inset 0 0 0 2px var
 .bon-m-op input,.bon-m-check input{width:16px;height:16px;margin:0;flex:0 0 auto}
 .bon-m-op .tf-rut{display:inline!important;margin:0;white-space:nowrap}
 .bon-m-check{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px}
+.fila-destacada td{background:var(--aviso-bg,#fff8e6)!important}
