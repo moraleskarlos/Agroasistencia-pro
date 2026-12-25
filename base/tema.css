@@ -537,3 +537,13 @@ button.kpi-filtro.on{border-color:var(--t-acento);box-shadow:inset 0 0 0 2px var
 .dash-cuadro{width:12px;height:12px;border-radius:3px;display:inline-block;flex-shrink:0}
 .dash-emp-pct{display:flex;align-items:baseline;gap:10px;margin:8px 0 2px;flex-wrap:wrap}
 .dash-emp-pct b.big{font-size:30px}
+/* Ausencias y Permisos (dic 2026) */
+.aus-barra{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0}
+.aus-barra .plan-mes{display:flex;align-items:center;gap:8px;font-size:18px}
+.aus-aviso{background:var(--t-acento-sua,#EAF4F6);border-left:4px solid var(--t-acento);padding:9px 12px;border-radius:6px;font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.aus-det-fila{display:grid;grid-template-columns:150px minmax(180px,auto) 1fr auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--borde);font-size:14px}
+.aus-m-g2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.aus-m-lista{position:absolute;top:100%;left:0;right:0;z-index:30;background:#fff;border:1px solid var(--borde);border-radius:8px;max-height:240px;overflow-y:auto;box-shadow:var(--shadow-md)}
+.aus-m-op{padding:8px 12px;cursor:pointer;border-bottom:1px solid var(--borde);font-size:14.5px}
+.aus-m-op:hover{background:var(--gris-bg)}
+#aus-kpis-wrap{grid-template-columns:repeat(6,minmax(0,1fr))} #aus-kpis-wrap .kpi{min-width:0}

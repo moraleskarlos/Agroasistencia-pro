@@ -1042,6 +1042,7 @@ function _generarHTMLLiquidacion(liq, guardada){
   const habImp = [[tramosTxt ? `Sueldo base (${tramosTxt})` : 'Sueldo base', m(liq.sueldo_base)]];
   if((liq.descuento_fuera_contrato || 0) > 0) habImp.push([`Días sin contrato en el mes (${liq.dias_fuera_contrato} × ${m(valorDia)})`, '-' + m(liq.descuento_fuera_contrato)]);
   if(liq.descuento_ausencias > 0) habImp.push([`Inasistencia ${liq.dias_ausencia} día${liq.dias_ausencia!==1?'s':''}${fCorta([...faltas, ...sinGoce])}`, '-' + m(liq.descuento_ausencias)]);
+  if((liq.descuento_permiso_horas || 0) > 0) habImp.push([`Permiso sin goce por horas (${String(liq.horas_permiso_sin_goce).replace('.', ',')} h)`, '-' + m(liq.descuento_permiso_horas)]);
   if(liq.descuento_licencia > 0){
     const dl = (liq.dias_a_descontar||0) - (liq.dias_ausencia||0) - (liq.dias_fuera_contrato||0);
     habImp.push([`Licencia médica ${dl} día${dl!==1?'s':''}${fCorta(licencia)}`, '-' + m(liq.descuento_licencia)]);

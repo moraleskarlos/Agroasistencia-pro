@@ -94,12 +94,21 @@ function construirVariablesRemuneracion(rut, periodo){
   // Mes completo descontado → $0 exacto (sin residuo por redondeo del
   // valor día). Si no, sueldo − días × valor día. Se separa en dos
   // líneas visibles en la liquidación: ausencias y licencia médica.
-  const sueldo_proporcional = dias_a_descontar >= DIVISOR_MES
+  const sueldo_por_dias = dias_a_descontar >= DIVISOR_MES
     ? 0
     : Math.max(0, sueldo_base - dias_a_descontar * valor_dia);
+  // ✅ dic 2026 — permiso por horas SIN goce: se descuentan esas horas al
+  // valor de la hora ordinaria (sueldo ÷ 30 × 28 ÷ (4 × jornada semanal)).
+  const horas_permiso_sin_goce = novedades_periodo
+    .filter(n => n.tipo === 'permiso_horas' && n.goce === false)
+    .reduce((s, n) => s + (parseFloat(n.horas) || 0), 0);
+  const hsSem = parseFloat(contrato?.horas_semanales) || 42;
+  const valor_hora_ordinaria = sueldo_base / DIVISOR_MES * 28 / (4 * hsSem);
+  const descuento_permiso_horas = Math.min(sueldo_por_dias, Math.round(horas_permiso_sin_goce * valor_hora_ordinaria));
+  const sueldo_proporcional = sueldo_por_dias - descuento_permiso_horas;
   const descuento_fuera_contrato = Math.min(sueldo_base, dias_fuera_contrato * valor_dia);
   const descuento_ausencias = Math.min(sueldo_base - descuento_fuera_contrato, dias_ausencia * valor_dia);
-  const descuento_licencia  = (sueldo_base - sueldo_proporcional) - descuento_fuera_contrato - descuento_ausencias;
+  const descuento_licencia  = (sueldo_base - sueldo_por_dias) - descuento_fuera_contrato - descuento_ausencias;
 
   // ── 7. Haberes variables desde Gestión Laboral ───────
   const haberes_raw = getHaberesPorRut(rut, periodo);
@@ -197,6 +206,8 @@ function construirVariablesRemuneracion(rut, periodo){
     descuento_ausencias,   // solo ausencias (sin goce / injustificadas / sin clasificar)
     descuento_licencia,    // ✅ H2 — días de licencia médica
     sueldo_proporcional,   // base real para cotizaciones
+    horas_permiso_sin_goce,       // ✅ dic 2026 — permiso por horas sin goce
+    descuento_permiso_horas,
 
     // Haberes variables
     haberes_imponibles:     haberes_clasificados.imponibles,
@@ -566,7 +577,8 @@ function _leerAsistenciaMes(rut, periodo){
     // juntas, y una cuadrilla de otra mandante que no usó la app quedaba con
     // faltas). Un día sin ninguna marca de su mandante no se asume falta,
     // salvo que en la Planilla del mes se haya resuelto "Todos faltaron".
-    const mandanteT = (trabajadores || []).find(x => x.rut === rut)?.mandante_id || '';
+    const tMd = (trabajadores || []).find(x => x.rut === rut);
+    const mandanteT = (typeof _mandanteTrabEnFecha === 'function' ? _mandanteTrabEnFecha(tMd, fecha) : tMd?.mandante_id) || '';
     const delMandante = (mandanteT && typeof _mandanteDeMarca === 'function')
       ? data.filter(m => _mandanteDeMarca(m) === mandanteT) : data;
     if(!delMandante.length){

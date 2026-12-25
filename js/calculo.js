@@ -157,6 +157,8 @@ function calcularLiquidacion(vars, periodo){
     // Haberes
     sueldo_base:              vars.sueldo_base,
     descuento_ausencias:      vars.descuento_ausencias,
+    horas_permiso_sin_goce:   vars.horas_permiso_sin_goce || 0,
+    descuento_permiso_horas:  vars.descuento_permiso_horas || 0,
     descuento_licencia:       vars.descuento_licencia || 0,
     descuento_fuera_contrato: vars.descuento_fuera_contrato || 0, // ✅ H3
     sueldo_tramos:            vars.sueldo_tramos || null,         // ✅ H7

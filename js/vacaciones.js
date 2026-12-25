@@ -294,14 +294,18 @@ function _fmtAntiguedad(meses){
    RENDER PRINCIPAL — tabla de saldos
    ════════════════════════════════════════════════════════ */
 function renderVacaciones(){
-  const empresaId = document.getElementById('vac-empresa-selector')?.value || '';
-  const buscar     = (document.getElementById('vac-buscar')?.value || '').toLowerCase();
+  const selE = document.getElementById('vac-empresa-selector');
+  if(selE?.options[0]) selE.options[0].text = 'Todas';
+  const empresaId = selE?.value || '';
+  const q = typeof _normBusqTrab === 'function' ? _normBusqTrab(document.getElementById('vac-buscar')?.value) : (document.getElementById('vac-buscar')?.value || '').toLowerCase();
+  const qRut = q.replace(/[.\-\s]/g, '');
   const tbody      = document.getElementById('tbody-vacaciones');
   if(!tbody) return;
 
   let lista = trabajadores.filter(t => t.estado === 'activo');
   if(empresaId) lista = lista.filter(t => t.empresa_propia_id === empresaId);
-  if(buscar) lista = lista.filter(t => t.nombre?.toLowerCase().includes(buscar) || t.rut?.toLowerCase().includes(buscar));
+  if(q) lista = lista.filter(t => (typeof _normBusqTrab === 'function' ? _normBusqTrab(t.nombre) : (t.nombre||'').toLowerCase()).includes(q)
+    || (/^[0-9k]+$/.test(qRut) && String(t.rut || '').replace(/[.\-\s]/g, '').toLowerCase().includes(qRut)));
 
   const saldos = lista.map(t => calcularSaldoVacaciones(t.rut)).filter(s => !s.error);
 
@@ -309,15 +313,17 @@ function renderVacaciones(){
 
   if(!saldos.length){
     tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:28px;color:var(--texto3);">
-      Sin trabajadores para mostrar</td></tr>`;
+      ${q || empresaId ? '🔍 Sin resultados para los filtros' : 'Sin trabajadores para mostrar'}</td></tr>`;
     return;
   }
 
   tbody.innerHTML = saldos.map(s => {
     const alerta = s.dias_saldo > 20; // acumulación excesiva — riesgo de fiscalización DT
+    const tV = trabajadores.find(x => x.rut === s.rut);
+    const epV = typeof getEmpresaEmpleadora === 'function' ? getEmpresaEmpleadora(tV?.empresa_propia_id) : null;
     return `<tr>
-      <td class="rut-mono">${s.rut}</td>
-      <td style="font-size:14.5px;font-weight:500;">${s.nombre}</td>
+      <td class="wrap-ok" style="min-width:150px;"><div style="font-size:14.5px;font-weight:700;">${s.nombre}</div><div class="tf-rut">${s.rut}</div></td>
+      <td class="wrap-ok" style="font-size:13.5px;min-width:110px;">${epV?.razon_social || epV?.nombre || '—'}</td>
       <td style="font-size:13.5px;">${fmtFecha(s.fecha_ingreso)}</td>
       <td style="font-size:13.5px;text-align:center;">${_fmtAntiguedad(s.antiguedad_meses)}</td>
       <td style="font-size:13.5px;text-align:center;">${s.dias_devengados_total}</td>
@@ -325,7 +331,7 @@ function renderVacaciones(){
       <td style="font-size:14.5px;text-align:center;font-weight:700;${alerta?'color:var(--t-peligro);':'color:var(--t-ok);'}">
         ${s.dias_saldo} ${alerta ? '<i class="ti ti-alert-triangle" title="Saldo alto — riesgo de fiscalización"></i>' : ''}
       </td>
-      <td style="display:flex;gap:5px;">
+      <td style="white-space:nowrap;">
         <button class="btn btn-secondary btn-sm" onclick="_abrirAjusteProgresivo('${s.rut}')" title="Ajuste feriado progresivo">
           <i class="ti ti-adjustments"></i>
         </button>

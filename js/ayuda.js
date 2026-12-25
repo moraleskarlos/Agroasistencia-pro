@@ -324,17 +324,17 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "📋",
         "titulo": "Paso a paso",
-        "contenido": "<ul><li><strong>Faltas y Permisos:</strong> usa <strong>Registrar Ausencia</strong>, elige al trabajador, el tipo y las fechas, y guarda. En la lista del período ves quién tiene ausencias y quién está al día.</li><li><strong>Vacaciones:</strong> saldo de días de cada trabajador (devengados, tomados y pendientes), con su certificado imprimible.</li></ul>"
+        "contenido": "<ul><li><strong>Faltas y Permisos:</strong> cambia de mes con ‹ ›. Por defecto ves solo a quienes tienen días <strong>sin clasificar</strong> (sin marca en Asistencia); con <strong>Revisar</strong> los días seguidos aparecen en una sola fila y se clasifican de una vez. <strong>Registrar ausencia</strong> abre una ventana: busca al trabajador, elige el motivo y las fechas. Las tarjetas de arriba filtran la lista.</li><li><strong>Vacaciones:</strong> saldo de días de cada trabajador (devengados, tomados y pendientes), con su certificado imprimible y el botón Registrar vacaciones.</li></ul>"
       },
       {
         "icono": "🔎",
         "titulo": "Tipos de ausencia",
-        "contenido": "<ul><li><strong>Licencia médica:</strong> no se descuenta como falta (la paga el subsidio).</li><li><strong>Permiso con goce:</strong> se paga normal.</li><li><strong>Permiso sin goce:</strong> se descuenta el día.</li><li><strong>Vacaciones:</strong> se descuentan del saldo, no del sueldo.</li><li><strong>Ausencia injustificada:</strong> se descuenta el día.</li></ul>"
+        "contenido": "<ul><li><strong>Licencia médica:</strong> no se paga esos días (la paga el subsidio); puedes anotar el N° y el tipo de licencia.</li><li><strong>Permiso con goce:</strong> se paga normal.</li><li><strong>Permiso legal:</strong> fallecimiento de un familiar, nacimiento de un hijo o matrimonio/AUC; el sistema propone la fecha de término según los días que da la ley y se paga.</li><li><strong>Permiso por horas:</strong> para el día en que el trabajador se retira antes (tiene marca parcial); con goce se paga, sin goce se descuentan esas horas.</li><li><strong>Permiso sin goce:</strong> se descuenta el día.</li><li><strong>Vacaciones:</strong> se descuentan del saldo, no del sueldo.</li><li><strong>Ausencia injustificada:</strong> se descuenta el día.</li></ul>"
       },
       {
         "icono": "💡",
         "titulo": "Consejo",
-        "contenido": "Antes de liquidar, revisa en Asistencia → Planilla del mes las ✗ de cada trabajador y clasifícalas aquí. Un día sin marca ni ausencia registrada se descuenta como falta."
+        "contenido": "Antes de liquidar, deja en cero la tarjeta Sin clasificar: un día sin marca ni ausencia registrada se descuenta como falta. Los días en que nadie de la mandante marcó (lluvia, faena suspendida) no aparecen aquí: se resuelven en Asistencia → Planilla del mes."
       },
       {
         "icono": "🔗",

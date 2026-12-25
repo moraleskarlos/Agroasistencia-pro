@@ -198,15 +198,7 @@ function _initBuscadoresGL(){
 
 /* ── KPIs — 4 por submódulo, cada uno con su propio filtro Mes/Empresa ── */
 function _renderKPIsGL(){
-  const mesNov      = document.getElementById('gl-nov-rev-mes')?.value || '';
-  const mandanteNov = document.getElementById('gl-nov-rev-empresa')?.value || '';
-  const rutsNov     = _rutsFiltrados(mandanteNov);
-  const novPer      = novedades.filter(n => _novedadTocaPeriodo(n, mesNov) && rutsNov.includes(n.trabajador_rut));
-  const contarTrabajadores = tipo => new Set(novPer.filter(n => n.tipo === tipo).map(n => n.trabajador_rut)).size;
-  _setKPI('gl-kpi-goce',         contarTrabajadores('permiso_goce'),          'trabajadores');
-  _setKPI('gl-kpi-singoce',      contarTrabajadores('permiso_sin_goce'),      'trabajadores');
-  _setKPI('gl-kpi-licencia',     contarTrabajadores('licencia_medica'),       'trabajadores');
-  _setKPI('gl-kpi-inasistencia', contarTrabajadores('ausencia_injustificada'),'trabajadores');
+  if(document.getElementById('aus-kpis-wrap')) _renderKPIsAusencias();
 
   const mesHab      = document.getElementById('gl-hab-rev-mes')?.value || '';
   const fechaHab    = document.getElementById('gl-hab-rev-fecha')?.value || '';
@@ -263,240 +255,234 @@ function _setKPI(id, val, sub){
 }
 
 /* ════════════════════════════════════════════════════════
-   TAB 1 — NOVEDADES (Faltas y Permisos)
+   TAB 1 — AUSENCIAS (Faltas y Permisos) · rediseño dic 2026
+   - Se listan quienes tenían CONTRATO en el mes (no los activos de hoy).
+   - "Sin clasificar" usa la misma regla que la Planilla: un día sin
+     marcas de toda la mandante no es falta hasta resolverlo allá.
+   - Días seguidos sin clasificar se agrupan en una fila.
    ════════════════════════════════════════════════════════ */
-function renderNovedades(){
-  const periodo   = document.getElementById('gl-nov-rev-mes')?.value || '';
-  const mandante  = document.getElementById('gl-nov-rev-empresa')?.value || '';
-  const filtroRut = document.getElementById('gl-nov-rev-trabajador')?.value || '';
-  const filtroTipo= document.getElementById('gl-nov-rev-tipo')?.value || '';
-  const ruts      = _rutsFiltrados(mandante);
-  const tbody     = document.getElementById('tbody-novedades');
-  if(!tbody) return;
+const _AUS_MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+let _ausFiltroTipo = '';   // tarjeta elegida
+function _ausPeriodo(){
+  const el = document.getElementById('gl-nov-rev-mes');
+  if(el && !el.value) el.value = _mesActual();
+  return el?.value || _mesActual();
+}
+function moverMesAusencias(n){
+  const el = document.getElementById('gl-nov-rev-mes');
+  const [y, m] = _ausPeriodo().split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  el.value = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+  _detalleAbiertoRut = null;
+  renderNovedades(); _renderKPIsGL();
+}
+function limpiarFiltrosAusencias(){
+  ['aus-buscar','gl-nov-rev-empresa','aus-mandante'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  const v = document.getElementById('aus-vista'); if(v) v.value = 'pendientes';
+  _ausFiltroTipo = '';
+  renderNovedades(); _renderKPIsGL();
+}
+function _ausVista(v){ const el = document.getElementById('aus-vista'); if(el) el.value = v; _ausFiltroTipo = ''; renderNovedades(); _renderKPIsGL(); }
+function _ausTarjeta(k){ _ausFiltroTipo = _ausFiltroTipo === k ? '' : k; renderNovedades(); _renderKPIsGL(); }
 
-  const ausencias  = _leerAusenciasAsistencia(periodo, ruts);
-  const novsPer    = novedades.filter(n => _novedadTocaPeriodo(n, periodo) && ruts.includes(n.trabajador_rut));
+/* Trabajadores con contrato que toque el mes */
+function _rutsConContratoEnMes(periodo, empresaId){
+  const { desde, hasta } = _rangoPeriodo(periodo);
+  return (trabajadores || []).filter(t => {
+    if(empresaId && t.empresa_propia_id !== empresaId) return false;
+    return (contratos || []).some(c => (_mismoTrabajador(c.trabajador_id, t.id) || c.trabajador_rut === t.rut)
+      && (!c.fecha_inicio || c.fecha_inicio <= hasta) && (c.tipo === 'indefinido' || !c.fecha_termino || c.fecha_termino >= desde));
+  }).map(t => t.rut);
+}
+function _fechaRefMes(periodo){
+  const { hasta } = _rangoPeriodo(periodo);
+  const hoy = hoyISO();
+  return hoy < hasta ? hoy : hasta;
+}
 
-  const rutsMostrar = filtroRut ? [filtroRut] : ruts;
-  const filas = rutsMostrar.map(rut => {
-    const t           = trabajadores.find(x => x.rut === rut);
-    if(!t) return null;
-    const ausRut      = ausencias.filter(a => a.rut === rut && (!t.fecha_ingreso || a.fecha >= t.fecha_ingreso));
-    const novsRut     = novsPer.filter(n => n.trabajador_rut === rut);
-    const diasClasif  = new Set();
-    novsRut.forEach(n => {
-      let d = n.fecha_inicio;
-      const fin = n.fecha_fin || n.fecha_inicio;
-      while(d <= fin){
-        diasClasif.add(d);
-        d = _sumarDiaISO(d);
-      }
-    });
-    const sinClasif   = ausRut.filter(a => !diasClasif.has(a.fecha));
+/* Datos del mes para la tabla y las tarjetas (respeta empresa, mandante y buscador) */
+function _datosAusenciasMes(){
+  const periodo  = _ausPeriodo();
+  const empresa  = document.getElementById('gl-nov-rev-empresa')?.value || '';
+  const mandante = document.getElementById('aus-mandante')?.value || '';
+  const q = typeof _normBusqTrab === 'function' ? _normBusqTrab(document.getElementById('aus-buscar')?.value) : '';
+  const qRut = q.replace(/[.\-\s]/g, '');
+  if(typeof cargarContratos === 'function' && !(contratos || []).length) cargarContratos();
+  const ref = _fechaRefMes(periodo);
+  let ruts = _rutsConContratoEnMes(periodo, empresa);
+  if(mandante) ruts = ruts.filter(r => { const t = trabajadores.find(x => x.rut === r); return typeof _mandanteTrabEnFecha === 'function' ? _mandanteTrabEnFecha(t, ref) === mandante : t?.mandante_id === mandante; });
+  if(q) ruts = ruts.filter(r => { const t = trabajadores.find(x => x.rut === r); return _normBusqTrab(t?.nombre).includes(q) || (/^[0-9k]+$/.test(qRut) && String(r).replace(/[.\-\s]/g, '').toLowerCase().includes(qRut)); });
+  const ausencias = _leerAusenciasAsistencia(periodo, ruts);
+  const novsPer   = novedades.filter(n => _novedadTocaPeriodo(n, periodo) && ruts.includes(n.trabajador_rut));
+  const filas = ruts.map(rut => {
+    const t = trabajadores.find(x => x.rut === rut);
+    const novsRut = novsPer.filter(n => n.trabajador_rut === rut);
+    const clasif = new Set();
+    novsRut.forEach(n => { let d = n.fecha_inicio; const fin = n.fecha_fin || n.fecha_inicio; while(d <= fin){ clasif.add(d); d = _sumarDiaISO(d); } });
+    const sinClasif = ausencias.filter(a => a.rut === rut && !clasif.has(a.fecha));
+    const totalDias = novsRut.reduce((s, n) => s + (n.tipo === 'permiso_horas' ? 0 : _diasNovedadEnPeriodo(n, periodo)), 0);
+    const horas = novsRut.filter(n => n.tipo === 'permiso_horas').reduce((s, n) => s + (parseFloat(n.horas) || 0), 0);
+    return { rut, t, sinClasif, novsRut, totalDias, horas };
+  }).filter(f => f.t);
+  return { periodo, filas, novsPer };
+}
 
-    if(filtroTipo === 'sin_clasificar' && sinClasif.length === 0) return null;
-    if(filtroTipo && filtroTipo !== 'sin_clasificar'){
-      if(!novsRut.some(n => n.tipo === filtroTipo)) return null;
+/* Tipo "de tarjeta" de una novedad */
+function _ausGrupo(n){
+  if(n.tipo === 'permiso_horas') return 'horas';
+  if(n.tipo === 'licencia_medica') return 'licencia';
+  if(n.tipo === 'permiso_goce') return 'goce';
+  if(n.tipo === 'permiso_sin_goce') return 'singoce';
+  if(n.tipo === 'ausencia_injustificada' || n.tipo === 'otro') return 'falta';
+  if(n.tipo === 'vacaciones') return 'vacaciones';
+  return 'otro';
+}
+
+function _renderKPIsAusencias(){
+  const wrap = document.getElementById('aus-kpis-wrap');
+  if(!wrap) return;
+  const { periodo, filas } = _datosAusenciasMes();
+  const dias = g => filas.reduce((s, f) => s + f.novsRut.filter(n => _ausGrupo(n) === g).reduce((a, n) => a + _diasNovedadEnPeriodo(n, periodo), 0), 0);
+  const sinC = filas.reduce((s, f) => s + f.sinClasif.length, 0);
+  const trabSin = filas.filter(f => f.sinClasif.length).length;
+  const horas = filas.reduce((s, f) => s + f.horas, 0);
+  const T = [
+    ['sinclasif', 'Sin clasificar', sinC, `días · ${trabSin} trabajador${trabSin !== 1 ? 'es' : ''}`, 'var(--t-peligro)'],
+    ['licencia', 'Licencias', dias('licencia'), 'días', 'var(--t-acento)'],
+    ['goce', 'Permiso con goce', dias('goce'), 'días (incluye legales)', 'var(--t-ok)'],
+    ['singoce', 'Permiso sin goce', dias('singoce'), 'días', 'var(--t-aviso)'],
+    ['falta', 'Faltas', dias('falta'), 'días', 'var(--t-peligro)'],
+    ['horas', 'Permisos por horas', String(horas).replace('.', ','), 'horas', 'var(--texto)'],
+  ];
+  wrap.innerHTML = T.map(([k, l, v, s, c]) => `<button type="button" class="kpi kpi-filtro${_ausFiltroTipo === k ? ' on' : ''}" onclick="_ausTarjeta('${k}')" title="${_ausFiltroTipo === k ? 'Quitar filtro' : 'Ver solo estos'}">
+    <div class="kpi-label">${l}</div><div class="kpi-value" style="color:${c};">${v}</div><div class="kpi-sub">${s}</div></button>`).join('');
+}
+
+/* Agrupa días sin clasificar seguidos (los fines de semana o feriados entre
+   medio no cortan la racha si no le tocaba trabajar). */
+function _rachasSinClasificar(rut, lista){
+  const fechas = lista.map(a => a.fecha).sort();
+  const rachas = [];
+  fechas.forEach(f => {
+    const r = rachas[rachas.length - 1];
+    if(r){
+      let d = _sumarDiaISO(r.hasta), continua = true;
+      while(d < f){ if(typeof _esDiaLaboral === 'function' ? _esDiaLaboral(rut, d) : true){ continua = false; break; } d = _sumarDiaISO(d); }
+      if(continua){ r.hasta = f; r.n++; return; }
     }
+    rachas.push({ desde: f, hasta: f, n: 1 });
+  });
+  return rachas;
+}
 
-    const totalDias   = novsRut.reduce((s,n) => s + _diasNovedadEnPeriodo(n, periodo), 0);
+function renderNovedades(){
+  const tbody = document.getElementById('tbody-novedades');
+  if(!tbody) return;
+  const periodo = _ausPeriodo();
+  const [y, m] = periodo.split('-').map(Number);
+  const lbl = document.getElementById('aus-mes-label'); if(lbl) lbl.textContent = `${_AUS_MESES[m - 1]} ${y}`;
+  // Chips cortos
+  const selE = document.getElementById('gl-nov-rev-empresa'); if(selE?.options[0]) selE.options[0].text = 'Todas';
+  const selM = document.getElementById('aus-mandante');
+  if(selM){
+    const val = selM.value;
+    selM.innerHTML = '<option value="">Todos</option>' + (empresas || []).map(e => `<option value="${e.id || e.rut}">${e.nombre}</option>`).join('');
+    selM.value = val;
+  }
+  _avisoPlanillaAusencias(periodo);
 
-    return { rut, t, sinClasif, novsRut, totalDias };
-  }).filter(Boolean);
+  const { filas } = _datosAusenciasMes();
+  const vista = document.getElementById('aus-vista')?.value || 'pendientes';
+  const nPend = filas.filter(f => f.sinClasif.length).length;
+  const nReg  = filas.filter(f => f.novsRut.length).length;
+  const chips = document.getElementById('aus-chips');
+  if(chips) chips.innerHTML = [['pendientes', 'Con pendientes', nPend], ['registros', 'Con registros', nReg], ['todos', 'Todos', filas.length]]
+    .map(([v, t, n]) => `<button type="button" class="ce-chip${vista === v && !_ausFiltroTipo ? ' on' : ''}" onclick="_ausVista('${v}')">${t} <b>${n}</b></button>`).join('');
 
-  // ✅ Corregido: si NINGÚN trabajador tiene novedades ni ausencias sin
-  // clasificar en este período, se muestra el estado vacío en vez de
-  // listar a todos como "✅ Al día" — un mes sin ninguna información
-  // registrada no es lo mismo que un mes donde se revisó y todo está bien.
-  const hayInformacion = filas.some(f => f.totalDias > 0 || f.sinClasif.length > 0);
+  let lista = filas;
+  if(_ausFiltroTipo === 'sinclasif') lista = filas.filter(f => f.sinClasif.length);
+  else if(_ausFiltroTipo) lista = filas.filter(f => f.novsRut.some(n => _ausGrupo(n) === _ausFiltroTipo));
+  else if(vista === 'pendientes') lista = filas.filter(f => f.sinClasif.length);
+  else if(vista === 'registros') lista = filas.filter(f => f.novsRut.length);
 
-  if(!filas.length || !hayInformacion){
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:28px;color:var(--texto3);">
-      Sin novedades en este período · Las ausencias se detectan automáticamente desde Asistencia
-    </td></tr>`;
+  const aviso = document.getElementById('aus-aviso-tarjeta');
+  const nombres = { sinclasif:'Sin clasificar', licencia:'Licencias', goce:'Permiso con goce', singoce:'Permiso sin goce', falta:'Faltas', horas:'Permisos por horas' };
+  if(aviso){
+    aviso.style.display = _ausFiltroTipo ? 'flex' : 'none';
+    aviso.innerHTML = _ausFiltroTipo ? `<span>Mostrando solo: <strong>${nombres[_ausFiltroTipo]}</strong></span><button type="button" class="ce-limpiar" onclick="_ausTarjeta('${_ausFiltroTipo}')">Ver todos</button>` : '';
+  }
+
+  if(!lista.length){
+    const msg = !filas.length ? 'Sin trabajadores con contrato en este mes'
+      : (vista === 'pendientes' && !_ausFiltroTipo ? '✅ No hay días sin clasificar este mes' : '🔍 Sin resultados para los filtros');
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:28px;color:var(--texto3);">${msg}</td></tr>`;
     return;
   }
 
-  tbody.innerHTML = filas.map(f => {
-    const alertaBadge = f.sinClasif.length
-      ? `<span class="badge badge-amarillo">⚠️ ${f.sinClasif.length} sin clasificar</span>`
-      : `<span class="badge badge-verde">✅ Al día</span>`;
-    const novBadges = f.novsRut.length
-      ? [...new Set(f.novsRut.map(n=>n.tipo))].slice(0,3)
-          .map(tipo => _badgeNovedad(tipo)).join(' ')
-      : '<span style="color:var(--texto3);font-size:13.5px;">—</span>';
-
-    return `<tr id="fila-res-${f.rut.replace(/\W/g,'')}">
-      <td style="font-size:14.5px;font-weight:600;">${f.t.nombre}</td>
-      <td class="rut-mono">${f.rut}</td>
-      <td>${alertaBadge}</td>
-      <td>${novBadges}</td>
-      <td style="text-align:center;font-size:14.5px;font-weight:500;">${f.totalDias > 0 ? f.totalDias+' día'+(f.totalDias>1?'s':'') : '—'}</td>
-      <td>
-        <button class="btn btn-secondary btn-sm" onclick="toggleDetalleNovedad('${f.rut}')">
-          <i class="ti ti-chevron-down"></i> Revisar
-        </button>
-      </td>
+  tbody.innerHTML = lista.sort((a, b) => (b.sinClasif.length - a.sinClasif.length) || (a.t.nombre || '').localeCompare(b.t.nombre || '')).map(f => {
+    const rid = f.rut.replace(/\W/g, '');
+    const ep = getEmpresaEmpleadora(f.t.empresa_propia_id);
+    const abierto = _detalleAbiertoRut === f.rut;
+    const pend = f.sinClasif.length ? `<span class="badge badge-amarillo" style="white-space:nowrap;">⚠️ ${f.sinClasif.length} día${f.sinClasif.length !== 1 ? 's' : ''}</span>` : '<span style="color:var(--texto3);">—</span>';
+    const reg = f.novsRut.length ? f.novsRut.slice(0, 3).map(n => _badgeNovedad(n.tipo, n)).join(' ') + (f.novsRut.length > 3 ? ` <span class="tf-rut">+${f.novsRut.length - 3}</span>` : '') : '<span style="color:var(--texto3);">—</span>';
+    const diasTxt = (f.totalDias ? f.totalDias : '') + (f.horas ? `${f.totalDias ? ' · ' : ''}${String(f.horas).replace('.', ',')} h` : '') || '—';
+    return `<tr id="fila-res-${rid}">
+      <td class="wrap-ok" style="min-width:150px;"><div style="font-size:14.5px;font-weight:700;">${f.t.nombre}</div><div class="tf-rut">${f.rut}</div></td>
+      <td class="wrap-ok" style="font-size:13.5px;min-width:110px;">${ep?.razon_social || ep?.nombre || '—'}</td>
+      <td>${pend}</td>
+      <td class="wrap-ok">${reg}</td>
+      <td style="text-align:center;font-size:14.5px;">${diasTxt}</td>
+      <td style="white-space:nowrap;"><button class="btn btn-secondary btn-sm" onclick="toggleDetalleNovedad('${f.rut}')"><i class="ti ti-chevron-${abierto ? 'up' : 'down'}"></i> ${abierto ? 'Cerrar' : 'Revisar'}</button></td>
     </tr>
-    <tr id="detalle-${f.rut.replace(/\W/g,'')}" style="display:none;">
-      <td colspan="6" style="padding:0;background:var(--gris-bg);">
-        <div style="padding:14px 20px;">
-          ${_htmlDetalleNovedad(f)}
-        </div>
-      </td>
-    </tr>`;
+    <tr id="detalle-${rid}" style="display:${abierto ? '' : 'none'};"><td colspan="6" style="padding:0;background:var(--gris-bg);"><div style="padding:12px 18px;">${_htmlDetalleNovedad(f)}</div></td></tr>`;
   }).join('');
-
-  _reabrirDetalleSiCorresponde();
 }
 
 let _detalleAbiertoRut = null;
-
 function toggleDetalleNovedad(rut){
-  const rid  = rut.replace(/\W/g,'');
-  const fila = document.getElementById(`detalle-${rid}`);
-  const btn  = document.querySelector(`#fila-res-${rid} button i`);
-  if(!fila) return;
-  const abierto = fila.style.display !== 'none';
-  fila.style.display = abierto ? 'none' : 'table-row';
-  if(btn) btn.className = abierto ? 'ti ti-chevron-down' : 'ti ti-chevron-up';
-  _detalleAbiertoRut = abierto ? null : rut;
-}
-
-function _reabrirDetalleSiCorresponde(){
-  if(!_detalleAbiertoRut) return;
-  const rid  = _detalleAbiertoRut.replace(/\W/g,'');
-  const fila = document.getElementById(`detalle-${rid}`);
-  const btn  = document.querySelector(`#fila-res-${rid} button i`);
-  if(!fila) return;
-  fila.style.display = 'table-row';
-  if(btn) btn.className = 'ti ti-chevron-up';
-}
-
-/* Set de "días sin clasificar" con el mini-formulario inline abierto —
-   clave: `${rut}|${fecha}`. Mismo criterio que _filasEditandoAsist en
-   asistencia.js para persistir el estado abierto entre re-renders. */
-let _pendientesEditandoGL = new Set();
-
-function toggleClasificarInline(rut, fecha){
-  const clave = `${rut}|${fecha}`;
-  if(_pendientesEditandoGL.has(clave)) _pendientesEditandoGL.delete(clave);
-  else _pendientesEditandoGL.add(clave);
+  _detalleAbiertoRut = _detalleAbiertoRut === rut ? null : rut;
   renderNovedades();
 }
-
-function guardarNovedadInline(rut, fecha){
-  const clave = `${rut}|${fecha}`;
-  const rid   = clave.replace(/\W/g,'_');
-  const tipo  = document.getElementById(`inline-tipo-${rid}`)?.value;
-  const fin   = document.getElementById(`inline-fin-${rid}`)?.value || fecha;
-  const obs   = document.getElementById(`inline-obs-${rid}`)?.value || '';
-
-  if(!tipo){ toast('⚠️ Selecciona el motivo de la ausencia','error'); return; }
-  if(fin < fecha){ toast('⚠️ La fecha término no puede ser anterior a la fecha de inicio','error'); return; }
-
-  const ok = _guardarNovedadCore({ rut, tipo, inicio: fecha, fin, obs });
-  if(!ok) return;
-
-  toast('✅ Novedad registrada','exito');
-  _pendientesEditandoGL.delete(clave);
-  renderNovedades();
-  _renderKPIsGL();
-}
+function _reabrirDetalleSiCorresponde(){ /* el detalle abierto se conserva al volver a dibujar */ }
 
 function _htmlDetalleNovedad(f){
-  // Set de fechas sin clasificar de este trabajador, para detectar rachas
-  // consecutivas (ej. una licencia de 5 días que generó 5 "sin clasificar"
-  // seguidos) y sugerir la fecha término automáticamente al registrar.
-  const sinClasifSet = new Set(f.sinClasif.map(a => a.fecha));
-  // Una sola lista ordenada por fecha. Los "sin clasificar" se listan uno
-  // por uno (cada día es una clasificación pendiente independiente). Las
-  // novedades YA REGISTRADAS se muestran como UNA fila por registro —no una
-  // por día— con un badge de cantidad de días, para no repetir los botones
-  // Aprobar/Eliminar por cada día de una misma licencia/permiso.
-  const combinado = [
-    ...f.sinClasif.map(a => ({ orden: a.fecha, tipoFila: 'pendiente', a })),
-    ...f.novsRut.map(n   => ({ orden: n.fecha_inicio, tipoFila: 'novedad', n })),
-  ].sort((x,y) => x.orden.localeCompare(y.orden));
+  const rachas = _rachasSinClasificar(f.rut, f.sinClasif);
+  const filas = [
+    ...rachas.map(r => ({ orden: r.desde, html: `<div class="aus-det-fila">
+        <span>${r.desde === r.hasta ? _fmtFecha(r.desde) : `${_fmtFecha(r.desde).slice(0, 5)} al ${_fmtFecha(r.hasta)}`}</span>
+        <span class="badge badge-amarillo" style="width:max-content;">⚠️ ${r.n > 1 ? r.n + ' días seguidos' : 'Sin clasificar'}</span>
+        <span style="color:var(--texto2);">Sin marca en Asistencia</span>
+        <button class="btn btn-primary btn-sm" onclick="abrirModalAusencia('${f.rut}', '', '${r.desde}', '${r.hasta}')"><i class="ti ti-tag"></i> ${r.n > 1 ? `Clasificar los ${r.n}` : 'Clasificar'}</button>
+      </div>` })),
+    ...f.novsRut.map(n => {
+      const rango = n.tipo === 'permiso_horas' ? `${_fmtFecha(n.fecha_inicio)} · ${n.hora_desde || ''}–${n.hora_hasta || ''}`
+        : (n.fecha_fin && n.fecha_fin !== n.fecha_inicio ? `${_fmtFecha(n.fecha_inicio).slice(0, 5)} al ${_fmtFecha(n.fecha_fin)}` : _fmtFecha(n.fecha_inicio));
+      const cant = n.tipo === 'permiso_horas' ? `${String(n.horas || 0).replace('.', ',')} h` : `${n.dias || 1} día${(n.dias || 1) > 1 ? 's' : ''}`;
+      const extra = [n.licencia_numero ? `N° ${n.licencia_numero}` : '', n.licencia_tipo ? _LIC_TIPOS[n.licencia_tipo] || n.licencia_tipo : '', n.observacion || ''].filter(Boolean).join(' · ');
+      return { orden: n.fecha_inicio, html: `<div class="aus-det-fila">
+        <span>${rango}</span>
+        <span>${_badgeNovedad(n.tipo, n)} <span class="badge badge-gris">${cant}</span></span>
+        <span style="color:var(--texto2);">${extra || '—'}</span>
+        <button class="btn btn-danger btn-sm" onclick="eliminarNovedad('${n.id}')" title="Eliminar"><i class="ti ti-trash"></i></button>
+      </div>` };
+    }),
+  ].sort((a, b) => a.orden.localeCompare(b.orden));
+  if(!filas.length) return '<div style="color:var(--texto3);font-size:14.5px;padding:6px 0;">Sin movimientos este mes</div>';
+  return filas.map(x => x.html).join('') + (rachas.some(r => r.n > 1) ? '<div class="tf-rut" style="padding-top:6px;">Los días seguidos se agrupan en una fila: se clasifican de una vez (ej. una licencia).</div>' : '');
+}
 
-  if(!combinado.length){
-    return '<div style="max-width:900px;"><div style="color:var(--texto3);font-size:14.5px;padding:8px 0;">Sin movimientos este período</div></div>';
-  }
-
-  const filasHtml = combinado.map(item => {
-    if(item.tipoFila === 'pendiente'){
-      const a     = item.a;
-      const clave = `${a.rut}|${a.fecha}`;
-      const rid   = clave.replace(/\W/g,'_');
-      const editando = _pendientesEditandoGL.has(clave);
-
-      // Sugerir fecha término = último día de la racha consecutiva sin
-      // clasificar a partir de este día (ej. si el 10,11,12 están sin
-      // clasificar seguidos, al abrir el 10 sugiere el 12 como término).
-      let finSugerido = a.fecha;
-      let siguiente   = _sumarDiaISO(finSugerido);
-      while(sinClasifSet.has(siguiente)){
-        finSugerido = siguiente;
-        siguiente   = _sumarDiaISO(siguiente);
-      }
-
-      return `<div style="border-bottom:1px solid var(--borde);">
-        <div style="display:flex;align-items:center;gap:10px;padding:7px 0;">
-          <span style="font-size:13.5px;color:var(--texto2);min-width:90px;">${_fmtFecha(a.fecha)}</span>
-          <span class="badge badge-amarillo">⚠️ Sin clasificar</span>
-          <span style="font-size:13.5px;color:var(--texto3);flex:1;">Detectada desde Asistencia</span>
-          <button class="btn btn-secondary btn-sm" onclick="toggleClasificarInline('${a.rut}','${a.fecha}')">
-            <i class="ti ti-tag"></i> ${editando ? 'Cancelar' : 'Registrar'}
-          </button>
-        </div>
-        ${editando ? `
-        <div style="padding:0 0 12px;">
-          <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:6px;">
-            <div class="form-group" style="margin:0;min-width:180px;">
-              <label>Motivo de la Ausencia</label>
-              <select id="inline-tipo-${rid}">
-                <option value="">— Seleccionar —</option>
-                <option value="licencia_medica">🏥 Licencia Médica</option>
-                <option value="permiso_goce">✅ Permiso con goce de sueldo</option>
-                <option value="permiso_sin_goce">⚠️ Permiso sin goce de sueldo</option>
-                <option value="vacaciones">🏖️ Vacaciones</option>
-                <option value="ausencia_injustificada">❌ Ausencia injustificada</option>
-              </select>
-            </div>
-            <div class="form-group" style="margin:0;">
-              <label>Desde</label>
-              <input type="date" value="${a.fecha}" disabled style="background:var(--gris-bg);color:var(--texto2);">
-            </div>
-            <div class="form-group" style="margin:0;">
-              <label>Hasta</label>
-              <input type="date" id="inline-fin-${rid}" value="${finSugerido}" min="${a.fecha}">
-            </div>
-            <div class="form-group" style="margin:0;flex:1;min-width:200px;">
-              <label>Observación</label>
-              <input type="text" id="inline-obs-${rid}" placeholder="Ej: Certificado N° 1234">
-            </div>
-            <button class="btn btn-primary btn-sm" onclick="guardarNovedadInline('${a.rut}','${a.fecha}')">
-              <i class="ti ti-check"></i> Guardar
-            </button>
-          </div>
-          ${finSugerido !== a.fecha ? `<div style="font-size:13px;color:var(--texto3);"><i class="ti ti-info-circle"></i> Se detectaron días consecutivos sin clasificar — se precargó el rango completo, ajústalo si hace falta.</div>` : ''}
-        </div>` : ''}
-      </div>`;
-    }
-    const n = item.n;
-    const rango = n.fecha_fin && n.fecha_fin !== n.fecha_inicio
-      ? `${_fmtFecha(n.fecha_inicio)} → ${_fmtFecha(n.fecha_fin)}`
-      : _fmtFecha(n.fecha_inicio);
-    return `<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--borde);">
-      <span style="font-size:13.5px;color:var(--texto2);min-width:150px;">${rango}</span>
-      <span class="badge badge-gris">${n.dias||1} día${(n.dias||1)>1?'s':''}</span>
-      ${_badgeNovedad(n.tipo)}
-      <span style="font-size:13.5px;color:var(--texto2);flex:1;">${n.observacion||'—'}</span>
-      <button class="btn btn-danger btn-sm" onclick="eliminarNovedad('${n.id}')"><i class="ti ti-trash"></i></button>
-    </div>`;
-  }).join('');
-
-  return `<div style="max-width:900px;">${filasHtml}</div>`;
+/* Aviso: días sin marcas de toda la mandante (se resuelven en la Planilla) */
+function _avisoPlanillaAusencias(periodo){
+  const cont = document.getElementById('aus-aviso-planilla');
+  if(!cont) return;
+  if(typeof diasSinMarcacionPendientes !== 'function'){ cont.innerHTML = ''; return; }
+  const items = [];
+  (empresas || []).forEach(e => {
+    const dias = diasSinMarcacionPendientes(e.id || e.rut, periodo) || [];
+    if(dias.length) items.push(`${e.nombre} (${dias.map(d => _fmtFecha(d).slice(0, 5)).join(', ')})`);
+  });
+  cont.innerHTML = items.length ? `<div class="aus-aviso"><span>📅 <strong>Días sin marcas de toda la mandante:</strong> ${items.join(' · ')}. Se resuelven en la Planilla del mes y <strong>no aparecen aquí como falta</strong>.</span>
+    <button type="button" class="ce-limpiar" onclick="irA('asistencia');setTimeout(()=>{switchTabAsistencia('planilla');},150);">Ir a la Planilla</button></div>` : '';
 }
 
 /* Determina si el trabajador tiene una marcación REAL de asistencia
@@ -558,6 +544,15 @@ function _leerAusenciasAsistencia(periodo, ruts){
     ruts.forEach(rut => {
       const rango = rangoPorRut[rut];
       if(fecha < rango.inicio || fecha > rango.fin) return; // fuera del rango real del contrato
+      // ✅ dic 2026 — misma regla que la Planilla y la liquidación: si nadie
+      // de SU mandante marcó ese día, no se asume falta (se resuelve en la
+      // Planilla: faena suspendida / todos faltaron).
+      const tM = trabajadores.find(x => x.rut === rut);
+      const mandanteT = typeof _mandanteTrabEnFecha === 'function' ? _mandanteTrabEnFecha(tM, fecha) : (tM?.mandante_id || '');
+      if(mandanteT && typeof _mandanteDeMarca === 'function' && !data.some(m => _mandanteDeMarca(m) === mandanteT)){
+        const resDia = typeof _resolucionDiaSinMarca === 'function' ? _resolucionDiaSinMarca(mandanteT, fecha) : null;
+        if(resDia !== 'falta') return;
+      }
       const marcacion = data.find(x => x.rut === rut);
       // ✅ Paso 2c — jornada del trabajador + feriados (antes: siempre
       // lunes a viernes, sin feriados). Misma regla que la liquidación.
@@ -569,61 +564,218 @@ function _leerAusenciasAsistencia(periodo, ruts){
   return ausencias;
 }
 
-function clasificarAusencia(rut, fecha){
+/* ── Ventana "Registrar ausencia" ─────────────────────────── */
+const _LIC_TIPOS = {
+  comun:       'Enfermedad o accidente común',
+  laboral:     'Accidente del trabajo o enfermedad profesional',
+  maternal:    'Maternal (pre y posnatal)',
+  hijo_menor:  'Enfermedad grave de hijo menor de 1 año',
+  otra:        'Otra',
+};
+/* Permisos legales pagados (Código del Trabajo). modo: corridos | habiles66 (lunes a sábado sin
+   feriados, Art. 66) | jornada (días de su jornada, continuos). */
+const _PERMISOS_LEGALES = {
+  fall_hijo:      { label:'Fallecimiento de un hijo',                    dias:10, modo:'corridos',  ley:'Art. 66 — 10 días corridos' },
+  fall_conyuge:   { label:'Fallecimiento de cónyuge o conviviente civil', dias:7,  modo:'corridos',  ley:'Art. 66 — 7 días corridos' },
+  fall_gestacion: { label:'Fallecimiento de hijo en gestación',          dias:7,  modo:'habiles66', ley:'Art. 66 — 7 días hábiles' },
+  fall_padres:    { label:'Fallecimiento de padre, madre o hermano(a)',   dias:4,  modo:'habiles66', ley:'Art. 66 — 4 días hábiles (lunes a sábado)' },
+  nacimiento:     { label:'Nacimiento de un hijo (padre)',               dias:5,  modo:'jornada',   ley:'Art. 195 — 5 días' },
+  matrimonio:     { label:'Matrimonio o Acuerdo de Unión Civil',         dias:5,  modo:'jornada',   ley:'Art. 207 bis — 5 días hábiles continuos' },
+};
+const _MOTIVOS_AUSENCIA = [
+  ['licencia_medica', 'Licencia médica'],
+  ['permiso_goce', 'Permiso con goce de sueldo'],
+  ['permiso_sin_goce', 'Permiso sin goce de sueldo'],
+  ['permiso_legal', 'Permiso legal (fallecimiento, nacimiento, matrimonio)'],
+  ['permiso_horas', 'Permiso por horas'],
+  ['vacaciones', 'Vacaciones'],
+  ['ausencia_injustificada', 'Falta injustificada'],
+];
+
+/* Fecha de término de un permiso legal desde la fecha de inicio */
+function _finPermisoLegal(rut, desde, clave){
+  const p = _PERMISOS_LEGALES[clave];
+  if(!p || !desde) return desde;
+  if(p.modo === 'corridos') return _sumarDiasISO(desde, p.dias - 1);
+  let d = desde, n = 0, fin = desde, guard = 0;
+  while(n < p.dias && guard++ < 60){
+    const ok = p.modo === 'habiles66'
+      ? (_diaSemanaISO(d) !== 0 && !(typeof esFeriado === 'function' && esFeriado(d)))
+      : (typeof _esDiaLaboral === 'function' ? _esDiaLaboral(rut, d) : _diaSemanaISO(d) % 6 !== 0);
+    if(ok){ n++; fin = d; }
+    d = _sumarDiasISO(d, 1);
+  }
+  return fin;
+}
+
+function abrirModalAusencia(rut, motivo, desde, hasta){
+  const modal = document.getElementById('modal-ausencia');
+  const cuerpo = document.getElementById('aus-modal-cuerpo');
+  if(!modal || !cuerpo) return;
+  const t = rut ? trabajadores.find(x => x.rut === rut) : null;
+  cuerpo.innerHTML = `
+    <div class="f-group" style="position:relative;"><label class="form-label">Trabajador *</label>
+      <input class="f-input" id="aus-m-buscar" placeholder="Busca por nombre o RUT…" autocomplete="off" value="${t ? `${t.nombre} · ${t.rut}` : ''}" oninput="_ausModalBuscar()">
+      <input type="hidden" id="aus-m-rut" value="${t ? t.rut : ''}">
+      <div id="aus-m-lista" class="aus-m-lista" style="display:none;"></div></div>
+    <div class="f-group" style="margin-top:10px;"><label class="form-label">Motivo *</label>
+      <select class="f-input" id="aus-m-motivo" onchange="_ausModalCampos()"><option value="">— Seleccionar —</option>
+        ${_MOTIVOS_AUSENCIA.map(([v, l]) => `<option value="${v}"${v === motivo ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div id="aus-m-campos"></div>
+    <div class="f-group" style="margin-top:10px;"><label class="form-label">Observación</label>
+      <input class="f-input" id="aus-m-obs" maxlength="160" placeholder="Opcional"></div>
+    <div id="aus-m-resumen" class="tf-rut" style="margin-top:8px;"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+      <button class="btn btn-secondary" onclick="cerrarModalAusencia()">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarAusenciaModal()"><i class="ti ti-check"></i> Guardar</button></div>`;
+  cuerpo.dataset.desde = desde || '';
+  cuerpo.dataset.hasta = hasta || desde || '';
+  modal.style.display = 'flex';
+  _ausModalCampos();
+  if(!t) setTimeout(() => document.getElementById('aus-m-buscar')?.focus(), 50);
+}
+function cerrarModalAusencia(){ const m = document.getElementById('modal-ausencia'); if(m) m.style.display = 'none'; }
+
+function _ausModalBuscar(){
+  const q = _normBusqTrab(document.getElementById('aus-m-buscar').value), qRut = q.replace(/[.\-\s]/g, '');
+  document.getElementById('aus-m-rut').value = '';
+  const lista = document.getElementById('aus-m-lista');
+  if(!q){ lista.style.display = 'none'; return; }
+  const ruts = new Set(_rutsConContratoEnMes(_ausPeriodo(), ''));
+  const res = (trabajadores || []).filter(t => (ruts.has(t.rut) || t.estado === 'activo')
+    && (_normBusqTrab(t.nombre).includes(q) || (/^[0-9k]+$/.test(qRut) && String(t.rut).replace(/[.\-\s]/g, '').toLowerCase().includes(qRut)))).slice(0, 8);
+  lista.innerHTML = res.length ? res.map(t => `<div class="aus-m-op" onclick="_ausModalElegir('${t.rut}')">${t.nombre} <span class="tf-rut" style="display:inline;">· ${t.rut}</span></div>`).join('') : '<div class="aus-m-op" style="color:var(--texto3);cursor:default;">Sin resultados</div>';
+  lista.style.display = 'block';
+}
+function _ausModalElegir(rut){
   const t = trabajadores.find(x => x.rut === rut);
-  toggleFormNovedad(true); // fuerza apertura + repuebla empresas + resetea buscador
-  const empresaId = t?.empresa_propia_id || '';
-  const selEmpresa = document.getElementById('gl-nov-reg-empresa');
-  if(selEmpresa && empresaId) selEmpresa.value = empresaId;
-  if(t){
-    document.getElementById('gl-nov-reg-trabajador').value = rut;
-    document.getElementById('gl-nov-reg-trabajador-input').value = `${t.nombre} · ${t.rut}`;
-  }
-  document.getElementById('gl-nov-tipo').value = '';
-  document.getElementById('gl-nov-fecha-inicio').value = fecha;
-  document.getElementById('gl-nov-fecha-fin').value = fecha;
+  document.getElementById('aus-m-rut').value = rut;
+  document.getElementById('aus-m-buscar').value = `${t.nombre} · ${t.rut}`;
+  document.getElementById('aus-m-lista').style.display = 'none';
+  _ausModalCampos();
 }
 
-function toggleFormNovedad(forzar){
-  const wrap = document.getElementById('gl-nov-form-wrap');
-  const abrir = forzar === true ? true : (forzar === false ? false : wrap.style.display === 'none');
-  wrap.style.display = abrir ? 'block' : 'none';
-  if(abrir){
-    _poblarEmpresasGL();
-    _buscadoresGL['nov-reg']?.reset();
+function _ausModalCampos(){
+  const cuerpo = document.getElementById('aus-modal-cuerpo');
+  const motivo = document.getElementById('aus-m-motivo')?.value || '';
+  const cont = document.getElementById('aus-m-campos');
+  const desde = document.getElementById('aus-m-desde')?.value || cuerpo.dataset.desde || '';
+  const hasta = document.getElementById('aus-m-hasta')?.value || cuerpo.dataset.hasta || desde;
+  const fechas = (lbl1, lbl2) => `<div class="aus-m-g2"><div class="f-group"><label class="form-label">${lbl1} *</label><input type="date" class="f-input" id="aus-m-desde" value="${desde}" onchange="_ausModalResumen(true)"></div>
+    <div class="f-group"><label class="form-label">${lbl2} *</label><input type="date" class="f-input" id="aus-m-hasta" value="${hasta}" onchange="_ausModalResumen()"></div></div>`;
+  let html = '';
+  if(motivo === 'licencia_medica'){
+    html = fechas('Desde', 'Hasta') + `<div class="aus-m-g2"><div class="f-group"><label class="form-label">N° de licencia</label><input class="f-input" id="aus-m-lic-num" maxlength="20" placeholder="Ej: 3-4567890"></div>
+      <div class="f-group"><label class="form-label">Tipo de licencia</label><select class="f-input" id="aus-m-lic-tipo"><option value="">— Seleccionar —</option>${Object.entries(_LIC_TIPOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div></div>`;
+  } else if(motivo === 'permiso_legal'){
+    html = `<div class="f-group" style="margin-top:10px;"><label class="form-label">Tipo de permiso legal *</label><select class="f-input" id="aus-m-legal" onchange="_ausModalResumen(true)"><option value="">— Seleccionar —</option>
+      ${Object.entries(_PERMISOS_LEGALES).map(([k, p]) => `<option value="${k}">${p.label}</option>`).join('')}</select></div>` + fechas('Desde', 'Hasta');
+  } else if(motivo === 'permiso_horas'){
+    html = `<div class="aus-m-g2"><div class="f-group"><label class="form-label">Fecha *</label><input type="date" class="f-input" id="aus-m-desde" value="${desde}" onchange="_ausModalResumen()"></div>
+      <div class="f-group"><label class="form-label">¿Con goce de sueldo? *</label><select class="f-input" id="aus-m-goce" onchange="_ausModalResumen()"><option value="si">Con goce (se paga)</option><option value="no">Sin goce (se descuentan las horas)</option></select></div></div>
+      <div class="aus-m-g2"><div class="f-group"><label class="form-label">Desde *</label><input type="time" class="f-input" id="aus-m-hdesde" onchange="_ausModalResumen()"></div>
+      <div class="f-group"><label class="form-label">Hasta *</label><input type="time" class="f-input" id="aus-m-hhasta" onchange="_ausModalResumen()"></div></div>`;
+  } else if(motivo){
+    html = fechas('Desde', 'Hasta');
   }
-  return abrir;
+  cont.innerHTML = html;
+  // Permiso por horas: si ese día tiene marca, propone el resto de la jornada
+  if(motivo === 'permiso_horas') _ausPropuestaHoras();
+  _ausModalResumen();
+}
+function _ausPropuestaHoras(){
+  const rut = document.getElementById('aus-m-rut')?.value, fecha = document.getElementById('aus-m-desde')?.value;
+  if(!rut || !fecha) return;
+  const reg = Datos.leer('asistencia_' + fecha, []).find(x => x.rut === rut);
+  const hor = typeof _horarioContratoDia === 'function' ? _horarioContratoDia(rut, fecha) : null;
+  const hd = document.getElementById('aus-m-hdesde'), hh = document.getElementById('aus-m-hhasta');
+  if(reg?.hora_salida && hor?.fin && reg.hora_salida < hor.fin && hd && !hd.value){ hd.value = reg.hora_salida; hh.value = hor.fin; }
+}
+function _ausModalResumen(recalcFin){
+  const motivo = document.getElementById('aus-m-motivo')?.value || '';
+  const rut = document.getElementById('aus-m-rut')?.value || '';
+  const res = document.getElementById('aus-m-resumen');
+  const dEl = document.getElementById('aus-m-desde'), hEl = document.getElementById('aus-m-hasta');
+  if(motivo === 'permiso_legal'){
+    const clave = document.getElementById('aus-m-legal')?.value;
+    if(clave && dEl?.value && (recalcFin || !hEl.value)) hEl.value = _finPermisoLegal(rut, dEl.value, clave);
+    if(res) res.textContent = clave ? `${_PERMISOS_LEGALES[clave].ley} · con goce (lo paga el empleador). Fecha de término calculada según la ley; ajústala si corresponde.` : '';
+    return;
+  }
+  if(motivo === 'permiso_horas'){
+    if(!document.getElementById('aus-m-hdesde')?.value) _ausPropuestaHoras();
+    const h1 = document.getElementById('aus-m-hdesde')?.value, h2 = document.getElementById('aus-m-hhasta')?.value;
+    const horas = h1 && h2 && h2 > h1 ? Math.round(((+h2.slice(0, 2) * 60 + +h2.slice(3)) - (+h1.slice(0, 2) * 60 + +h1.slice(3))) / 6) / 10 : 0;
+    const goce = document.getElementById('aus-m-goce')?.value === 'si';
+    const reg = rut && dEl?.value ? Datos.leer('asistencia_' + dEl.value, []).find(x => x.rut === rut) : null;
+    if(res) res.textContent = (horas ? `${String(horas).replace('.', ',')} h · ${goce ? 'se pagan' : 'se descuentan en la liquidación'}` : '')
+      + (reg ? ` · ese día tiene marca ${reg.hora_entrada}–${reg.hora_salida || '…'}` : '');
+    return;
+  }
+  if(hEl && dEl && dEl.value && (!hEl.value || hEl.value < dEl.value)) hEl.value = dEl.value;
+  if(!res) return;
+  if(dEl?.value && hEl?.value){
+    const n = _calcDias(dEl.value, hEl.value);
+    const txt = { licencia_medica: `${n} día${n !== 1 ? 's' : ''} corridos · no se pagan (subsidio aparte)`,
+      permiso_goce: `${n} día${n !== 1 ? 's' : ''} · se pagan`,
+      permiso_sin_goce: 'se descuentan los días de su jornada',
+      ausencia_injustificada: 'se descuentan los días de su jornada',
+      vacaciones: 'se cuentan días hábiles; se pagan' }[motivo] || '';
+    res.textContent = txt;
+  } else res.textContent = '';
 }
 
-function guardarNovedad(){
-  if(_guardandoGL) return;
-  const empresa  = document.getElementById('gl-nov-reg-empresa')?.value;
-  const rut      = document.getElementById('gl-nov-reg-trabajador')?.value;
-  const tipo     = document.getElementById('gl-nov-tipo')?.value;
-  const inicio   = document.getElementById('gl-nov-fecha-inicio')?.value;
-  const fin      = document.getElementById('gl-nov-fecha-fin')?.value;
-  const obs      = document.getElementById('gl-nov-obs')?.value||'';
-
-  if(!empresa){ toast('⚠️ Selecciona la empresa','error'); return; }
-  if(!rut || !tipo || !inicio){ toast('⚠️ Completa trabajador, tipo y fecha inicio','error'); return; }
-
-  const ok = _guardarNovedadCore({ rut, tipo, inicio, fin, obs });
+function guardarAusenciaModal(){
+  const rut = document.getElementById('aus-m-rut')?.value;
+  const motivo = document.getElementById('aus-m-motivo')?.value;
+  const obs = (document.getElementById('aus-m-obs')?.value || '').trim();
+  if(!rut){ toast('⚠️ Busca y elige al trabajador', 'error'); return; }
+  if(!motivo){ toast('⚠️ Elige el motivo', 'error'); return; }
+  const desde = document.getElementById('aus-m-desde')?.value;
+  if(!desde){ toast('⚠️ Ingresa la fecha', 'error'); return; }
+  let datos = { rut, tipo: motivo, inicio: desde, fin: document.getElementById('aus-m-hasta')?.value || desde, obs };
+  if(motivo === 'licencia_medica'){
+    datos.extra = { licencia_numero: (document.getElementById('aus-m-lic-num')?.value || '').trim(), licencia_tipo: document.getElementById('aus-m-lic-tipo')?.value || '' };
+  }
+  if(motivo === 'permiso_legal'){
+    const clave = document.getElementById('aus-m-legal')?.value;
+    if(!clave){ toast('⚠️ Elige el tipo de permiso legal', 'error'); return; }
+    datos.tipo = 'permiso_goce';
+    datos.extra = { permiso_legal: clave };
+  }
+  if(motivo === 'permiso_horas'){
+    const h1 = document.getElementById('aus-m-hdesde')?.value, h2 = document.getElementById('aus-m-hhasta')?.value;
+    if(!h1 || !h2 || h2 <= h1){ toast('⚠️ Ingresa el horario del permiso (desde y hasta)', 'error'); return; }
+    const horas = Math.round(((+h2.slice(0, 2) * 60 + +h2.slice(3)) - (+h1.slice(0, 2) * 60 + +h1.slice(3))) / 6) / 10;
+    datos.fin = desde;
+    datos.extra = { horas, goce: document.getElementById('aus-m-goce')?.value === 'si', hora_desde: h1, hora_hasta: h2 };
+  }
+  if(datos.fin < datos.inicio){ toast('⚠️ La fecha de término no puede ser anterior al inicio', 'error'); return; }
+  const ok = _guardarNovedadCore(datos);
   if(!ok) return;
-
-  toast('✅ Novedad registrada','exito');
-  _resetForm('form-novedad');
-  _buscadoresGL['nov-reg']?.reset();
-  document.getElementById('gl-nov-form-wrap').style.display = 'none';
-  renderNovedades();
-  _renderKPIsGL();
+  toast('✅ Ausencia registrada', 'exito');
+  cerrarModalAusencia();
+  _detalleAbiertoRut = rut;
+  renderNovedades(); _renderKPIsGL();
+  if(typeof renderVacaciones === 'function' && document.getElementById('panel-rem-vacaciones')?.style.display !== 'none') renderVacaciones();
 }
+
+/* Entrada desde otros módulos (Alertas, Planilla, Liquidaciones) */
+function clasificarAusencia(rut, fecha){
+  if(fecha){ const el = document.getElementById('gl-nov-rev-mes'); if(el) el.value = fecha.slice(0, 7); }
+  _detalleAbiertoRut = rut;
+  if(typeof switchTabAusencias === 'function') switchTabAusencias('gl-novedades');
+  abrirModalAusencia(rut, '', fecha, fecha);
+}
+function toggleFormNovedad(){ abrirModalAusencia(); }
+function guardarNovedad(){ guardarAusenciaModal(); }
 
 /* Núcleo de guardado de una novedad — comparte validaciones y persistencia
    entre el formulario de arriba (Registrar Ausencia) y el mini-formulario
    inline de "Clasificar" dentro del detalle (misma lógica, dos entradas
    distintas). Devuelve true/false según si guardó o no; el llamador
    decide qué hacer con el resultado (toast, cerrar formulario, etc.). */
-function _guardarNovedadCore({ rut, tipo, inicio, fin, obs }){
+function _guardarNovedadCore({ rut, tipo, inicio, fin, obs, extra }){
   if(_guardandoGL) return false;
 
   // ✅ Paso 4 (A3) — el motivo "Otro" se eliminó: pagaba el día completo
@@ -641,7 +793,8 @@ function _guardarNovedadCore({ rut, tipo, inicio, fin, obs }){
   // marcación real (hora_entrada) en algún día del rango, no se permite
   // registrar una ausencia ahí: el dato objetivo de Asistencia prevalece
   // sobre un registro manual que lo contradice.
-  const conflictos = _diasConAsistenciaEnRango(rut, inicio, fin || inicio);
+  // El permiso por horas es justamente para un día con marca parcial.
+  const conflictos = tipo === 'permiso_horas' ? [] : _diasConAsistenciaEnRango(rut, inicio, fin || inicio);
   if(conflictos.length){
     const t = trabajadores.find(x => x.rut === rut);
     toast(`⚠️ ${t?.nombre||'El trabajador'} ya tiene asistencia marcada el ${_fmtFecha(conflictos[0])}${conflictos.length>1?` (y ${conflictos.length-1} día(s) más)`:''} — no se puede registrar una ausencia en un día con asistencia confirmada`, 'error');
@@ -663,6 +816,7 @@ function _guardarNovedadCore({ rut, tipo, inicio, fin, obs }){
   }
 
   let dias = fin ? _calcDias(inicio, fin) : 1;
+  if(tipo === 'permiso_horas') dias = 0;
   // ✅ Paso 2c — falta injustificada: solo días de la jornada. Si el rango
   // no tiene ninguno (ej. un domingo para alguien de lunes a viernes, o
   // un feriado), no hay falta que registrar.
@@ -718,6 +872,7 @@ function _guardarNovedadCore({ rut, tipo, inicio, fin, obs }){
     aprobado:        true,
     registrado_por:  sesionActiva?.usuario||'admin',
     fecha_registro:  hoyISO(),
+    ...(extra || {}),
   };
 
   novedades.push(nov);
@@ -730,7 +885,7 @@ function _guardarNovedadCore({ rut, tipo, inicio, fin, obs }){
     subtipo: tipo,
     fecha_firma: inicio,
     ref_id: nov.id, // ✅ Paso 5 (A4) — un documento por novedad
-    descripcion: `${_labelNovedad(tipo)} — ${_fmtFecha(inicio)}${fin&&fin!==inicio?' al '+_fmtFecha(fin):''}`,
+    descripcion: `${_labelNovedad(tipo, nov)} — ${_fmtFecha(inicio)}${fin&&fin!==inicio?' al '+_fmtFecha(fin):''}${tipo==='permiso_horas'?` (${nov.hora_desde}–${nov.hora_hasta}, ${nov.horas} h)`:''}`,
   });
 
   _guardandoGL = false;
@@ -765,26 +920,29 @@ function limpiarFiltroTrabajadorNov(){
   _renderKPIsGL();
 }
 
-function _badgeNovedad(tipo){
+function _badgeNovedad(tipo, n){
+  if(tipo === 'permiso_goce' && n?.permiso_legal) return `<span class="badge badge-verde" style="white-space:nowrap;" title="${(_PERMISOS_LEGALES[n.permiso_legal]?.label || '').replace(/"/g, '&quot;')}">⚖️ Permiso legal</span>`;
+  if(tipo === 'permiso_horas') return `<span class="badge ${n?.goce === false ? 'badge-amarillo' : 'badge-verde'}" style="white-space:nowrap;">⏱️ Permiso ${String(n?.horas || '').replace('.', ',')} h ${n?.goce === false ? 's/goce' : 'c/goce'}</span>`;
   const map = {
     licencia_medica:       ['badge-azul',     '🏥 Lic. Médica'],
     permiso_goce:          ['badge-verde',    '✅ Permiso c/goce'],
     permiso_sin_goce:      ['badge-amarillo', '⚠️ Permiso s/goce'],
     vacaciones:            ['badge-azul',     '🏖️ Vacaciones'],
-    ausencia_injustificada:['badge-rojo',     '❌ Injustificada'],
-    // ✅ Paso 4 (A3) — "Otro" ya no se puede registrar. Los registros
-    // antiguos se muestran para reclasificar y se descuentan mientras tanto.
+    ausencia_injustificada:['badge-rojo',     '❌ Falta'],
+    // "Otro" ya no se puede registrar; los antiguos se muestran para reclasificar.
     otro:                  ['badge-rojo',     '⚠️ Otro — reclasificar'],
   };
   const [cls, lbl] = map[tipo]||['badge-gris', tipo];
-  return `<span class="badge ${cls}">${lbl}</span>`;
+  return `<span class="badge ${cls}" style="white-space:nowrap;">${lbl}</span>`;
 }
 
-function _labelNovedad(tipo){
+function _labelNovedad(tipo, n){
+  if(tipo === 'permiso_goce' && n?.permiso_legal) return 'Permiso legal — ' + (_PERMISOS_LEGALES[n.permiso_legal]?.label || '');
+  if(tipo === 'permiso_horas') return `Permiso por horas ${n?.goce === false ? 'sin goce' : 'con goce'}`;
   const map = {
     licencia_medica:'Licencia Médica', permiso_goce:'Permiso con goce',
     permiso_sin_goce:'Permiso sin goce', vacaciones:'Vacaciones',
-    ausencia_injustificada:'Ausencia injustificada', otro:'Otro (reclasificar)',
+    ausencia_injustificada:'Falta injustificada', otro:'Otro (reclasificar)',
   };
   return map[tipo]||tipo;
 }
@@ -1697,6 +1855,7 @@ function _novedadTocaPeriodo(n, periodo){
    a cada uno. */
 function _diasNovedadEnPeriodo(n, periodo){
   if(!_novedadTocaPeriodo(n, periodo)) return 0;
+  if(n.tipo === 'permiso_horas') return 0;
   const { desde, hasta } = _rangoPeriodo(periodo);
   const fin = n.fecha_fin || n.fecha_inicio;
   const desdeClip = n.fecha_inicio > desde ? n.fecha_inicio : desde;

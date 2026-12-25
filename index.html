@@ -1285,12 +1285,7 @@
           </div>
         </div>
 
-        <div class="kpi-grid" id="aus-kpis-wrap">
-          <div class="kpi azul" id="gl-kpi-goce"><div class="kpi-label">Permiso con goce</div><div class="kpi-value">0</div><div class="kpi-sub">trabajadores</div></div>
-          <div class="kpi amarillo" id="gl-kpi-singoce"><div class="kpi-label">Permiso sin goce</div><div class="kpi-value">0</div><div class="kpi-sub">trabajadores</div></div>
-          <div class="kpi verde" id="gl-kpi-licencia"><div class="kpi-label">Licencia médica</div><div class="kpi-value">0</div><div class="kpi-sub">trabajadores</div></div>
-          <div class="kpi rojo" id="gl-kpi-inasistencia"><div class="kpi-label">Inasistencia</div><div class="kpi-value">0</div><div class="kpi-sub">trabajadores</div></div>
-        </div>
+        <div class="kpi-grid" id="aus-kpis-wrap"></div>
 
         <!-- Tabs internos: Faltas y Permisos, y Vacaciones — ambos son
              "ausencias del trabajador" (Vacaciones se movió aquí desde
@@ -1302,89 +1297,37 @@
         </div>
 
         <div id="panel-gl-novedades">
-          <!-- BLOQUE 1 — Registrar -->
-          <div class="card" style="margin-bottom:14px;max-width:900px;">
-            <div class="card-title card-title-oscuro" style="justify-content:space-between;">
-              <span><i class="ti ti-plus"></i> Registrar Ausencia</span>
-              <button class="btn btn-primary btn-sm" onclick="toggleFormNovedad()"><i class="ti ti-plus"></i> Registrar Ausencia</button>
+          <div class="aus-barra">
+            <div class="plan-mes">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="moverMesAusencias(-1)" aria-label="Mes anterior">‹</button>
+              <b id="aus-mes-label">—</b>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="moverMesAusencias(1)" aria-label="Mes siguiente">›</button>
+              <input type="month" id="gl-nov-rev-mes" style="display:none;">
             </div>
-            <div id="gl-nov-form-wrap" style="display:none;background:var(--gris-bg);border-radius:var(--radius);padding:16px;">
-              <form id="form-novedad" onsubmit="event.preventDefault();guardarNovedad();">
-                <div class="form-grid" style="margin-bottom:10px;">
-                  <div class="form-group"><label>Empresa</label>
-                    <select id="gl-nov-reg-empresa"><option value="">— Seleccionar empresa —</option></select></div>
-                  <div class="form-group" style="position:relative;"><label>Trabajador</label>
-                    <input type="text" id="gl-nov-reg-trabajador-input" placeholder="Buscar por nombre o RUT..." autocomplete="off">
-                    <input type="hidden" id="gl-nov-reg-trabajador">
-                    <div id="gl-nov-reg-trabajador-dropdown" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:20;background:var(--blanco);border:1px solid var(--borde);border-radius:var(--radius);max-height:220px;overflow-y:auto;box-shadow:0 4px 12px rgba(0,0,0,0.10);"></div>
-                  </div>
-                  <div class="form-group"><label>Motivo de la Ausencia</label>
-                    <select id="gl-nov-tipo">
-                      <option value="">— Seleccionar —</option>
-                      <option value="licencia_medica">🏥 Licencia Médica</option>
-                      <option value="permiso_goce">✅ Permiso con goce de sueldo</option>
-                      <option value="permiso_sin_goce">⚠️ Permiso sin goce de sueldo</option>
-                      <option value="vacaciones">🏖️ Vacaciones</option>
-                      <option value="ausencia_injustificada">❌ Ausencia injustificada</option>
-                    </select></div>
-                  <div class="form-group"><label>Fecha inicio</label>
-                    <input type="date" id="gl-nov-fecha-inicio" class="campo-fecha"></div>
-                  <div class="form-group"><label>Fecha término</label>
-                    <input type="date" id="gl-nov-fecha-fin" class="campo-fecha"></div>
-                  <div class="form-group full"><label>Observación</label>
-                    <input type="text" id="gl-nov-obs" placeholder="Ej: Reposo médico por 3 días, certificado N° 1234"></div>
-                </div>
-                <div style="display:flex;gap:8px;">
-                  <button type="submit" class="btn btn-primary btn-sm"><i class="ti ti-check"></i> Guardar</button>
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="toggleFormNovedad()">Cancelar</button>
-                </div>
-              </form>
-            </div>
+            <button class="btn btn-primary" onclick="abrirModalAusencia()"><i class="ti ti-plus"></i> Registrar ausencia</button>
           </div>
-
-          <!-- BLOQUE 2 — Resumen (filtros + tabla, una sola card) -->
+          <div id="aus-aviso-planilla"></div>
           <div class="card">
-            <div class="card-title card-title-oscuro"><i class="ti ti-alert-circle"></i> Ausencias del período</div>
-            <div class="form-grid" style="grid-template-columns:160px 1fr 1fr 1fr;margin-bottom:14px;">
-              <div class="form-group"><label>Mes</label>
-                <input type="month" id="gl-nov-rev-mes" class="campo-fecha"></div>
-              <div class="form-group"><label>Empresa</label>
-                <select id="gl-nov-rev-empresa"><option value="">Todas las Empresas</option></select></div>
-              <div class="form-group" style="position:relative;"><label>Trabajador</label>
-                <div style="display:flex;gap:4px;">
-                  <input type="text" id="gl-nov-rev-trabajador-input" placeholder="Buscar por nombre o RUT (todos por defecto)" autocomplete="off" style="flex:1;">
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="limpiarFiltroTrabajadorNov()" title="Limpiar trabajador">✕</button>
-                </div>
-                <input type="hidden" id="gl-nov-rev-trabajador">
-                <div id="gl-nov-rev-trabajador-dropdown" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:20;background:var(--blanco);border:1px solid var(--borde);border-radius:var(--radius);max-height:220px;overflow-y:auto;box-shadow:0 4px 12px rgba(0,0,0,0.10);"></div>
+            <div class="tf-filtros">
+              <div class="tf-buscar"><i class="ti ti-search"></i><input type="text" class="f-input" id="aus-buscar" placeholder="Busca por nombre o RUT (con o sin puntos y guion)…" oninput="renderNovedades()" autocomplete="off"></div>
+              <div class="tf-fila">
+                <label class="tf-chip">Empresa: <select id="gl-nov-rev-empresa" onchange="renderNovedades();_renderKPIsGL();"><option value="">Todas</option></select></label>
+                <label class="tf-chip">Mandante: <select id="aus-mandante" onchange="renderNovedades();_renderKPIsGL();"><option value="">Todos</option></select></label>
+                <span class="tf-sep"></span>
+                <input type="hidden" id="aus-vista" value="pendientes">
+                <div class="ce-chips" id="aus-chips"></div>
+                <button type="button" class="ce-limpiar tf-limpiar" onclick="limpiarFiltrosAusencias()">Limpiar filtros</button>
               </div>
-              <div class="form-group"><label>Tipo de Ausencia</label>
-                <select id="gl-nov-rev-tipo">
-                  <option value="">Todos los tipos</option>
-                  <option value="sin_clasificar">⚠️ Sin clasificar</option>
-                  <option value="licencia_medica">🏥 Lic. Médica</option>
-                  <option value="permiso_goce">✅ Permiso c/goce</option>
-                  <option value="permiso_sin_goce">⚠️ Permiso s/goce</option>
-                  <option value="vacaciones">🏖️ Vacaciones</option>
-                  <option value="ausencia_injustificada">❌ Injustificada</option>
-                </select></div>
             </div>
+            <div class="tf-seleccion" id="aus-aviso-tarjeta" style="display:none;"></div>
             <div class="tabla-wrap">
-              <table class="tabla" style="min-width:700px;">
-                <thead><tr>
-                  <th>Trabajador</th>
-                  <th>RUT</th>
-                  <th>Estado</th>
-                  <th>Motivos</th>
-                  <th style="text-align:center;">Días</th>
-                  <th>Detalle</th>
-                </tr></thead>
+              <table class="tabla tabla-trab">
+                <thead><tr><th>Trabajador</th><th>Empresa Contratista</th><th>Sin clasificar</th><th>Registrado</th><th style="text-align:center;">Días</th><th></th></tr></thead>
                 <tbody id="tbody-novedades"></tbody>
               </table>
             </div>
           </div>
         </div>
-
         <div id="panel-rem-vacaciones" style="display:none;">
           <div class="kpi-grid" style="margin-bottom:16px;">
             <div class="kpi azul"><div class="kpi-label">Trabajadores</div><div class="kpi-value" id="vac-kpi-trab">0</div><div class="kpi-sub">activos</div></div>
@@ -1393,32 +1336,25 @@
             <div class="kpi amarillo"><div class="kpi-label">Provisión</div><div class="kpi-value" id="vac-kpi-provision" style="font-size:18px;">$0</div><div class="kpi-sub">estimada</div></div>
           </div>
 
-          <div class="card" style="margin-bottom:14px;">
-            <div style="display:flex;gap:12px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;">
-              <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;">
-                <div class="form-group" style="margin:0;">
-                  <label>Empresa propia</label>
-                  <select id="vac-empresa-selector" onchange="renderVacaciones()" style="padding:7px 10px;font-size:14.5px;">
-                    <option value="">Todas las empresas</option>
-                  </select>
-                </div>
-                <div class="form-group" style="margin:0;">
-                  <label>Buscar</label>
-                  <input type="text" id="vac-buscar" oninput="renderVacaciones()" placeholder="Nombre o RUT" style="padding:7px 10px;font-size:14.5px;">
-                </div>
-              </div>
-              <button class="btn btn-primary" onclick="exportarVacacionesExcel()" style="padding:10px 20px;font-size:14px;">
-                <i class="ti ti-table-export"></i> Exportar Excel
-              </button>
-            </div>
-          </div>
-
           <div class="card">
+            <div class="tf-cabecera">
+              <div class="card-title card-title-oscuro" style="margin:0;"><i class="ti ti-beach"></i> Saldo de vacaciones</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-secondary" onclick="abrirModalAusencia(null,'vacaciones')"><i class="ti ti-plus"></i> Registrar vacaciones</button>
+                <button class="btn btn-primary" onclick="exportarVacacionesExcel()"><i class="ti ti-download"></i> Descargar Excel</button>
+              </div>
+            </div>
+            <div class="tf-filtros">
+              <div class="tf-buscar"><i class="ti ti-search"></i><input type="text" class="f-input" id="vac-buscar" placeholder="Busca por nombre o RUT (con o sin puntos y guion)…" oninput="renderVacaciones()" autocomplete="off"></div>
+              <div class="tf-fila">
+                <label class="tf-chip">Empresa: <select id="vac-empresa-selector" onchange="renderVacaciones()"><option value="">Todas</option></select></label>
+              </div>
+            </div>
             <div class="tabla-wrap">
-              <table class="tabla">
+              <table class="tabla tabla-trab">
                 <thead><tr>
-                  <th>RUT</th><th>Nombre</th><th>Ingreso</th><th>Antigüedad</th>
-                  <th>Devengados</th><th>Tomados</th><th>Saldo</th><th></th>
+                  <th>Trabajador</th><th>Empresa Contratista</th><th>Ingreso</th><th>Antigüedad</th>
+                  <th style="text-align:center;">Devengados</th><th style="text-align:center;">Tomados</th><th style="text-align:center;">Saldo</th><th></th>
                 </tr></thead>
                 <tbody id="tbody-vacaciones"></tbody>
               </table>
@@ -2716,6 +2652,13 @@
 <!-- MODAL FAENA -->
 <!-- MODAL EMPRESA -->
 <!-- MODAL EDITAR TRABAJADOR (TR-005) — reutiliza el mismo #form-trabajador, sin duplicar campos -->
+<div id="modal-ausencia" class="modal-overlay">
+  <div style="background:#fff;border-radius:var(--radius-lg);padding:22px 24px;width:100%;max-width:600px;max-height:92vh;overflow-y:auto;box-shadow:var(--shadow-md);">
+    <div style="font-size:17px;font-weight:700;margin-bottom:12px;" id="aus-modal-titulo">Registrar ausencia</div>
+    <div id="aus-modal-cuerpo"></div>
+  </div>
+</div>
+
 <div id="modal-baja-trabajador" class="modal-overlay">
   <div style="background:#fff;border-radius:var(--radius-lg);padding:22px 24px;width:100%;max-width:520px;box-shadow:var(--shadow-md);">
     <div style="font-size:17px;font-weight:700;margin-bottom:12px;" id="baja-titulo">Dar de baja</div>
