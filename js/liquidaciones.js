@@ -635,12 +635,13 @@ function abrirRecalcularCambios(){
     <div style="font-size:16px;font-weight:700;margin-bottom:4px;">Recalcular las que cambiaron (${lista.length})</div>
     <div style="font-size:14px;color:var(--texto2);margin-bottom:10px;">${getNombreMes(periodo)} · solo estas liquidaciones; las demás no se tocan.</div>
     <table class="tabla" style="min-width:0;margin-bottom:12px;"><thead><tr><th>Trabajador</th><th style="text-align:right;">Generada</th><th style="text-align:right;">Con datos actuales</th></tr></thead><tbody>
-      ${lista.map(x => `<tr><td>${x.nombre}<div class="tf-rut">${x.rut}</div></td><td style="text-align:right;">${_fmtPesos(x.liquido - (x.diferencia || 0))}</td><td style="text-align:right;font-weight:700;">${_fmtPesos(x.liquido)}</td></tr>`).join('')}
+      ${lista.map(x => { const md = _motivoDetectado(x.rut, periodo); return `<tr><td>${x.nombre}<div class="tf-rut">${x.rut}</div>
+        <div style="font-size:12.5px;color:${md.lista.length ? 'var(--t-acento-osc, #1e5a6b)' : 'var(--t-aviso)'};margin-top:2px;">${md.lista.length ? md.lista.map(m => `<strong>${MOTIVOS_REAPERTURA[m.tipo].split(' (')[0]}:</strong> ${m.texto}`).join('<br>') : 'No se identificó el cambio: escríbelo en el detalle'}</div></td>
+        <td style="text-align:right;">${_fmtPesos(x.liquido - (x.diferencia || 0))}</td><td style="text-align:right;font-weight:700;">${_fmtPesos(x.liquido)}</td></tr>`; }).join('')}
     </tbody></table>
-    <div class="form-group"><label>Motivo</label>
-      <select id="reabrir-motivo-tipo"><option value="">— Selecciona —</option>${Object.entries(MOTIVOS_REAPERTURA).map(([k,v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
-    <div class="form-group"><label>Detalle</label>
-      <textarea id="reabrir-motivo" rows="2" placeholder="Ej.: permisos y finiquitos registrados después de generar"></textarea></div>
+    <div class="form-group"><label>Detalle (opcional)</label>
+      <textarea id="reabrir-motivo" rows="2" placeholder="Algo más que quieras dejar en el historial"></textarea>
+      <div style="font-size:12.5px;color:var(--texto3);margin-top:3px;">El motivo de cada liquidación se detectó solo y queda en su historial.</div></div>
     <div style="font-size:11.5px;color:var(--texto3);margin-bottom:12px;">Cada una conserva su folio, sube de versión y guarda la anterior en su historial. Si ya se pagaron, entrega la nueva versión a cada trabajador.</div>
     <div style="display:flex;gap:8px;justify-content:flex-end;">
       <button class="btn btn-secondary btn-sm" onclick="document.getElementById('modal-reabrir-liq').remove()">Cancelar</button>
@@ -650,16 +651,21 @@ function abrirRecalcularCambios(){
 }
 function _confirmarRecalcularCambios(){
   const periodo = document.getElementById('rep-liq-periodo')?.value || '';
-  const tipo = document.getElementById('reabrir-motivo-tipo')?.value || '';
   const texto = (document.getElementById('reabrir-motivo')?.value || '').trim();
-  if(!tipo){ toast('⚠️ Selecciona el motivo', 'error'); return; }
-  if(texto.length < 5){ toast('⚠️ Escribe el detalle de la corrección', 'error'); return; }
   if(!_verificarPreCondiciones(periodo)) return;
   const ruts = (liquidaciones_guardadas || []).filter(l => l.periodo === periodo).map(l => l.rut)
     .filter(rut => !(typeof esMesCerrado === 'function' && esMesCerrado(periodo, _empresaDelPeriodo(rut, periodo))))
     .filter(rut => _estadoLiquidacion(rut, periodo).estado === 'desactualizada');
+  // ✅ dic 2026 — motivo detectado por trabajador; si alguno no se
+  // identificó, el detalle es obligatorio.
+  const motivos = {}; ruts.forEach(rut => motivos[rut] = _motivoDetectado(rut, periodo));
+  if(ruts.some(r => !motivos[r].lista.length) && texto.length < 5){ toast('⚠️ Hay un cambio que no se identificó: escribe el detalle', 'error'); return; }
   let ok = 0, err = 0;
-  ruts.forEach(rut => { const l = calcularYGuardarLiquidacion(rut, periodo, { reapertura: { tipo, motivo: texto } }); if(l.error) err++; else ok++; });
+  ruts.forEach(rut => {
+    const m = motivos[rut];
+    const l = calcularYGuardarLiquidacion(rut, periodo, { reapertura: { tipo: m.tipo || 'otro', motivo: [m.texto, texto].filter(Boolean).join(' — ') } });
+    if(l.error) err++; else ok++;
+  });
   document.getElementById('modal-reabrir-liq')?.remove();
   toast(`✅ ${ok} liquidación${ok === 1 ? '' : 'es'} recalculada${ok === 1 ? '' : 's'} (nueva versión)${err ? ` · ${err} con error` : ''}`, err ? 'error' : 'exito');
   _actualizarBadgeLiquidacionesEmitidas();
@@ -783,6 +789,7 @@ function _estadoLiquidacion(rut, periodo, vivo){
 function _fmtPesos(v){ return '$' + Math.round(v || 0).toLocaleString('es-CL'); }
 
 const MOTIVOS_REAPERTURA = {
+  finiquito:  'Finiquito (término de contrato)',
   haber:      'Bono o haber (agregado, corregido o eliminado)',
   asistencia: 'Asistencia o falta',
   descuento:  'Descuento (anticipo, préstamo u otro)',
@@ -791,6 +798,60 @@ const MOTIVOS_REAPERTURA = {
   contrato:   'Contrato o anexo (sueldo, fechas, jornada)',
   otro:       'Otro',
 };
+
+/* ✅ dic 2026 — Detecta QUÉ cambió entre la liquidación guardada y la
+   que resulta con los datos actuales, para poner el motivo solo.
+   Devuelve [{ tipo, texto }] (tipo = clave de MOTIVOS_REAPERTURA). */
+function _detectarMotivosCambio(g, a, rut, periodo){
+  const out = [];
+  const add = (tipo, texto) => { const o = out.find(x => x.tipo === tipo); if(o){ if(!o.texto.includes(texto)) o.texto += '; ' + texto; } else out.push({ tipo, texto }); };
+  if(!g || !a) return out;
+  const n = v => Math.round(+v || 0);
+  const nd = v => +(+v || 0).toFixed(2);
+  const firma = (arr, f) => JSON.stringify((arr || []).map(f).sort());
+  const suma = (arr, k) => (arr || []).reduce((s, x) => s + n(x[k]), 0);
+  const dias = v => `${String(nd(v)).replace('.', ',')} día${nd(v) === 1 ? '' : 's'}`;
+  const fin = (typeof finiquitos_guardados !== 'undefined' ? finiquitos_guardados : [])
+    .find(f => f.rut === rut && (f.fecha_termino || '').slice(0,7) === periodo);
+  const cambioContrato = (g.dias_contrato_mes ?? 30) !== (a.dias_contrato_mes ?? 30);
+  // Finiquito o vigencia del contrato
+  if(cambioContrato){
+    if(fin) add('finiquito', `Finiquito: término el ${fmtFecha(fin.fecha_termino)} (${fin.causal_label || fin.causal || ''})`);
+    else add('contrato', `Días de contrato en el mes: ${g.dias_contrato_mes ?? 30} → ${a.dias_contrato_mes ?? 30}`);
+  }
+  if(n(g.gratificacion) !== n(a.gratificacion)){
+    if(a.gratificacion_art52 && fin) add('finiquito', `gratificación proporcional ${_fmtPesos(a.gratificacion)}`);
+    else add('otro', `Gratificación ${_fmtPesos(g.gratificacion)} → ${_fmtPesos(a.gratificacion)}`);
+  }
+  if(n(g.sueldo_base) !== n(a.sueldo_base)) add('contrato', `Sueldo base ${_fmtPesos(g.sueldo_base)} → ${_fmtPesos(a.sueldo_base)}`);
+  // Bonos, haberes y horas extra
+  if(firma(g.haberes_variables, h => `${h.tipo}|${n(h.monto)}`) !== firma(a.haberes_variables, h => `${h.tipo}|${n(h.monto)}`))
+    add('haber', `Bonos y haberes ${_fmtPesos(suma(g.haberes_variables, 'monto'))} → ${_fmtPesos(suma(a.haberes_variables, 'monto'))}`);
+  if(firma(g.horas_extra, h => `${nd(h.horas)}|${n(h.monto_imponible)}`) !== firma(a.horas_extra, h => `${nd(h.horas)}|${n(h.monto_imponible)}`))
+    add('haber', `Horas extra ${_fmtPesos(suma(g.horas_extra, 'monto_imponible'))} → ${_fmtPesos(suma(a.horas_extra, 'monto_imponible'))}`);
+  // Descuentos
+  if(firma(g.descuentos_adicionales, d => `${d.tipo}|${n(d.monto)}`) !== firma(a.descuentos_adicionales, d => `${d.tipo}|${n(d.monto)}`))
+    add('descuento', `Descuentos ${_fmtPesos(suma(g.descuentos_adicionales, 'monto'))} → ${_fmtPesos(suma(a.descuentos_adicionales, 'monto'))}`);
+  // Licencias y permisos
+  if(nd(g.dias_licencia_medica) !== nd(a.dias_licencia_medica)) add('ausencia', `Licencia médica: ${dias(g.dias_licencia_medica)} → ${dias(a.dias_licencia_medica)}`);
+  if(nd(g.dias_permiso_sin_goce) !== nd(a.dias_permiso_sin_goce)) add('ausencia', `Permiso sin goce: ${dias(g.dias_permiso_sin_goce)} → ${dias(a.dias_permiso_sin_goce)}`);
+  if(nd(g.horas_permiso_sin_goce) !== nd(a.horas_permiso_sin_goce)) add('ausencia', `Permiso por horas: ${String(nd(g.horas_permiso_sin_goce)).replace('.', ',')} h → ${String(nd(a.horas_permiso_sin_goce)).replace('.', ',')} h`);
+  // Asistencia (si cambió el contrato, los días fuera de contrato ya lo explican)
+  if(!cambioContrato){
+    if(nd(g.dias_ausencia) !== nd(a.dias_ausencia)) add('asistencia', `Faltas: ${dias(g.dias_ausencia)} → ${dias(a.dias_ausencia)}`);
+    if(nd(g.dias_sin_clasificar) !== nd(a.dias_sin_clasificar)) add('asistencia', `Días por revisar: ${dias(g.dias_sin_clasificar)} → ${dias(a.dias_sin_clasificar)}`);
+  }
+  // Ajustes de meses cerrados y asignación familiar
+  if(n(g.total_ajustes) !== n(a.total_ajustes)) add('ajuste', `Ajuste ${_fmtPesos(g.total_ajustes)} → ${_fmtPesos(a.total_ajustes)}`);
+  if(n(g.asignacion_familiar) !== n(a.asignacion_familiar)) add('otro', `Asignación familiar ${_fmtPesos(g.asignacion_familiar)} → ${_fmtPesos(a.asignacion_familiar)} (cargas en la ficha)`);
+  return out;
+}
+/* Texto y clave para guardar en el historial */
+function _motivoDetectado(rut, periodo, est){
+  const e = est || _estadoLiquidacion(rut, periodo);
+  const m = e.estado === 'desactualizada' ? _detectarMotivosCambio(e.guardada, e.actual, rut, periodo) : [];
+  return { lista: m, tipo: m.map(x => x.tipo).join('+'), texto: m.map(x => x.texto).join(' · ') };
+}
 
 /* ✅ R1 — Reabrir una liquidación generada para corregirla: pide motivo,
    recalcula con los datos actuales, conserva el folio, sube la versión
@@ -811,10 +872,11 @@ function reabrirLiquidacion(rut, periodo){
     <div style="font-size:16px;font-weight:700;margin-bottom:4px;">Reabrir liquidación para corregir</div>
     <div style="font-size:14.5px;color:var(--texto2);margin-bottom:12px;">${nombre} · ${getNombreMes(periodo)} · folio ${est.guardada.folio || '—'}${est.guardada.version > 1 ? ' v' + est.guardada.version : ''}</div>
     ${est.estado === 'desactualizada' ? `<div style="font-size:14.5px;background:var(--t-aviso-sua);border:1px solid #F0D29A;border-radius:6px;padding:8px 10px;margin-bottom:12px;">Generada: <b>${_fmtPesos(est.guardada.liquido)}</b> → con los datos actuales: <b>${_fmtPesos(est.actual.liquido)}</b></div>` : ''}
-    <div class="form-group"><label>Motivo</label>
-      <select id="reabrir-motivo-tipo"><option value="">— Selecciona —</option>${Object.entries(MOTIVOS_REAPERTURA).map(([k,v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
+    ${(() => { const md = _motivoDetectado(rut, periodo, est); const sel = md.lista[0]?.tipo || '';
+      return `<div class="form-group"><label>Motivo${md.lista.length ? ' (detectado)' : ''}</label>
+      <select id="reabrir-motivo-tipo"><option value="">— Selecciona —</option>${Object.entries(MOTIVOS_REAPERTURA).map(([k,v]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
     <div class="form-group"><label>Detalle</label>
-      <textarea id="reabrir-motivo" rows="2" placeholder="Ej.: bono de producción de la semana 3 no estaba cargado"></textarea></div>
+      <textarea id="reabrir-motivo" rows="2" placeholder="Ej.: bono de producción de la semana 3 no estaba cargado">${md.texto.replace(/</g, '&lt;')}</textarea></div>`; })()}
     <div style="font-size:11.5px;color:var(--texto3);margin-bottom:12px;">Se recalcula con los datos actuales, conserva el folio, sube la versión y guarda la anterior en el historial. Si ya se pagó, entrega la nueva versión al trabajador.</div>
     <div style="display:flex;gap:8px;justify-content:flex-end;">
       <button class="btn btn-secondary btn-sm" onclick="document.getElementById('modal-reabrir-liq').remove()">Cancelar</button>
