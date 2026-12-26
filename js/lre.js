@@ -140,7 +140,8 @@ function _lreFila(l, periodo){
   const jMax = (typeof _jornadaMaximaLegal === 'function') ? _jornadaMaximaLegal(`${periodo}-15`) : 44;
   v[1107] = (hs > 0 && hs <= Math.round(jMax * 2 / 3)) ? 201 : 101;
   v[1108] = t.pensionado_invalidez_parcial ? 3 : 0;
-  const afpK = _lreNorm(t.afiliacion_afp || l.afp).replace(/\s/g, '');
+  // ✅ dic 2026 — misma regla que la liquidación y PreviRed ("Uno AFP" → uno)
+  const afpK = _lreNorm(typeof nombreAfp === 'function' ? nombreAfp(t.afiliacion_afp || l.afp) : (t.afiliacion_afp || l.afp)).replace(/\s/g, '');
   v[1141] = LRE_AFP[afpK] ?? (afpK ? null : 100);
   if(v[1141] == null){ errores.push(`AFP "${t.afiliacion_afp || l.afp}" sin código LRE`); v[1141] = 0; }
   // ✅ 20-12-2026 — también lee el nombre de Isapre completado en Previred (antes no, y seguía marcando error)

@@ -766,9 +766,26 @@ function cargarLocal(){
   try{carpeta=Datos.leer(LOCAL_CARPETA, null)||[];}catch{carpeta=[];}
 }
 
+/* ✅ dic 2026 — Nombre único de cada AFP en todo el sistema. Antes la
+   ficha y la Ficha de Ingreso ofrecían "Uno AFP" y el resto usaba "Uno":
+   el LRE no la reconocía (código 0) y el Libro la partía en dos filas.
+   Acepta "Uno AFP", "AFP Uno", "UNO", "PlanVital", etc. */
+const AFP_NOMBRES = { capital:'Capital', cuprum:'Cuprum', habitat:'Habitat', planvital:'Planvital', provida:'Provida', modelo:'Modelo', uno:'Uno' };
+function nombreAfp(valor){
+  const s = String(valor || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  if(!s) return '';
+  if(/no cotiza|sin afp/.test(s)) return 'No cotiza';
+  const k = Object.keys(AFP_NOMBRES).find(k => s.replace(/\s/g, '').includes(k));
+  return k ? AFP_NOMBRES[k] : String(valor).trim();
+}
+
 function migrarIDs(){
   // Asignar id a empresas que no lo tienen (datos legacy)
   let cambios = false;
+  // ✅ dic 2026 — AFP con el nombre único ("Uno AFP" → "Uno")
+  trabajadores.forEach(t => {
+    if(t.afiliacion_afp){ const n = nombreAfp(t.afiliacion_afp); if(n !== t.afiliacion_afp){ t.afiliacion_afp = n; cambios = true; } }
+  });
   empresas.forEach(e => {
     // ✅ Punto 6 del reporte de Contratos — el catálogo de regiones ya
     // tiene el nombre oficial completo desde el cierre de Empresas; esto

@@ -196,7 +196,7 @@ function _libroDetalle(l, fin, f){
   const bloques = [
     `<div><h4>Haberes</h4>${ln('Sueldo del mes', fmtM(d.sueldo))}${d.he ? ln('Horas extra', fmtM(d.he)) : ''}${d.grat ? ln(l.gratificacion_art52 ? 'Gratificación proporcional (Art. 52)' : 'Gratificación', fmtM(d.grat)) : ''}${d.otros ? ln('Bonos y otros imponibles', fmtM(d.otros)) : ''}
       ${ln('Total imponible', fmtM(l.total_haberes_imponibles), true)}${l.total_haberes_no_imponibles ? ln('No imponibles' + (l.asignacion_familiar ? ' (incl. asignación familiar)' : ''), fmtM(l.total_haberes_no_imponibles)) : ''}${ln('Total haberes', fmtM(l.total_haberes), true)}</div>`,
-    `<div><h4>Descuentos</h4>${ln(`AFP ${_capitalizar(l.afp || '')}`, fmtM(l.monto_afp))}${ln(_capitalizar(l.sistema_salud || 'Salud'), fmtM(salud))}${l.monto_afc_trab ? ln('Seguro de cesantía', fmtM(l.monto_afc_trab)) : ''}${l.iusc ? ln('Impuesto único', fmtM(l.iusc)) : ''}
+    `<div><h4>Descuentos</h4>${ln(`AFP ${nombreAfp(l.afp)}`, fmtM(l.monto_afp))}${ln(_capitalizar(l.sistema_salud || 'Salud'), fmtM(salud))}${l.monto_afc_trab ? ln('Seguro de cesantía', fmtM(l.monto_afc_trab)) : ''}${l.iusc ? ln('Impuesto único', fmtM(l.iusc)) : ''}
       ${(l.descuentos_adicionales || []).map(x => ln(_capitalizar(String(x.tipo || 'Descuento').replace(/_/g, ' ')), fmtM(x.monto))).join('')}${ln('Total descuentos', fmtM(l.total_descuentos), true)}${ln('Líquido', fmtM(l.liquido), true)}</div>`,
     `<div><h4>Cargo empleador</h4>${ln('AFP empleador', fmtM(l.monto_afp_emp))}${ln('SIS', fmtM(l.monto_sis))}${ln('Seguro de cesantía', fmtM(l.monto_afc_emp))}${ln('Reforma de pensiones', fmtM((l.monto_exp_vida || 0) + (l.monto_rentabilidad_protegida || 0)))}${ln('Mutual', fmtM(mutual))}${ln('Costo empresa', fmtM(_costoEmpresa(l)), true)}</div>`,
   ];
@@ -347,7 +347,7 @@ function _renderLibroDT(lista, periodo, opciones = {}){
       ${td(fmtM(l.total_haberes_imponibles),'font-weight:600;')}
       ${td(fmtM(l.total_haberes_no_imponibles))}
       ${td(fmtM(l.total_haberes),'font-weight:600;')}
-      <td style="font-size:11px;text-align:center;white-space:nowrap;">${_capitalizar(l.afp||'—')}</td>
+      <td style="font-size:11px;text-align:center;white-space:nowrap;">${nombreAfp(l.afp) || '—'}</td>
       ${td(fmtM(l.monto_afp))}${td(fmtM((l.monto_salud||0)+(l.monto_salud_adicional||0)))}${td(fmtM(l.monto_afc_trab))}${td(fmtM(l.iusc))}${td(fmtM(l.total_desc_adicionales))}
       ${td(fmtM(l.total_descuentos),'font-weight:600;color:#dc2626;')}
       <td style="font-size:12px;text-align:right;font-weight:700;color:#065f46;">${fmtM(l.liquido)}</td>
@@ -439,7 +439,7 @@ function _renderResumenContador(lista, periodo, opciones = {}){
   // Agrupar por AFP
   const porAfp = {};
   lista.forEach(l => {
-    const key = _capitalizar(l.afp||'sin afp');
+    const key = (typeof nombreAfp === 'function' ? nombreAfp(l.afp) : _capitalizar(l.afp || '')) || 'Sin AFP';
     if(!porAfp[key]) porAfp[key] = { trab:0, afp_trab:0, afp_emp:0, sis:0, base:0 };
     porAfp[key].trab++;
     porAfp[key].afp_trab += l.monto_afp||0;
@@ -448,10 +448,10 @@ function _renderResumenContador(lista, periodo, opciones = {}){
     porAfp[key].base     += l.base_afp||0;
   });
 
-  // Agrupar por institución de salud
+  // Agrupar por institución de salud (con el nombre de la Isapre)
   const porSalud = {};
   lista.forEach(l => {
-    const key = l.sistema_salud||'Fonasa';
+    const key = _saludNombreLibro(l);
     if(!porSalud[key]) porSalud[key] = { trab:0, monto:0 };
     porSalud[key].trab++;
     porSalud[key].monto += (l.monto_salud||0)+(l.monto_salud_adicional||0);
@@ -667,7 +667,7 @@ function exportarLibroExcel(){
     'Hab. no imponibles':    l.total_haberes_no_imponibles||0,
     'Total haberes':         l.total_haberes||0,
     'Base AFP':              l.base_afp||0,
-    'AFP':                   _capitalizar(l.afp||''),
+    'AFP':                   nombreAfp(l.afp),
     'Cot. AFP trabajador':   l.monto_afp||0,
     'Cot. AFP empleador':    l.monto_afp_emp||0,
     'SIS':                   l.monto_sis||0,
@@ -695,6 +695,14 @@ function exportarLibroExcel(){
   toast('⬇️ Libro exportado a Excel','exito');
 }
 
+/* Nombre de la institución de salud (Isapre con su nombre, no "Isapre"). */
+function _saludNombreLibro(l){
+  const t = (typeof trabajadores !== 'undefined' ? trabajadores : []).find(x => x.rut === l.rut) || {};
+  const s = l.sistema_salud || t.sistema_salud || 'Fonasa';
+  if(/^isapre$/i.test(String(s).trim()) && t.isapre_nombre) return /^isapre/i.test(t.isapre_nombre) ? t.isapre_nombre : 'Isapre ' + t.isapre_nombre;
+  return _capitalizar(String(s));
+}
+
 function exportarResumenExcel(){
   const periodo = document.getElementById('libro-periodo-selector')?.value || '';
   const empresa = document.getElementById('libro-filtro-empresa')?.value  || '';
@@ -706,7 +714,7 @@ function exportarResumenExcel(){
   // Hoja 1: AFP
   const porAfp = {};
   lista.forEach(l => {
-    const key = _capitalizar(l.afp||'sin afp');
+    const key = (typeof nombreAfp === 'function' ? nombreAfp(l.afp) : _capitalizar(l.afp || '')) || 'Sin AFP';
     if(!porAfp[key]) porAfp[key] = {trab:0,afp_trab:0,afp_emp:0,sis:0};
     porAfp[key].trab++;
     porAfp[key].afp_trab += l.monto_afp||0;
@@ -724,6 +732,34 @@ function exportarResumenExcel(){
   );
   XLSX.utils.book_append_sheet(wb, wsAfp, 'AFP');
 
+  // ✅ dic 2026 — Hoja Salud (por institución)
+  const porSalud = {};
+  lista.forEach(l => {
+    const k = _saludNombreLibro(l);
+    if(!porSalud[k]) porSalud[k] = { trab:0, base:0, adic:0 };
+    porSalud[k].trab++; porSalud[k].base += l.monto_salud || 0; porSalud[k].adic += l.monto_salud_adicional || 0;
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Object.entries(porSalud).map(([k, d]) => ({
+    'Institución': k, Trabajadores: d.trab, 'Cotización 7%': d.base, 'Adicional plan Isapre': d.adic, 'Total salud': d.base + d.adic,
+  }))), 'Salud');
+
+  // ✅ Hoja Cesantía (por trabajador, con tipo de contrato)
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(lista.map(l => ({
+    RUT: l.rut, Nombre: l.nombre, 'Tipo contrato': _tipoContratoLabel(_tipoContratoReal(l)),
+    'Base imponible cesantía': Math.round(l.base_afc ?? l.total_haberes_imponibles ?? 0),
+    'Cesantía trabajador': l.monto_afc_trab || 0, 'Cesantía empleador': l.monto_afc_emp || 0,
+    'Total cesantía': (l.monto_afc_trab || 0) + (l.monto_afc_emp || 0),
+  }))), 'Cesantía');
+
+  // ✅ Hoja Finiquitos del mes
+  const fins = lista.map(l => ({ l, f: _libroFiniquito(l, periodo) })).filter(x => x.f);
+  if(fins.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(fins.map(({ l, f }) => ({
+    RUT: l.rut, Nombre: l.nombre, 'Fecha término': f.fecha_termino, Causal: f.causal_label || f.causal || '',
+    'Feriado proporcional': f.monto_vacaciones || 0, 'Aviso previo': f.monto_aviso_previo || 0, 'Años de servicio': f.monto_anios_servicio || 0,
+    'Menos seguro de cesantía': f.descuento_afc || 0, 'Otros descuentos': (f.alimentos_aplicado || 0) + (f.descuentos_aplicados ?? f.total_descuentos ?? 0),
+    'Total finiquito': f.total_a_pagar || 0,
+  }))), 'Finiquitos');
+
   // Hoja 2: Resumen global
   const wsRes = XLSX.utils.json_to_sheet([{
     'Período':              periodo,
@@ -732,6 +768,8 @@ function exportarResumenExcel(){
     'Cotiz. trabajadores':  lista.reduce((s,l)=>s+(l.total_prev_trab||0),0),
     'IUSC':                 lista.reduce((s,l)=>s+(l.iusc||0),0),
     'Total líquido':        lista.reduce((s,l)=>s+(l.liquido||0),0),
+    'Finiquitos':           lista.reduce((s,l)=>s+(_libroFiniquito(l, periodo)?.total_a_pagar||0),0),
+    'Total pagado (líquidos + finiquitos)': lista.reduce((s,l)=>s+(l.liquido||0)+(_libroFiniquito(l, periodo)?.total_a_pagar||0),0),
     'Cargo empleador':      lista.reduce((s,l)=>s+_aportePatronal(l),0),
     'Costo total empresa':  lista.reduce((s,l)=>s+_costoEmpresa(l),0),
   }]);

@@ -374,7 +374,7 @@ function cargarEnFormulario(t){
   const chkSinCorreo = document.getElementById('m-sin-correo');
   if(chkSinCorreo){ chkSinCorreo.checked = !!t.sin_correo && !t.correo_electronico; _onSinCorreo(); }
   set('m-domicilio',     t.domicilio);
-  set('m-afp',           t.afiliacion_afp);
+  set('m-afp',           typeof nombreAfp === 'function' ? nombreAfp(t.afiliacion_afp) : t.afiliacion_afp);
   // Salud: fichas antiguas con "Isapre" genérica → se usa el nombre guardado
   // en Previred (isapre_nombre) o queda una opción temporal para elegir cuál.
   _poblarSaludFicha();
@@ -1001,7 +1001,7 @@ function _validarFilasExcel(){
       domicilio:         (row['Domicilio']  || '').toString().trim(),
       correo_electronico:correo_electronico || null,
       sin_correo,
-      afiliacion_afp:    normalizar(row['AFP']  || row['afp'],   mapAfp),
+      afiliacion_afp:    (typeof nombreAfp === 'function' ? nombreAfp(row['AFP'] || row['afp']) : '') || normalizar(row['AFP']  || row['afp'],   mapAfp),
       sistema_salud:     normalizar(row['Salud']|| row['salud'], mapSalud),
       plan_isapre_uf:    ordenarPlanUF(row['Plan Isapre (UF)']),
       // Si es chileno, lo que venga en las columnas migratorias se ignora
