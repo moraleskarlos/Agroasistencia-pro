@@ -172,10 +172,12 @@ function _promedioVariablesArt71(rut, corte, inicioContrato, opciones = {}){
    sábados, domingos y festivos que quedan antes de ese día están dentro
    del período y se suman. Ej.: término lunes, 4,29 días → mar–vie (4),
    sáb y dom (+2), fracción el lunes → 6,29 (antes 4,29). */
-function _diasCorridosFeriado(fechaTermino, diasHabiles){
+/* ✅ dic 2026 — `exacto`: devuelve la fracción sin redondear (para el
+   monto del finiquito). Sin él, 2 decimales como antes (pantalla). */
+function _diasCorridosFeriado(fechaTermino, diasHabiles, exacto){
   if(!(diasHabiles > 0)) return 0;
   const enteros = Math.floor(diasHabiles + 1e-9);
-  const fraccion = +(diasHabiles - enteros).toFixed(2);
+  const fraccion = exacto ? Math.max(0, diasHabiles - enteros) : +(diasHabiles - enteros).toFixed(2);
   let f = fechaTermino.slice(0,10), corridos = 0, habiles = 0;
   while(habiles < enteros){
     f = _diaSiguienteISO(f);
@@ -186,7 +188,7 @@ function _diasCorridosFeriado(fechaTermino, diasHabiles){
     // inhábiles entre el último día entero y el día hábil de la fracción
     for(let g = _diaSiguienteISO(f), n = 0; _diasHabilesFeriado(g, g) === 0 && n < 15; g = _diaSiguienteISO(g), n++) corridos++;
   }
-  return +(corridos + fraccion).toFixed(2);
+  return exacto ? corridos + fraccion : +(corridos + fraccion).toFixed(2);
 }
 
 /* Días de feriado progresivo Art. 68 CT — ajuste manual guardado por rut */
@@ -240,6 +242,10 @@ function calcularSaldoVacaciones(rut, fechaCorte){
   const dias_devengados_total = +(dias_devengados_base + dias_progresivo).toFixed(2);
   const dias_tomados         = _diasVacacionesTomados(rut, corte, fechaIngreso);
   const dias_saldo           = +(dias_devengados_total - dias_tomados).toFixed(2);
+  // ✅ dic 2026 — saldo sin redondear: el monto se calcula con él y con
+  // el valor día sin redondear (antes 1,04 días × $18.452 → $31 menos
+  // para 25 días trabajados). En pantalla se siguen mostrando 2 decimales.
+  const dias_saldo_exacto    = meses * DIAS_FERIADO_MES + ant.dias * DIAS_FERIADO_MES / DIVISOR_MES + dias_progresivo - dias_tomados;
 
   // ✅ V4 — valor día = remuneración íntegra / 30 (Art. 71 CT): sueldo
   // + promedio de las variables de los últimos 3 meses trabajados. Antes
@@ -258,7 +264,8 @@ function calcularSaldoVacaciones(rut, fechaCorte){
   // La provisión de la tabla usa el mismo cálculo: es lo que costaría
   // finiquitar hoy.
   const dias_corridos_pago = dias_saldo > 0 ? _diasCorridosFeriado(corte, dias_saldo) : 0;
-  const monto_saldo_pendiente = Math.max(0, Math.round(dias_corridos_pago * valor_dia_habil));
+  const dias_corridos_exacto = dias_saldo_exacto > 1e-9 ? _diasCorridosFeriado(corte, dias_saldo_exacto, true) : 0;
+  const monto_saldo_pendiente = Math.max(0, Math.round(dias_corridos_exacto * remuneracion_integra / DIVISOR_MES));
 
   return {
     rut, nombre: t.nombre,
@@ -278,6 +285,8 @@ function calcularSaldoVacaciones(rut, fechaCorte){
     remuneracion_integra,
     valor_dia_habil,
     dias_corridos_pago,
+    dias_saldo_exacto,
+    dias_corridos_exacto,
     monto_saldo_pendiente,
   };
 }

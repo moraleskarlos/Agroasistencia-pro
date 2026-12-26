@@ -142,7 +142,7 @@ function _calcularPlanilla(ym, mandanteId){
     const novRut = (typeof getNovedadesPorRut === 'function') ? getNovedadesPorRut(t.rut, ym) : [];
     const ctx = { hoy, marcasDia, novRut, contrato, mandanteId };
     const es = dias.map(f => _planEstado(t, f, ctx));
-    return { t, es,
+    return { t, es, racha: _planRachaSinMarca(es, dias),
       vino:   es.filter(e => e === 'vino').length,
       faltas: es.filter(e => e === 'falta' || e === 'injust').length };
   });
@@ -157,6 +157,24 @@ function _calcularPlanilla(ym, mandanteId){
     };
   });
   return { ym, mandanteId, dias, filas, porDia };
+}
+
+/* ✅ dic 2026 — racha más larga de días laborables seguidos sin marca
+   en el mes (falta o ausencia injustificada). Feriados, días que no le
+   tocaban, días sin marcaciones de nadie y faena suspendida no cuentan
+   ni cortan; una marca, vacaciones, licencia o permiso la cortan. */
+function _planRachaSinMarca(es, dias){
+  let mejor = { dias: 0, desde: '', hasta: '' }, act = { dias: 0, desde: '', hasta: '' };
+  es.forEach((e, i) => {
+    if(e === 'falta' || e === 'injust'){
+      if(!act.dias) act.desde = dias[i];
+      act.dias++; act.hasta = dias[i];
+      if(act.dias > mejor.dias) mejor = { ...act };
+    } else if(!['nolab', 'feriado', 'sinmarca', 'suspendida', 'futuro'].includes(e)){
+      act = { dias: 0, desde: '', hasta: '' };
+    }
+  });
+  return mejor;
 }
 
 /* Días sin marcaciones sin resolver, para Alertas (mes en curso hasta ayer). */
@@ -264,6 +282,12 @@ function renderPlanillaAsistencia(){
       <div><b>${pend.length} día${pend.length > 1 ? 's' : ''} sin marcaciones en esta empresa</b> — no se cuentan como falta hasta resolverlos.
         <div class="aviso-detalle">Haz clic en el día marcado con <b>?</b> para resolverlo: ${pend.map(d => fmtFecha(d.fecha).slice(0, 5)).join(', ')}</div></div></div>`;
   }
+  // ✅ dic 2026 — 3 o más días laborables seguidos sin marcar
+  const sinMarcar = p.filas.filter(r => r.racha.dias >= 3);
+  if(sinMarcar.length) panel += `<div class="aviso-alerta" style="display:flex;">
+      <div><b>${sinMarcar.length} trabajador${sinMarcar.length > 1 ? 'es' : ''} con 3 o más días seguidos sin marcar</b> — revisa si es renuncia, abandono o inasistencia (Art. 160 N°3 y 4).
+        <div class="aviso-detalle">${sinMarcar.map(r => `${r.t.nombre} (${fmtFecha(r.racha.desde).slice(0, 5)} al ${fmtFecha(r.racha.hasta).slice(0, 5)}, ${r.racha.dias} días)`).join(' · ')}
+        <button type="button" class="btn btn-secondary btn-sm" style="margin-left:6px;" onclick="irA('finiquitos')">Ver en Finiquitos</button></div></div></div>`;
 
   const cab = p.dias.map((f, i) => {
     const d = p.porDia[i];
@@ -273,7 +297,7 @@ function renderPlanillaAsistencia(){
   }).join('');
 
   const cuerpo = filas.length ? filas.map(r => `<tr>
-      <td class="plan-nom"><div class="plan-nom-t">${r.t.nombre || '—'}</div><div class="plan-nom-r">${r.t.rut || ''}</div></td>
+      <td class="plan-nom"><div class="plan-nom-t">${r.t.nombre || '—'}</div><div class="plan-nom-r">${r.t.rut || ''}</div>${r.racha.dias >= 3 ? `<span class="plan-nom-alerta" title="Días laborables seguidos sin marcar">⚠️ ${r.racha.dias} días seguidos sin marcar</span>` : ''}</td>
       ${r.es.map((e, i) => {
         const [txt, cls, tit] = _PLAN_COD[e];
         const click = (e === 'falta' || e === 'injust') ? ` onclick="clasificarDesdePlanilla('${r.t.rut}','${p.dias[i]}')"` : '';

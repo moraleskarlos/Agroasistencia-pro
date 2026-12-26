@@ -63,9 +63,12 @@ function onCambioTrabajadorFiniquito(){
   const elC = document.getElementById('fin-causal');
   const elA = document.getElementById('fin-fecha-aviso');
   [elF, elC, elA].forEach(el => { if(el && el.dataset.auto === '1'){ el.value = ''; delete el.dataset.auto; } });
-  const c = rut ? _getContratoVigente(rut, hoyISO().slice(0,7)) : null;
+  const c = rut ? (_getContratoVigente(rut, hoyISO().slice(0,7)) || _contratoFinPorFiniquitar(rut)) : null;
   const tipo = (c?.tipo_contrato || c?.tipo || '').toLowerCase();
-  if(c && /plazo/.test(tipo) && c.fecha_termino){
+  // ✅ dic 2026 — también temporada (decisión del usuario): se propone, editable.
+  const gG = document.getElementById('fin-grupo-grat');
+  if(gG) gG.style.display = (c && c.gratificacion === 'art50') ? 'none' : '';
+  if(c && /plazo|temporada/.test(tipo) && c.fecha_termino){
     const ter = c.fecha_termino.slice(0,10);
     if(elF && !elF.value){ elF.value = ter; elF.dataset.auto = '1'; }
     if(elC && !elC.value){ elC.value = 'vencimiento_plazo'; elC.dataset.auto = '1'; }
@@ -132,6 +135,7 @@ function _leerFormularioFiniquito(){
   const alimentos  = document.getElementById('fin-alimentos')?.value || '';
   const alimentos_consultado = !!document.getElementById('fin-alimentos-consultado')?.checked;
   const forma_pago = document.getElementById('fin-forma-pago')?.value || '';
+  const pagar_gratificacion = !!document.getElementById('fin-grat')?.checked;
 
   if(!rut)    { toast('⚠️ Selecciona un trabajador', 'error'); return null; }
   if(!fecha)  { toast('⚠️ Ingresa la fecha de término', 'error'); return null; }
@@ -143,7 +147,7 @@ function _leerFormularioFiniquito(){
     return null;
   }
   if(parseFloat(alimentos) < 0){ toast('⚠️ La retención por pensión de alimentos no puede ser negativa', 'error'); return null; }
-  return { rut, fecha, causal, fechaAviso, hechos: ci.carta ? hechos : '', letra: ci.requiereLetra ? letra : '', afc_cuenta: ci.indemniza ? afc_cuenta : '', alimentos, alimentos_consultado, forma_pago };
+  return { rut, fecha, causal, fechaAviso, hechos: ci.carta ? hechos : '', letra: ci.requiereLetra ? letra : '', afc_cuenta: ci.indemniza ? afc_cuenta : '', alimentos, alimentos_consultado, forma_pago, pagar_gratificacion };
 }
 
 const TOPE_ANIOS_INDEMNIZACION = 11;
@@ -174,7 +178,7 @@ function _poblarSelectTrabajadorFiniquito(){
   if(!sel) return;
   const val = sel.value;
   sel.innerHTML = '<option value="">— Seleccionar trabajador —</option>'
-    + trabajadores.filter(t => t.estado === 'activo')
+    + trabajadores.filter(t => t.estado === 'activo').sort((a,b) => (a.nombre || '').localeCompare(b.nombre || ''))
       .map(t => `<option value="${t.rut}">${t.nombre} · ${t.rut}</option>`).join('');
   if(val) sel.value = val;
 }
@@ -197,6 +201,11 @@ function calcularFiniquito(rut, fechaTermino, causal, aviso, extra = {}){
 
   const contrato = _getContratoVigente(rut, periodo);
   if(!contrato) return { error: `Sin contrato vigente para ${rut}` };
+  // ✅ dic 2026 — contratos de 30 días o menos no requieren ratificación
+  // ante ministro de fe (Art. 177 inc. 1 CT).
+  const iniCto = (contrato.fecha_inicio || t.fecha_ingreso || '').slice(0,10);
+  const duracion_dias = iniCto ? _diasEntreISO(iniCto, fechaTermino) + 1 : null;
+  const requiere_ratificacion = !(duracion_dias != null && duracion_dias <= 30);
 
   const fechaIngreso = contrato.fecha_inicio || t.fecha_ingreso;
   // ✅ F6 (paso 4) — antes se aceptaba un término anterior al inicio.
@@ -291,6 +300,26 @@ function calcularFiniquito(rut, fechaTermino, causal, aviso, extra = {}){
   const descuentos_pendientes = (descuentos || []).filter(d => d.trabajador_rut === rut && d.periodo > periodo);
   const total_descuentos = descuentos_pendientes.reduce((s,d) => s + (parseFloat(d.monto)||0), 0);
 
+  // ✅ dic 2026 — gratificación proporcional (Art. 52), solo si se marca
+  // y el contrato no la paga mensual. Es imponible: se paga en la
+  // liquidación del mes de término (cotiza), no en este total. Aquí se
+  // calcula con el motor de la liquidación, con el contrato terminando en
+  // la fecha indicada.
+  const pagar_gratificacion = !!extra.pagar_gratificacion && contrato.gratificacion !== 'art50';
+  let gratificacion_proporcional = 0;
+  if(pagar_gratificacion && typeof construirVariablesRemuneracion === 'function'){
+    const terOrig = contrato.fecha_termino;
+    try{
+      _finGratVistaPrevia = { rut, periodo };
+      contrato.fecha_termino = fechaTermino;
+      const vg = construirVariablesRemuneracion(rut, periodo);
+      gratificacion_proporcional = vg?.error ? 0 : (vg.gratificacion || 0);
+    } finally {
+      contrato.fecha_termino = terOrig;
+      _finGratVistaPrevia = null;
+    }
+  }
+
   const total_haberes = sueldo_pendiente + monto_vacaciones + monto_aviso_previo + monto_anios_servicio;
   // ✅ Paso 4 — retención por pensión de alimentos (Ley 21.389). Se
   // retiene del finiquito y se paga en la cuenta que ordenó el tribunal.
@@ -353,6 +382,11 @@ function calcularFiniquito(rut, fechaTermino, causal, aviso, extra = {}){
     forma_pago: extra.forma_pago || '',
     tipo_contrato: contrato.tipo_contrato || contrato.tipo || '',
     contrato_fecha_termino: contrato.fecha_termino || '',
+
+    duracion_dias,
+    requiere_ratificacion,
+    pagar_gratificacion,
+    gratificacion_proporcional,
 
     total_haberes,
     total_a_pagar,
@@ -451,8 +485,9 @@ function generarFiniquito(){
   if(!fin.liquidacion_ultimo_mes){
     toast(`⚠️ Falta generar la liquidación de ${getNombreMes(fecha.slice(0,7))} de ${fin.nombre} (paga ${fin.dias_ultimo_mes} día${fin.dias_ultimo_mes!==1?'s':''} hasta el término)`, 'error');
   } else if(!fin.liquidacion_ultimo_mes.prorrateada){
-    toast(`⚠️ La liquidación de ${getNombreMes(fecha.slice(0,7))} de ${fin.nombre} se generó antes del finiquito — reábrela ("Reabrir para corregir" en Generar Liquidaciones) para que pague solo hasta el término`, 'error');
+    toast(`⚠️ La liquidación de ${getNombreMes(fecha.slice(0,7))} de ${fin.nombre} se generó antes del finiquito — aparece en "Datos cambiaron" en Generar Liquidaciones: usa "Recalcular las que cambiaron" para que pague solo hasta el término${fin.gratificacion_proporcional > 0 ? ' e incluya la gratificación proporcional' : ''}`, 'error');
   }
+  cerrarModalFiniquito();
   renderListaFiniquitos();
   _mostrarModalFiniquito(fin, true);
 }
@@ -461,8 +496,10 @@ function generarFiniquito(){
 function marcarFiniquitoRatificado(folio){
   const f = finiquitos_guardados.find(x => x.folio === folio);
   if(!f) return;
-  if(!confirm(`¿Confirmas que el finiquito de ${f.nombre} fue ratificado ante ministro de fe?`)) return;
-  f.estado = 'ratificado';
+  const ratifica = f.requiere_ratificacion !== false;
+  if(!confirm(ratifica ? `¿Confirmas que el finiquito de ${f.nombre} fue ratificado ante ministro de fe?`
+    : `¿Confirmas que el finiquito de ${f.nombre} fue firmado por ambas partes? (contrato de ${f.duracion_dias} días: no requiere ratificación, Art. 177)`)) return;
+  f.estado = 'ratificado'; // ratificado = cerrado (firmado, si no requiere ratificación)
   f.fecha_ratificacion = hoyISO();
   guardarFiniquitos();
 
@@ -473,39 +510,189 @@ function marcarFiniquitoRatificado(folio){
   if(t){ t.estado = 'inactivo'; guardarLocal(); }
 
   renderListaFiniquitos();
-  toast('✅ Finiquito marcado como ratificado', 'exito');
+  toast(ratifica ? '✅ Finiquito marcado como ratificado' : '✅ Finiquito marcado como firmado', 'exito');
 }
 
-/* ── LISTA DE FINIQUITOS ─────────────────────────────────── */
-function renderListaFiniquitos(){
-  const tbody = document.getElementById('tbody-finiquitos');
-  if(!tbody) return;
+/* ════════════════════════════════════════════════════════
+   PANTALLA (opción B, dic 2026) — tarjetas que filtran, lista
+   "Por finiquitar" (contrato terminado sin finiquito o 3+ días
+   laborables seguidos sin marcas), buscador y formulario en ventana.
+   ════════════════════════════════════════════════════════ */
+let _finFiltro = ''; // 'por' | 'pronto' | 'ratif'
 
-  if(!finiquitos_guardados.length){
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:28px;color:var(--texto3);">
-      Sin finiquitos generados</td></tr>`;
-    return;
+function _finFechaMas(f, n){ const d = new Date(Date.UTC(+f.slice(0,4), +f.slice(5,7)-1, +f.slice(8,10) + n)); return d.toISOString().slice(0,10); }
+function _finEsc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* Contrato más reciente del trabajador (aunque ya haya vencido). */
+function _contratoFinPorFiniquitar(rut){
+  return (typeof contratos !== 'undefined' ? contratos : [])
+    .filter(c => c.trabajador_rut === rut && c.estado !== 'anulado')
+    .sort((a,b) => (b.fecha_inicio || '').localeCompare(a.fecha_inicio || ''))[0] || null;
+}
+function _finTieneFiniquito(rut, desde){
+  return finiquitos_guardados.some(f => f.rut === rut && (!desde || (f.fecha_termino || '') >= desde));
+}
+/* Art. 177: contratos de 30 días o menos no requieren ratificación. */
+function _finRequiereRatif(f){
+  if(f.requiere_ratificacion !== undefined) return f.requiere_ratificacion;
+  const ini = (f.fecha_ingreso || '').slice(0,10), ter = (f.fecha_termino || '').slice(0,10);
+  return !(ini && ter && _diasEntreISO(ini, ter) + 1 <= 30);
+}
+
+/* Trabajadores activos por finiquitar y los que terminan en 30 días. */
+function _finPendientes(){
+  const hoy = hoyISO(), en30 = _finFechaMas(hoy, 30), cache = {};
+  const por = [], pronto = [];
+  (trabajadores || []).filter(t => t.estado === 'activo').forEach(t => {
+    const c = _contratoFinPorFiniquitar(t.rut);
+    if(!c) return;
+    const ini = (c.fecha_inicio || '').slice(0,10), ter = (c.fecha_termino || '').slice(0,10);
+    if(_finTieneFiniquito(t.rut, ini)) return;
+    const tipo = (c.tipo_contrato || c.tipo || '').toLowerCase();
+    const causalPlazo = /plazo|temporada/.test(tipo) ? 'vencimiento_plazo' : (/obra|faena/.test(tipo) ? 'conclusion_obra' : '');
+    if(ter && ter < hoy){ por.push({ t, c, motivo: 'vencido', fecha: ter, causal: causalPlazo }); return; }
+    const sm = typeof _diasSeguidosSinMarca === 'function' ? _diasSeguidosSinMarca(t.rut, '', cache) : { dias: 0 };
+    if(sm.dias >= 3){ por.push({ t, c, motivo: 'sinmarca', sm, fecha: sm.ultima_marca || '', causal: '' }); return; }
+    if(ter && ter <= en30) pronto.push({ t, c, motivo: 'pronto', fecha: ter, causal: causalPlazo });
+  });
+  const ord = (a,b) => (a.fecha || '').localeCompare(b.fecha || '') || (a.t.nombre || '').localeCompare(b.t.nombre || '');
+  return { por: por.sort(ord), pronto: pronto.sort(ord) };
+}
+
+function _finPasaBusqueda(nombre, rut){
+  const raw = document.getElementById('fin-buscar')?.value || '';
+  if(!raw.trim()) return true;
+  const q = _normBusqTrab(raw), qRut = q.replace(/[.\-\s]/g, '');
+  const nom = _normBusqTrab(nombre || '');
+  return q.split(/\s+/).filter(Boolean).every(p => nom.includes(p))
+    || (/^[0-9k]+$/.test(qRut) && String(rut || '').replace(/[.\-\s]/g, '').toLowerCase().includes(qRut));
+}
+
+function _finTarjeta(k){ _finFiltro = _finFiltro === k ? '' : k; renderListaFiniquitos(); }
+function limpiarFiltrosFiniquitos(){ _finFiltro = ''; const b = document.getElementById('fin-buscar'); if(b) b.value = ''; renderListaFiniquitos(); }
+
+function renderListaFiniquitos(){
+  const { por, pronto } = _finPendientes();
+  const mes = hoyISO().slice(0,7);
+  const delMes = finiquitos_guardados.filter(f => (f.fecha_termino || '').slice(0,7) === mes);
+  const porRatif = finiquitos_guardados.filter(f => f.estado !== 'ratificado' && _finRequiereRatif(f));
+
+  const kp = document.getElementById('fin-kpis-wrap');
+  if(kp){
+    const fijo = (l, v, sub, c) => `<div class="kpi"><div class="kpi-label">${l}</div><div class="kpi-value" style="color:${c};">${v}</div><div class="kpi-sub">${sub}</div></div>`;
+    const filtro = (k, l, v, sub, c) => `<button type="button" class="kpi kpi-filtro${_finFiltro === k ? ' on' : ''}" onclick="_finTarjeta('${k}')" title="${_finFiltro === k ? 'Quitar filtro' : 'Ver solo estos'}"><div class="kpi-label">${l}</div><div class="kpi-value" style="color:${c};">${v}</div><div class="kpi-sub">${sub}</div></button>`;
+    kp.innerHTML = filtro('por', 'Por finiquitar', por.length || '✅ Al día', por.length ? 'contrato terminado o sin marcas' : 'sin pendientes', por.length ? 'var(--t-peligro)' : 'var(--t-exito)')
+      + filtro('pronto', 'Terminan en 30 días', pronto.length, 'contratos por vencer', 'var(--t-aviso)')
+      + fijo('Finiquitos del mes', delMes.length, `${_fmtMFin(delMes.reduce((s,f) => s + (f.total_a_pagar || 0), 0))} a pagar`, 'var(--t-acento)')
+      + filtro('ratif', 'Por ratificar', porRatif.length, 'contratos de más de 30 días', 'var(--t-acento)');
+  }
+  const aviso = document.getElementById('fin-aviso-tarjeta');
+  if(aviso){
+    const nom = { por: 'Por finiquitar', pronto: 'Terminan en 30 días', ratif: 'Por ratificar' }[_finFiltro];
+    aviso.style.display = nom ? 'flex' : 'none';
+    aviso.innerHTML = nom ? `<span>Mostrando solo: <strong>${nom}</strong></span><button type="button" class="ce-limpiar" onclick="_finTarjeta('${_finFiltro}')">Ver todos</button>` : '';
   }
 
-  const ordenados = [...finiquitos_guardados].sort((a,b) => new Date(b.fecha_termino) - new Date(a.fecha_termino));
-  tbody.innerHTML = ordenados.map(f => `<tr id="fila-finiquito-${f.folio}">
-    <td style="font-size:13.5px;">${f.folio}</td>
-    <td style="font-size:14.5px;font-weight:500;">${f.nombre}</td>
-    <td style="font-size:13.5px;">${fmtFecha(f.fecha_termino)}</td>
-    <td style="font-size:13.5px;">${f.causal_label}</td>
-    <td style="font-size:13.5px;text-align:right;font-weight:600;">$${f.total_a_pagar.toLocaleString('es-CL')}</td>
-    <td>
-      <span class="badge ${f.estado==='ratificado'?'badge-verde':'badge-amarillo'}">
-        ${f.estado==='ratificado' ? '✅ Ratificado' : '⏳ Pendiente ratificar'}
-      </span>
-    </td>
-    <td style="display:flex;gap:5px;">
-      <button class="btn btn-secondary btn-sm" onclick="imprimirFiniquito('${f.folio}')" title="Imprimir finiquito"><i class="ti ti-printer"></i></button>
-      ${(f.requiere_carta ?? (CAUSALES_FINIQUITO[f.causal]?.carta)) ? `<button class="btn btn-secondary btn-sm" onclick="imprimirCartaAviso('${f.folio}')" title="Carta de aviso de término (Art. 162)"><i class="ti ti-mail"></i></button>` : ''}
-      ${f.causal === 'renuncia' ? `<button class="btn btn-secondary btn-sm" onclick="imprimirCartaRenuncia('${f.folio}')" title="Formato de carta de renuncia"><i class="ti ti-file-signature"></i></button>` : ''}
-      ${f.estado!=='ratificado' ? `<button class="btn btn-primary btn-sm" onclick="marcarFiniquitoRatificado('${f.folio}')" title="Marcar ratificado"><i class="ti ti-check"></i></button>` : ''}
-    </td>
-  </tr>`).join('');
+  // ── Por finiquitar / Terminan en 30 días ──
+  const cardP = document.getElementById('fin-card-pendientes');
+  const tbP = document.getElementById('tbody-fin-pendientes');
+  if(cardP) cardP.style.display = _finFiltro === 'ratif' ? 'none' : '';
+  const tit = document.getElementById('fin-tit-pendientes');
+  if(tit) tit.textContent = _finFiltro === 'pronto' ? 'Terminan en los próximos 30 días' : 'Por finiquitar';
+  if(tbP){
+    const lista = (_finFiltro === 'pronto' ? pronto : por).filter(x => _finPasaBusqueda(x.t.nombre, x.t.rut));
+    const hoy = hoyISO();
+    tbP.innerHTML = lista.length ? lista.map(x => {
+      const tipo = (x.c.tipo_contrato || x.c.tipo || '—');
+      let ter;
+      if(x.motivo === 'sinmarca') ter = `${x.c.fecha_termino ? fmtFecha(x.c.fecha_termino) : 'Sin fecha'}<div class="tf-rut" style="color:var(--t-peligro);">Sin marcas desde el ${fmtFecha(x.sm.desde).slice(0,5)} · ${x.sm.dias} días laborables seguidos</div>`;
+      else if(x.motivo === 'vencido'){ const d = _diasEntreISO(x.fecha, hoy); ter = `${fmtFecha(x.fecha)}<div class="tf-rut" style="color:var(--t-peligro);">Venció hace ${d} día${d === 1 ? '' : 's'}</div>`; }
+      else { const d = _diasEntreISO(hoy, x.fecha); ter = `${fmtFecha(x.fecha)}<div class="tf-rut">${d === 0 ? 'Termina hoy' : `En ${d} día${d === 1 ? '' : 's'}`}</div>`; }
+      const causal = x.causal ? `${CAUSALES_FINIQUITO[x.causal].label}<div class="tf-rut">${CAUSALES_FINIQUITO[x.causal].articulo}</div>`
+        : `<span style="color:var(--texto3);">Elegir</span><div class="tf-rut">¿Renuncia, abandono o inasistencia?</div>`;
+      return `<tr>${_bonCeldaTrab(x.t.rut)}
+        <td style="font-size:13.5px;text-transform:capitalize;">${_finEsc(tipo)}</td>
+        <td style="font-size:13.5px;">${ter}</td>
+        <td style="font-size:13.5px;" class="wrap-ok">${causal}</td>
+        <td style="text-align:right;white-space:nowrap;"><button class="btn btn-primary btn-sm" onclick="abrirModalFiniquito('${x.t.rut}','${x.motivo === 'sinmarca' ? (x.fecha || '') : ''}')"><i class="ti ti-file-check"></i> Finiquitar</button></td>
+      </tr>`;
+    }).join('')
+    : `<tr><td colspan="5" style="text-align:center;padding:22px;color:var(--texto3);">${
+        (document.getElementById('fin-buscar')?.value || '').trim() ? 'Ningún trabajador coincide con la búsqueda.'
+        : _finFiltro === 'pronto' ? 'Ningún contrato termina en los próximos 30 días.' : '✅ Al día: no hay contratos terminados sin finiquito ni trabajadores con 3 o más días seguidos sin marcas.'}</td></tr>`;
+  }
+
+  // ── Finiquitos generados ──
+  const tbody = document.getElementById('tbody-finiquitos');
+  if(!tbody) return;
+  let gen = [...finiquitos_guardados].filter(f => _finPasaBusqueda(f.nombre, f.rut));
+  if(_finFiltro === 'ratif') gen = gen.filter(f => f.estado !== 'ratificado' && _finRequiereRatif(f));
+  gen.sort((a,b) => (b.fecha_termino || '').localeCompare(a.fecha_termino || ''));
+  if(!gen.length){
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:28px;color:var(--texto3);">${finiquitos_guardados.length ? 'Ningún finiquito coincide con los filtros.' : 'Sin finiquitos generados'}</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = gen.map(f => {
+    const req = _finRequiereRatif(f);
+    const estado = f.estado === 'ratificado'
+      ? `<span class="badge badge-verde">✅ ${req ? 'Ratificado' : 'Firmado'}</span>`
+      : req ? `<span class="badge badge-amarillo">⏳ Por ratificar</span>`
+            : `<span class="badge badge-amarillo">⏳ Por firmar</span><div class="tf-rut">No requiere ratificación (contrato de ${f.duracion_dias ?? (_diasEntreISO(f.fecha_ingreso.slice(0,10), f.fecha_termino) + 1)} días)</div>`;
+    return `<tr id="fila-finiquito-${f.folio}">
+      ${_bonCeldaTrab(f.rut)}
+      <td style="font-size:13.5px;">${fmtFecha(f.fecha_termino)}<div class="tf-rut">Folio ${_finEsc(f.folio)}</div></td>
+      <td style="font-size:13.5px;" class="wrap-ok">${_finEsc(f.causal_label)}<div class="tf-rut">${_finEsc(f.causal_articulo || '')}</div></td>
+      <td style="font-size:14.5px;text-align:right;font-weight:600;">${_fmtMFin(f.total_a_pagar)}${f.gratificacion_proporcional > 0 ? `<div class="tf-rut">+ gratificación en la liquidación</div>` : ''}</td>
+      <td class="wrap-ok">${estado}</td>
+      <td style="white-space:nowrap;text-align:right;">
+        <button class="btn btn-secondary btn-sm" onclick="imprimirFiniquito('${f.folio}')" title="Imprimir finiquito"><i class="ti ti-printer"></i> Finiquito</button>
+        ${(f.requiere_carta ?? (CAUSALES_FINIQUITO[f.causal]?.carta)) ? `<button class="btn btn-secondary btn-sm" onclick="imprimirCartaAviso('${f.folio}')" title="Carta de aviso de término (Art. 162)"><i class="ti ti-mail"></i> Carta</button>` : ''}
+        ${f.causal === 'renuncia' ? `<button class="btn btn-secondary btn-sm" onclick="imprimirCartaRenuncia('${f.folio}')" title="Formato de carta de renuncia"><i class="ti ti-file-signature"></i> Renuncia</button>` : ''}
+        ${f.estado !== 'ratificado' ? `<button class="btn btn-primary btn-sm" onclick="marcarFiniquitoRatificado('${f.folio}')" title="${req ? 'Marcar ratificado' : 'Marcar firmado'}"><i class="ti ti-check"></i> ${req ? 'Ratificado' : 'Firmado'}</button>` : ''}
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+/* ── Ventana del formulario ── */
+function abrirModalFiniquito(rut, fechaPropuesta){
+  ['fin-fecha-termino','fin-causal','fin-fecha-aviso','fin-hechos','fin-letra160','fin-afc-cuenta','fin-alimentos','fin-buscar-trab'].forEach(id => {
+    const el = document.getElementById(id); if(el){ el.value = ''; delete el.dataset.auto; }
+  });
+  const chk = document.getElementById('fin-alimentos-consultado'); if(chk) chk.checked = false;
+  const g = document.getElementById('fin-grat'); if(g) g.checked = false;
+  _poblarSelectTrabajadorFiniquito();
+  const sel = document.getElementById('fin-sel-trabajador');
+  if(sel) sel.value = rut || '';
+  onCambioTrabajadorFiniquito();
+  // Sin marcas: se propone el último día que marcó y la causal queda por
+  // elegir (reemplaza lo que se propuso por el tipo de contrato).
+  const elF = document.getElementById('fin-fecha-termino');
+  if(rut && fechaPropuesta && elF){
+    elF.value = fechaPropuesta; elF.dataset.auto = '1';
+    ['fin-causal','fin-fecha-aviso'].forEach(id => { const el = document.getElementById(id); if(el && el.dataset.auto === '1'){ el.value = ''; delete el.dataset.auto; } });
+    onCambioCausalFiniquito();
+  }
+  const m = document.getElementById('modal-finiquito');
+  if(m) m.style.display = 'flex';
+  setTimeout(() => document.getElementById(rut ? 'fin-causal' : 'fin-buscar-trab')?.focus(), 50);
+}
+function cerrarModalFiniquito(){ const m = document.getElementById('modal-finiquito'); if(m) m.style.display = 'none'; }
+
+/* Buscador del trabajador dentro de la ventana: filtra el desplegable. */
+function filtrarTrabajadorFiniquito(){
+  const sel = document.getElementById('fin-sel-trabajador');
+  const raw = document.getElementById('fin-buscar-trab')?.value || '';
+  if(!sel) return;
+  const q = _normBusqTrab(raw), qRut = q.replace(/[.\-\s]/g, '');
+  let visibles = [];
+  [...sel.options].forEach(o => {
+    if(!o.value){ o.hidden = false; return; }
+    const txt = _normBusqTrab(o.textContent);
+    const ok = !raw.trim() || q.split(/\s+/).filter(Boolean).every(p => txt.includes(p)) || (/^[0-9k]+$/.test(qRut) && o.value.replace(/[.\-\s]/g, '').toLowerCase().includes(qRut));
+    o.hidden = !ok; if(ok) visibles.push(o.value);
+  });
+  if(visibles.length === 1 && sel.value !== visibles[0]){ sel.value = visibles[0]; onCambioTrabajadorFiniquito(); }
 }
 
 /* ════════════════════════════════════════════════════════
@@ -645,7 +832,7 @@ function _generarHTMLFiniquito(fin){
 
     <p>${C()} Como consecuencia del término de la relación laboral, el trabajador tiene derecho a las siguientes prestaciones:</p>
     ${_tablaPrestacionesFin(fin)}
-    ${fin.sueldo_pendiente > 0 ? '' : `<p>La remuneración de ${mesUlt}${fin.dias_ultimo_mes != null ? ` (${fin.dias_ultimo_mes} día${fin.dias_ultimo_mes!==1?'s':''})` : ''} se paga en la liquidación de sueldo de ese período${fin.liquidacion_ultimo_mes ? `, folio ${_escFin(fin.liquidacion_ultimo_mes.folio)}, por un líquido de ${_fmtMFin(fin.liquidacion_ultimo_mes.liquido)}` : ''}, con sus cotizaciones previsionales.</p>`}
+    ${fin.sueldo_pendiente > 0 ? '' : `<p>La remuneración de ${mesUlt}${fin.dias_ultimo_mes != null ? ` (${fin.dias_ultimo_mes} día${fin.dias_ultimo_mes!==1?'s':''})` : ''} ${fin.gratificacion_proporcional > 0 ? `, junto con la gratificación proporcional (artículo 52 del Código del Trabajo) por ${_fmtMFin(fin.gratificacion_proporcional)},` : ''} se paga${fin.gratificacion_proporcional > 0 ? 'n' : ''} en la liquidación de sueldo de ese período${fin.liquidacion_ultimo_mes ? `, folio ${_escFin(fin.liquidacion_ultimo_mes.folio)}, por un líquido de ${_fmtMFin(fin.liquidacion_ultimo_mes.liquido)}` : ''}, con sus cotizaciones previsionales.</p>`}
     <p>La suma de <strong>${_fmtMFin(fin.total_a_pagar)}</strong> se paga al trabajador mediante ${formaPago}, quien la recibe en este acto
     a su entera satisfacción.</p>
 

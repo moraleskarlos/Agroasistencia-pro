@@ -1946,94 +1946,40 @@
           </div>
         </div>
 
+        <div class="kpi-grid" id="fin-kpis-wrap"></div>
+
+        <!-- Dic 2026 — rediseño (opción B): tarjetas que filtran, lista
+             "Por finiquitar", buscador y formulario en ventana. -->
         <div id="panel-rem-finiquitos">
-          <div class="card" style="margin-bottom:14px;max-width:900px;">
-            <div class="card-title card-title-oscuro"><i class="ti ti-file-text"></i> Generar finiquito</div>
-            <div class="form-grid">
-              <div class="form-group">
-                <label>Trabajador</label>
-                <select id="fin-sel-trabajador" onchange="onCambioTrabajadorFiniquito()"><option value="">— Seleccionar trabajador —</option></select>
-              </div>
-              <div class="form-group">
-                <label>Fecha de término</label>
-                <input type="date" id="fin-fecha-termino" onchange="onCambioCausalFiniquito()">
-              </div>
-              <div class="form-group">
-                <label>Causal de término</label>
-                <select id="fin-causal" onchange="onCambioCausalFiniquito()">
-                  <option value="">— Selecciona causal —</option>
-                  <option value="mutuo_acuerdo">Mutuo acuerdo de las partes (Art. 159 N°1)</option>
-                  <option value="renuncia">Renuncia voluntaria (Art. 159 N°2)</option>
-                  <option value="vencimiento_plazo">Vencimiento del plazo convenido (Art. 159 N°4)</option>
-                  <option value="conclusion_obra">Conclusión de la obra o faena (Art. 159 N°5)</option>
-                  <option value="art160_1">Conductas indebidas graves (Art. 160 N°1)</option>
-                  <option value="art160_3">Inasistencia injustificada (Art. 160 N°3)</option>
-                  <option value="art160_4">Abandono del trabajo (Art. 160 N°4)</option>
-                  <option value="art160_7">Incumplimiento grave del contrato (Art. 160 N°7)</option>
-                  <option value="necesidades_empresa">Necesidades de la empresa (Art. 161)</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label>Fecha de aviso al trabajador</label>
-                <input type="date" id="fin-fecha-aviso">
-                <div style="font-size:13px;color:var(--texto3);margin-top:3px;">Día en que se entregó la carta de aviso. En necesidades de la empresa, con 30 días o más de anticipación no se paga aviso previo.</div>
-              </div>
-              <div class="form-group" id="fin-grupo-afc" style="display:none;">
-                <label>Aporte del empleador a la cuenta individual AFC</label>
-                <input type="number" id="fin-afc-cuenta" min="0" step="1" placeholder="Según certificado de la AFC">
-                <div id="fin-afc-sugerencia" style="font-size:13px;color:var(--texto3);margin-top:3px;">Art. 13 Ley 19.728: se descuenta de la indemnización por años de servicio. Vacío = no se descuenta.</div>
-              </div>
-              <div class="form-group">
-                <label>Retención por pensión de alimentos ($)</label>
-                <input type="number" id="fin-alimentos" min="0" step="1" placeholder="0 si no corresponde">
-                <label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-weight:400;font-size:13.5px;">
-                  <input type="checkbox" id="fin-alimentos-consultado" style="width:auto;"> Consulté el Registro Nacional de Deudores de Pensiones de Alimentos
-                </label>
-                <div style="font-size:13px;color:var(--texto3);margin-top:3px;">Ley 21.389: si el trabajador está en el Registro, se retiene y se paga en la cuenta que ordenó el tribunal. No retener se multa con el doble.</div>
-              </div>
-              <div class="form-group">
-                <label>Forma de pago del finiquito</label>
-                <select id="fin-forma-pago">
-                  <option value="transferencia">Transferencia electrónica</option>
-                  <option value="vale_vista">Vale vista</option>
-                  <option value="cheque">Cheque nominativo</option>
-                  <option value="efectivo">Efectivo</option>
-                </select>
-              </div>
-              <div class="form-group" id="fin-grupo-letra160" style="display:none;">
-                <label>Conducta (Art. 160 N°1)</label>
-                <select id="fin-letra160">
-                  <option value="">— Selecciona —</option>
-                  <option value="a">a) Falta de probidad</option>
-                  <option value="b">b) Acoso sexual</option>
-                  <option value="c">c) Vías de hecho contra el empleador u otro trabajador</option>
-                  <option value="d">d) Injurias al empleador</option>
-                  <option value="e">e) Conducta inmoral que afecte a la empresa</option>
-                  <option value="f">f) Acoso laboral</option>
-                </select>
-              </div>
-              <div class="form-group" id="fin-grupo-hechos" style="display:none;grid-column:1/-1;">
-                <label id="fin-label-hechos">Hechos en que se funda el término</label>
-                <textarea id="fin-hechos" rows="3" placeholder="Describe con fechas concretas lo ocurrido (ej.: no se presentó a trabajar los días 2, 3 y 4 de septiembre, sin aviso ni justificación)."></textarea>
+          <div class="aus-barra">
+            <div></div>
+            <button class="btn btn-primary" onclick="abrirModalFiniquito()"><i class="ti ti-plus"></i> Nuevo finiquito</button>
+          </div>
+          <div class="card" style="margin-bottom:14px;">
+            <div class="tf-filtros">
+              <div class="tf-buscar"><i class="ti ti-search"></i><input type="text" class="f-input" id="fin-buscar" placeholder="Busca por nombre o RUT (con o sin puntos y guion)…" oninput="renderListaFiniquitos()" autocomplete="off"></div>
+              <div class="tf-fila">
+                <button type="button" class="ce-limpiar tf-limpiar" onclick="limpiarFiltrosFiniquitos()">Limpiar filtros</button>
               </div>
             </div>
-            <div style="display:flex;gap:8px;margin-top:10px;">
-              <button class="btn btn-secondary btn-sm" onclick="previsualizarFiniquito()"><i class="ti ti-eye"></i> Vista previa</button>
-              <button class="btn btn-primary btn-sm" onclick="generarFiniquito()"><i class="ti ti-file-check"></i> Generar finiquito</button>
-            </div>
-            <div style="font-size:13px;color:var(--texto3);margin-top:8px;">
-              <i class="ti ti-info-circle"></i> Cubre las causales más frecuentes. Un despido por Art. 160 debe
-              poder probarse (los hechos deben constar en la carta); casos con fuero laboral o pactos especiales
-              deben revisarse con un abogado laboral antes de firmar.
+            <div class="tf-seleccion" id="fin-aviso-tarjeta" style="display:none;"></div>
+            <div id="fin-card-pendientes">
+              <div class="card-title card-title-oscuro"><i class="ti ti-alert-triangle"></i> <span id="fin-tit-pendientes">Por finiquitar</span></div>
+              <div class="tabla-wrap">
+                <table class="tabla tabla-trab">
+                  <thead><tr><th>Trabajador</th><th>Contrato</th><th>Término</th><th>Causal propuesta</th><th></th></tr></thead>
+                  <tbody id="tbody-fin-pendientes"></tbody>
+                </table>
+              </div>
             </div>
           </div>
 
           <div class="card">
             <div class="card-title card-title-oscuro"><i class="ti ti-list"></i> Finiquitos generados</div>
             <div class="tabla-wrap">
-              <table class="tabla">
+              <table class="tabla tabla-trab">
                 <thead><tr>
-                  <th>Folio</th><th>Trabajador</th><th>Término</th><th>Causal</th><th>Total</th><th>Estado</th><th></th>
+                  <th>Trabajador</th><th>Término</th><th>Causal</th><th style="text-align:right;">Total</th><th>Estado</th><th></th>
                 </tr></thead>
                 <tbody id="tbody-finiquitos"></tbody>
               </table>
@@ -2466,6 +2412,98 @@
   <div style="background:#fff;border-radius:var(--radius-lg);padding:22px 24px;width:100%;max-width:600px;max-height:92vh;overflow-y:auto;box-shadow:var(--shadow-md);">
     <div style="font-size:17px;font-weight:700;margin-bottom:12px;" id="aus-modal-titulo">Registrar ausencia</div>
     <div id="aus-modal-cuerpo"></div>
+  </div>
+</div>
+
+<div id="modal-finiquito" class="modal-overlay">
+  <div style="background:#fff;border-radius:var(--radius-lg);padding:22px 24px;width:100%;max-width:860px;max-height:92vh;overflow-y:auto;box-shadow:var(--shadow-md);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <div style="font-size:17px;font-weight:700;">Generar finiquito</div>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="cerrarModalFiniquito()" aria-label="Cerrar">✕</button>
+    </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Trabajador</label>
+            <div class="tf-buscar" style="margin:0 0 6px;"><i class="ti ti-search"></i><input class="f-input" id="fin-buscar-trab" placeholder="Busca por nombre o RUT…" autocomplete="off" oninput="filtrarTrabajadorFiniquito()"></div>
+            <select id="fin-sel-trabajador" onchange="onCambioTrabajadorFiniquito()"><option value="">— Seleccionar trabajador —</option></select>
+          </div>
+          <div class="form-group">
+            <label>Fecha de término</label>
+            <input type="date" id="fin-fecha-termino" onchange="onCambioCausalFiniquito()">
+          </div>
+          <div class="form-group">
+            <label>Causal de término</label>
+            <select id="fin-causal" onchange="onCambioCausalFiniquito()">
+              <option value="">— Selecciona causal —</option>
+              <option value="mutuo_acuerdo">Mutuo acuerdo de las partes (Art. 159 N°1)</option>
+              <option value="renuncia">Renuncia voluntaria (Art. 159 N°2)</option>
+              <option value="vencimiento_plazo">Vencimiento del plazo convenido (Art. 159 N°4)</option>
+              <option value="conclusion_obra">Conclusión de la obra o faena (Art. 159 N°5)</option>
+              <option value="art160_1">Conductas indebidas graves (Art. 160 N°1)</option>
+              <option value="art160_3">Inasistencia injustificada (Art. 160 N°3)</option>
+              <option value="art160_4">Abandono del trabajo (Art. 160 N°4)</option>
+              <option value="art160_7">Incumplimiento grave del contrato (Art. 160 N°7)</option>
+              <option value="necesidades_empresa">Necesidades de la empresa (Art. 161)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Fecha de aviso al trabajador</label>
+            <input type="date" id="fin-fecha-aviso">
+            <div style="font-size:13px;color:var(--texto3);margin-top:3px;">Día en que se entregó la carta de aviso. En necesidades de la empresa, con 30 días o más de anticipación no se paga aviso previo.</div>
+          </div>
+          <div class="form-group" id="fin-grupo-afc" style="display:none;">
+            <label>Aporte del empleador a la cuenta individual AFC</label>
+            <input type="number" id="fin-afc-cuenta" min="0" step="1" placeholder="Según certificado de la AFC">
+            <div id="fin-afc-sugerencia" style="font-size:13px;color:var(--texto3);margin-top:3px;">Art. 13 Ley 19.728: se descuenta de la indemnización por años de servicio. Vacío = no se descuenta.</div>
+          </div>
+          <div class="form-group">
+            <label>Retención por pensión de alimentos ($)</label>
+            <input type="number" id="fin-alimentos" min="0" step="1" placeholder="0 si no corresponde">
+            <label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-weight:400;font-size:13.5px;">
+              <input type="checkbox" id="fin-alimentos-consultado" style="width:auto;"> Consulté el Registro Nacional de Deudores de Pensiones de Alimentos
+            </label>
+            <div style="font-size:13px;color:var(--texto3);margin-top:3px;">Ley 21.389: si el trabajador está en el Registro, se retiene y se paga en la cuenta que ordenó el tribunal. No retener se multa con el doble.</div>
+          </div>
+          <div class="form-group">
+            <label>Forma de pago del finiquito</label>
+            <select id="fin-forma-pago">
+              <option value="transferencia">Transferencia electrónica</option>
+              <option value="vale_vista">Vale vista</option>
+              <option value="cheque">Cheque nominativo</option>
+              <option value="efectivo">Efectivo</option>
+            </select>
+          </div>
+          <div class="form-group" id="fin-grupo-grat" style="grid-column:1/-1;">
+            <label style="display:flex;align-items:center;gap:6px;font-weight:600;">
+              <input type="checkbox" id="fin-grat" style="width:auto;"> Pagar gratificación proporcional (Art. 52)
+            </label>
+            <div style="font-size:13px;color:var(--texto3);margin-top:3px;">25% de lo ganado en el año, con tope de 4,75 ingresos mínimos al año proporcional a los meses trabajados. Es imponible: se paga en la liquidación del mes de término. Márcala solo si la empresa paga gratificación anual.</div>
+          </div>
+          <div class="form-group" id="fin-grupo-letra160" style="display:none;">
+            <label>Conducta (Art. 160 N°1)</label>
+            <select id="fin-letra160">
+              <option value="">— Selecciona —</option>
+              <option value="a">a) Falta de probidad</option>
+              <option value="b">b) Acoso sexual</option>
+              <option value="c">c) Vías de hecho contra el empleador u otro trabajador</option>
+              <option value="d">d) Injurias al empleador</option>
+              <option value="e">e) Conducta inmoral que afecte a la empresa</option>
+              <option value="f">f) Acoso laboral</option>
+            </select>
+          </div>
+          <div class="form-group" id="fin-grupo-hechos" style="display:none;grid-column:1/-1;">
+            <label id="fin-label-hechos">Hechos en que se funda el término</label>
+            <textarea id="fin-hechos" rows="3" placeholder="Describe con fechas concretas lo ocurrido (ej.: no se presentó a trabajar los días 2, 3 y 4 de septiembre, sin aviso ni justificación)."></textarea>
+          </div>
+        </div>
+    <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end;">
+      <button class="btn btn-secondary btn-sm" onclick="cerrarModalFiniquito()">Cancelar</button>
+      <button class="btn btn-secondary btn-sm" onclick="previsualizarFiniquito()"><i class="ti ti-eye"></i> Vista previa</button>
+      <button class="btn btn-primary btn-sm" onclick="generarFiniquito()"><i class="ti ti-file-check"></i> Generar finiquito</button>
+    </div>
+    <div style="font-size:13px;color:var(--texto3);margin-top:8px;">
+      <i class="ti ti-info-circle"></i> Un despido por Art. 160 debe poder probarse (los hechos deben constar en la carta); casos con fuero laboral o pactos especiales deben revisarse con un abogado laboral antes de firmar.
+    </div>
   </div>
 </div>
 

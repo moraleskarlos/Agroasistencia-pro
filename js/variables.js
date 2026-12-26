@@ -137,6 +137,21 @@ function construirVariablesRemuneracion(rut, periodo){
     gratificacion = Math.round(Math.min(baseG * 0.25, gratificacion_tope || Infinity));
     if(!imm) gratificacion = Math.round(baseG * 0.25);
   }
+  // ✅ dic 2026 — gratificación proporcional al término (Art. 52 CT),
+  // solo si el finiquito la marca ("Pagar gratificación proporcional") y
+  // el contrato no la pagaba mensual. Es remuneración imponible: se paga
+  // en la liquidación del mes de término (cotiza y va a PreviRed y al
+  // Libro), como el sueldo de esos días.
+  let gratificacion_art52 = false;
+  if(contrato.gratificacion !== 'art50' && _finiquitoPagaGratificacion(rut, periodo)){
+    const indG = getIndicadoresPorPeriodo(periodo);
+    const imm = indG?.renta_minima || indG?.imm || 0;
+    const baseMes = sueldo_proporcional
+      + haberes_clasificados.imponibles.reduce((s,h) => s + (parseFloat(h.monto)||0), 0)
+      + horas_extra.total_imponible;
+    const g = _gratificacionProporcionalArt52(rut, periodo, contrato, baseMes, dias_contrato_mes, imm);
+    gratificacion = g.monto; gratificacion_tope = g.tope; gratificacion_art52 = true;
+  }
 
   // ── 9. Totales ───────────────────────────────────────
   const total_imponible = _calcularTotalImponible(
@@ -189,7 +204,8 @@ function construirVariablesRemuneracion(rut, periodo){
     sueldo_fuente,         // 'Contrato' o 'Anexo cambio remuneración...'
     valor_dia,             // sueldo_base / 30
     sueldo_tramos,         // ✅ H7 — tramos del mes si hubo anexo de sueldo a mitad de mes
-    gratificacion,         // ✅ Art. 50 mensual (opcional)
+    gratificacion,         // ✅ Art. 50 mensual (opcional) o Art. 52 al término
+    gratificacion_art52,
     gratificacion_tope,
 
     // Asistencia
@@ -251,6 +267,64 @@ function construirVariablesRemuneracion(rut, periodo){
    remuneración del CONTRATO VIGENTE (vigencia desde su inicio; antes un
    anexo de un contrato anterior seguía mandando sobre el contrato
    nuevo), por RUT o por ID del trabajador, ordenados por fecha. */
+/* ✅ dic 2026 — ¿El finiquito de este mes paga gratificación
+   proporcional? (o la vista previa del finiquito la está calculando) */
+let _finGratVistaPrevia = null; // { rut, periodo } mientras se calcula la vista previa
+function _finiquitoPagaGratificacion(rut, periodo){
+  if(_finGratVistaPrevia && _finGratVistaPrevia.rut === rut && _finGratVistaPrevia.periodo === periodo) return true;
+  const lista = (typeof finiquitos_guardados !== 'undefined' && finiquitos_guardados.length) ? finiquitos_guardados
+    : (typeof Datos !== 'undefined' ? (Datos.leer('agro_finiquitos', null) || []) : []);
+  return lista.some(f => f.rut === rut && f.pagar_gratificacion && (f.fecha_termino || '').slice(0,7) === periodo);
+}
+
+/* Art. 52 CT — 25% de lo devengado en el año (desde el 1 de enero o el
+   inicio del contrato hasta el término), con tope de 4,75 IMM ÷ 12 por
+   mes trabajado (meses de 30 días con contrato). Toma las liquidaciones
+   guardadas de los meses anteriores del mismo contrato y año. */
+function _gratificacionProporcionalArt52(rut, periodo, contrato, baseMes, diasContratoMes, imm){
+  const anio = periodo.slice(0,4);
+  const desde = (contrato?.fecha_inicio || '').slice(0,7);
+  const ant = (typeof liquidaciones_guardadas !== 'undefined' ? liquidaciones_guardadas : [])
+    .filter(l => l.rut === rut && l.periodo < periodo && l.periodo.slice(0,4) === anio && (!desde || l.periodo >= desde));
+  const base = baseMes + ant.reduce((s,l) => s + Math.max(0, (l.total_haberes_imponibles || 0) - (l.gratificacion || 0)), 0);
+  const meses = (diasContratoMes + ant.reduce((s,l) => s + (l.dias_contrato_mes ?? DIVISOR_MES), 0)) / DIVISOR_MES;
+  const tope = imm ? Math.round(4.75 * imm / 12 * meses) : 0;
+  const monto = Math.round(tope ? Math.min(base * 0.25, tope) : base * 0.25);
+  return { monto, tope, base: Math.round(base), meses: +meses.toFixed(2) };
+}
+
+/* ✅ dic 2026 — Días laborables seguidos sin marca de un trabajador,
+   contando hacia atrás desde `hasta` (por defecto, el último día en que
+   alguien marcó, hasta ayer). Los días en que nadie marcó, los feriados
+   y los días que no le tocaban no cuentan ni cortan la racha; una marca
+   suya o una ausencia justificada (vacaciones, licencia, permiso) la
+   cortan. Una ausencia injustificada registrada sí cuenta. Devuelve
+   { dias, desde, hasta, ultima_marca }. */
+function _diasSeguidosSinMarca(rut, hasta, cache = {}){ // `cache`: compartir entre trabajadores de una misma pantalla
+  const leer = f => { try{ return Datos.leer('asistencia_' + f, []) || []; }catch{ return []; } };
+  const marcasDe = f => (cache[f] ??= leer(f));
+  const anterior = f => { const d = new Date(Date.UTC(+f.slice(0,4), +f.slice(5,7)-1, +f.slice(8,10) - 1)); return d.toISOString().slice(0,10); };
+  const hoy = (typeof hoyISO === 'function') ? hoyISO() : new Date().toISOString().slice(0,10);
+  let f = hasta || anterior(hoy);
+  if(!hasta){ for(let i = 0; i < 20 && !marcasDe(f).length; i++) f = anterior(f); }
+  const c = _getContratoVigente(rut, f.slice(0,7)) || _getContratoVigente(rut, anterior(f.slice(0,7) + '-01').slice(0,7));
+  const ini = (c?.fecha_inicio || '').slice(0,10), ter = (c?.fecha_termino || '').slice(0,10);
+  if(ter && ter < f) f = ter;
+  const nov = (typeof novedades !== 'undefined' ? novedades : []).filter(n => n.trabajador_rut === rut && n.aprobado !== false);
+  let dias = 0, desde = '', hastaR = '';
+  for(let i = 0; i < 70 && (!ini || f >= ini); i++, f = anterior(f)){
+    const m = marcasDe(f);
+    if(m.some(x => x.rut === rut)) return { dias, desde, hasta: hastaR, ultima_marca: f };
+    if(!m.length) continue;
+    if(typeof esFeriado === 'function' && esFeriado(f)) continue;
+    if(!_esDiaLaboral(rut, f)) continue;
+    const n = nov.find(n => n.fecha_inicio && f >= n.fecha_inicio && f <= (n.fecha_fin || n.fecha_inicio));
+    if(n && n.tipo !== 'ausencia_injustificada') return { dias, desde, hasta: hastaR, ultima_marca: '' };
+    dias++; desde = f; if(!hastaR) hastaR = f;
+  }
+  return { dias, desde, hasta: hastaR, ultima_marca: '' };
+}
+
 function _anexosSueldo(rut, contrato){
   const tid = trabajadores.find(t => t.rut === rut)?.id;
   const ini = (contrato?.fecha_inicio || '').slice(0,10);

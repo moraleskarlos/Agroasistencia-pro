@@ -1229,7 +1229,9 @@ function _generarHTMLLiquidacion(liq, guardada){
     const vTxt = g.valores.size === 1 ? ` × ${m([...g.valores][0])}` : '';
     habImp.push([`Horas extra ${rec} (${hTxt} h${vTxt})`, m(g.monto)]);
   });
-  if((liq.gratificacion || 0) > 0) habImp.push([`Gratificación legal (Art. 50, 25%${liq.gratificacion_tope && liq.gratificacion >= liq.gratificacion_tope ? ', con tope' : ''})`, m(liq.gratificacion)]);
+  if((liq.gratificacion || 0) > 0) habImp.push([liq.gratificacion_art52
+    ? `Gratificación proporcional al término (Art. 52, 25%${liq.gratificacion_tope && liq.gratificacion >= liq.gratificacion_tope ? ', con tope' : ''})`
+    : `Gratificación legal (Art. 50, 25%${liq.gratificacion_tope && liq.gratificacion >= liq.gratificacion_tope ? ', con tope' : ''})`, m(liq.gratificacion)]);
   const habNoImp = (liq.haberes_variables || []).filter(h => h.imponible === false).map(h => [esc(_labelHaber(h.tipo)), m(h.monto)]);
   // ✅ dic 2026 — asignación familiar (no imponible)
   if(liq.asignacion_familiar > 0){
