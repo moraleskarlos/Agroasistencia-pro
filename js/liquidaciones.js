@@ -631,13 +631,13 @@ function abrirRecalcularCambios(){
   const ov = document.createElement('div');
   ov.id = 'modal-reabrir-liq';
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:3000;';
-  ov.innerHTML = `<div style="background:#fff;border-radius:10px;max-width:560px;width:94%;padding:20px 22px;box-shadow:0 10px 30px rgba(0,0,0,.25);max-height:90vh;overflow:auto;">
+  ov.innerHTML = `<div style="background:#fff;border-radius:10px;max-width:780px;width:94%;padding:20px 22px;box-shadow:0 10px 30px rgba(0,0,0,.25);max-height:90vh;overflow:auto;">
     <div style="font-size:16px;font-weight:700;margin-bottom:4px;">Recalcular las que cambiaron (${lista.length})</div>
     <div style="font-size:14px;color:var(--texto2);margin-bottom:10px;">${getNombreMes(periodo)} · solo estas liquidaciones; las demás no se tocan.</div>
-    <table class="tabla" style="min-width:0;margin-bottom:12px;"><thead><tr><th>Trabajador</th><th style="text-align:right;">Generada</th><th style="text-align:right;">Con datos actuales</th></tr></thead><tbody>
+    <table class="tabla" style="min-width:0;width:100%;margin-bottom:12px;"><thead><tr><th>Trabajador</th><th style="text-align:right;white-space:nowrap;">Generada</th><th style="text-align:right;white-space:nowrap;">Con datos actuales</th></tr></thead><tbody>
       ${lista.map(x => { const md = _motivoDetectado(x.rut, periodo); return `<tr><td>${x.nombre}<div class="tf-rut">${x.rut}</div>
-        <div style="font-size:12.5px;color:${md.lista.length ? 'var(--t-acento-osc, #1e5a6b)' : 'var(--t-aviso)'};margin-top:2px;">${md.lista.length ? md.lista.map(m => `<strong>${MOTIVOS_REAPERTURA[m.tipo].split(' (')[0]}:</strong> ${m.texto}`).join('<br>') : 'No se identificó el cambio: escríbelo en el detalle'}</div></td>
-        <td style="text-align:right;">${_fmtPesos(x.liquido - (x.diferencia || 0))}</td><td style="text-align:right;font-weight:700;">${_fmtPesos(x.liquido)}</td></tr>`; }).join('')}
+        <div style="font-size:12.5px;color:${md.lista.length ? 'var(--t-acento-osc, #1e5a6b)' : 'var(--t-aviso)'};margin-top:2px;">${md.lista.length ? md.lista.map(m => { const et = MOTIVOS_REAPERTURA[m.tipo].split(' (')[0]; return m.texto.startsWith(et) ? `<strong>${et}</strong>${m.texto.slice(et.length)}` : `<strong>${et}:</strong> ${m.texto}`; }).join('<br>') : 'No se identificó el cambio: escríbelo en el detalle'}</div></td>
+        <td style="text-align:right;white-space:nowrap;">${_fmtPesos(x.liquido - (x.diferencia || 0))}</td><td style="text-align:right;font-weight:700;white-space:nowrap;">${_fmtPesos(x.liquido)}</td></tr>`; }).join('')}
     </tbody></table>
     <div class="form-group"><label>Detalle (opcional)</label>
       <textarea id="reabrir-motivo" rows="2" placeholder="Algo más que quieras dejar en el historial"></textarea>
