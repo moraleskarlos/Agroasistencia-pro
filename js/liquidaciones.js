@@ -1220,7 +1220,15 @@ function _generarHTMLLiquidacion(liq, guardada){
   const nInasist = faltas.length + sinGoce.length || (liq.dias_ausencia || 0);
   const nLic = (liq.dias_a_descontar||0) - (liq.dias_ausencia||0) - (liq.dias_fuera_contrato||0);
   (liq.haberes_variables || []).filter(h => h.imponible !== false).forEach(h => habImp.push([esc(_labelHaber(h.tipo)), m(h.monto)]));
-  (liq.horas_extra || []).forEach(h => habImp.push([`Horas extra ${String(h.horas).replace('.',',')} h ${h.recargo} (${(h.fecha||'').slice(8,10)}/${(h.fecha||'').slice(5,7)})`, m(h.monto_imponible)]));
+  // ✅ dic 2026 — horas extra agrupadas por recargo: una línea con horas × valor hora
+  // (el monto es la suma exacta de cada registro; el detalle diario queda en Bonos y Horas Extras)
+  const heGrupos = {};
+  (liq.horas_extra || []).forEach(h => { const g = heGrupos[h.recargo] = heGrupos[h.recargo] || { horas: 0, monto: 0, valores: new Set() }; g.horas += +h.horas || 0; g.monto += h.monto_imponible || 0; g.valores.add(h.valor_hora_extra); });
+  Object.entries(heGrupos).forEach(([rec, g]) => {
+    const hTxt = String(Math.round(g.horas * 100) / 100).replace('.', ',');
+    const vTxt = g.valores.size === 1 ? ` × ${m([...g.valores][0])}` : '';
+    habImp.push([`Horas extra ${rec} (${hTxt} h${vTxt})`, m(g.monto)]);
+  });
   if((liq.gratificacion || 0) > 0) habImp.push([`Gratificación legal (Art. 50, 25%${liq.gratificacion_tope && liq.gratificacion >= liq.gratificacion_tope ? ', con tope' : ''})`, m(liq.gratificacion)]);
   const habNoImp = (liq.haberes_variables || []).filter(h => h.imponible === false).map(h => [esc(_labelHaber(h.tipo)), m(h.monto)]);
   // ✅ dic 2026 — asignación familiar (no imponible)
