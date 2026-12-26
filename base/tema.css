@@ -570,6 +570,13 @@ button.kpi-filtro.on{border-color:var(--t-acento);box-shadow:inset 0 0 0 2px var
 /* Descuentos (rediseño dic 2026) */
 #descuentos-kpis-wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))} #descuentos-kpis-wrap .kpi{min-width:0;max-width:none}
 #fin-kpis-wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))} #fin-kpis-wrap .kpi{min-width:0;max-width:none}
+#libro-kpis-wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))} #libro-kpis-wrap .kpi{min-width:0;max-width:none}
+.libro-fila{cursor:pointer} .libro-fila:hover td{background:var(--t-acento-sua,#eef6f8)}
+.libro-det td{background:#f8fafc;padding:12px 14px}
+.libro-det-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;font-size:13.5px}
+.libro-det-grid h4{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.3px;color:var(--texto3)}
+.libro-det-grid .ln{display:flex;justify-content:space-between;gap:8px;padding:2px 0;border-bottom:1px dotted #e2e8f0}
+.libro-det-grid .ln.tot{font-weight:700;border-bottom:none}
 .plan-nom-alerta{display:inline-block;margin-top:2px;font-size:11.5px;font-weight:700;color:var(--t-peligro);}
 .des-cuotas{display:grid;grid-template-columns:60px 150px 110px 1fr;gap:6px 12px;font-size:14px}
 

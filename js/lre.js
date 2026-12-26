@@ -244,7 +244,7 @@ function _lreConstruir(periodo, empresaId){
   }
   if(typeof _estadoLiquidacion === 'function'){
     const desact = lista.filter(l => _estadoLiquidacion(l.rut, periodo).estado === 'desactualizada');
-    if(desact.length) generales.push({ tipo:'aviso', texto: `${desact.length} liquidación${desact.length!==1?'es':''} con datos cambiados (🟡): ${desact.map(l => l.nombre).join(', ')} — reábrelas antes de subir el LRE` });
+    if(desact.length) generales.push({ tipo:'aviso', texto: `${desact.length} liquidación${desact.length!==1?'es':''} con datos cambiados (🟡): ${desact.map(l => l.nombre).join(', ')} — usa "Recalcular las que cambiaron" en Remuneraciones antes de subir el LRE` });
   }
   const encabezado = LRE_COLUMNAS.map(([c, n]) => `${n}(${c})`).join(';');
   const cuerpo = filas.map(f => LRE_COLUMNAS.map(([c]) => String(f.fila[c] ?? '')).join(';'));

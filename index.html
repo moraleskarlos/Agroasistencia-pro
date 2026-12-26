@@ -7,7 +7,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="console.warn('Supabase CDN no disponible')"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" onerror="console.warn('XLSX CDN no disponible'); window.XLSX={utils:{json_to_sheet:()=>({}),book_new:()=>({}),book_append_sheet:()=>{},sheet_to_json:()=>[]},read:()=>({}),writeFile:()=>{}};"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css" onerror="console.warn('Tabler icons no disponible')">
-  <link rel="stylesheet" href="css/estilos.css">
+  <link rel="stylesheet" href="css/estilos.css?v=00345026">
 </head>
 <body>
 <div class="app">
@@ -1651,66 +1651,34 @@
         <div class="sec-header">
           <div>
             <div class="sec-title">Libro de Remuneraciones</div>
-            <div class="sec-sub">Generación, revisión y exportación del libro electrónico</div>
+            <div class="sec-sub">Revisión, exportación y archivo LRE para la Dirección del Trabajo</div>
           </div>
         </div>
 
+        <!-- Dic 2026 — rediseño (opción B): mes con flechas, empresa
+             obligatoria, tarjetas, 2 pestañas, tabla compacta con detalle
+             y estado del LRE por trabajador. -->
         <div id="panel-rem-libro">
-
-          <!-- KPIs -->
-          <div class="kpi-grid" style="margin-bottom:16px;">
-            <div class="kpi azul"><div class="kpi-label">Trabajadores</div><div class="kpi-value" id="libro-kpi-trab">0</div><div class="kpi-sub">en el libro</div></div>
-            <div class="kpi verde"><div class="kpi-label">Total haberes</div><div class="kpi-value" id="libro-kpi-haberes" style="font-size:18px;">—</div><div class="kpi-sub">período</div></div>
-            <div class="kpi rojo"><div class="kpi-label">Total prev.</div><div class="kpi-value" id="libro-kpi-prev" style="font-size:18px;">—</div><div class="kpi-sub">cotizaciones</div></div>
-            <div class="kpi amarillo"><div class="kpi-label">Total líquido</div><div class="kpi-value" id="libro-kpi-liquido" style="font-size:18px;">—</div><div class="kpi-sub">a pagar</div></div>
+          <div class="aus-barra">
+            <div class="plan-mes">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="moverMesLibro(-1)" aria-label="Mes anterior">‹</button>
+              <b id="libro-mes-label">—</b>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="moverMesLibro(1)" aria-label="Mes siguiente">›</button>
+              <input type="month" id="libro-periodo-selector" style="display:none;" onchange="renderLibro()">
+              <select id="libro-filtro-empresa" onchange="renderLibro()" style="margin-left:10px;padding:7px 10px;font-size:14.5px;max-width:360px;" aria-label="Empresa empleadora"></select>
+            </div>
+            <div id="libro-acciones" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
           </div>
 
-          <!-- Controles -->
-          <div class="card" style="margin-bottom:14px;">
-            <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;">
-              <div class="form-group" style="margin:0;">
-                <label>Período</label>
-                <input type="month" id="libro-periodo-selector" onchange="renderLibro()" style="padding:7px 10px;font-size:14.5px;">
-              </div>
-              <div class="form-group" style="margin:0;">
-                <label>Empresa empleadora</label>
-                <select id="libro-filtro-empresa" onchange="renderLibro()" style="padding:7px 10px;font-size:14.5px;">
-                  <option value="">Todas las empresas</option>
-                </select>
-              </div>
-              <select id="libro-vista" style="display:none;">
-                <option value="dt">Libro</option>
-                <option value="contador">Resumen</option>
-                <option value="lre">LRE</option>
-              </select>
-              <button class="btn btn-secondary btn-sm" onclick="renderLibro()" style="align-self:flex-end;">
-                <i class="ti ti-refresh"></i> Actualizar
-              </button>
-            </div>
-            <!-- ✅ Auditoría Libro (23-11-2026) — vistas separadas con títulos claros -->
-            <div id="libro-tabs" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;border-top:1px solid var(--borde);padding-top:12px;">
-              <button class="btn btn-sm libro-tab" data-vista="dt" onclick="cambiarVistaLibro('dt')" style="flex:1;min-width:220px;text-align:left;flex-direction:column;align-items:flex-start;padding:9px 12px;">
-                <span style="font-weight:700;"><i class="ti ti-book"></i> 1 · Libro de Remuneraciones</span>
-                <span style="font-size:13px;font-weight:400;opacity:.85;">Detalle por trabajador · revisar, imprimir y exportar a Excel</span>
-              </button>
-              <button class="btn btn-sm libro-tab" data-vista="contador" onclick="cambiarVistaLibro('contador')" style="flex:1;min-width:220px;text-align:left;flex-direction:column;align-items:flex-start;padding:9px 12px;">
-                <span style="font-weight:700;"><i class="ti ti-calculator"></i> 2 · Resumen para el Contador</span>
-                <span style="font-size:13px;font-weight:400;opacity:.85;">Totales por AFP, salud, seguro de cesantía y costo empresa</span>
-              </button>
-              <button class="btn btn-sm libro-tab" data-vista="lre" onclick="cambiarVistaLibro('lre')" style="flex:1;min-width:220px;text-align:left;flex-direction:column;align-items:flex-start;padding:9px 12px;">
-                <span style="font-weight:700;"><i class="ti ti-file-upload"></i> 3 · LRE — Archivo para la DT</span>
-                <span style="font-size:13px;font-weight:400;opacity:.85;">Libro electrónico para subir al portal de la Dirección del Trabajo</span>
-              </button>
-            </div>
-          </div>
+          <div class="kpi-grid" id="libro-kpis-wrap"></div>
 
-          <!-- Contenido dinámico -->
-          <div id="libro-contenido">
-            <div class="card" style="text-align:center;padding:40px;color:var(--texto3);">
-              Selecciona un período para generar el libro
-            </div>
+          <div class="tabs">
+            <button class="tab libro-tab activo" data-vista="dt" onclick="cambiarVistaLibro('dt')">📒 Libro</button>
+            <button class="tab libro-tab" data-vista="contador" onclick="cambiarVistaLibro('contador')">🧮 Resumen para el contador</button>
           </div>
+          <select id="libro-vista" style="display:none;"><option value="dt">Libro</option><option value="contador">Resumen</option></select>
 
+          <div id="libro-contenido"></div>
         </div>
       </div><!-- /p-libro -->
 
@@ -2667,38 +2635,38 @@
 </script>
 
   <!-- ══ MÓDULOS JS ══ -->
-  <script src="js/datos.js"></script>
-  <script src="js/core.js"></script>
-  <script src="js/auth.js"></script>
-  <script src="js/empresas.js"></script>
-  <script src="js/registro-personal.js"></script>
-  <script src="js/fichas-envio.js"></script>
-  <script src="js/fichas-recibidas.js"></script>
-  <script src="js/trabajadores.js"></script>
-  <script src="js/vendor/qrcode.js"></script>
-  <script src="js/qr.js"></script>
-  <script src="js/contratos.js"></script>
-  <script src="js/anexos.js"></script>
-  <script src="js/asistencia.js"></script>
-  <script src="js/planilla-asistencia.js"></script>
-  <script src="js/configuracion.js"></script>
-  <script src="js/variables.js"></script>
-  <script src="js/calculo.js"></script>
-  <script src="js/liquidaciones.js"></script>
-  <script src="js/libro.js"></script>
-  <script src="js/lre.js"></script>
-  <script src="js/indicadores.js"></script>
-  <script src="js/gestion-laboral.js"></script>
-  <script src="js/bonos.js"></script>
-  <script src="js/descuentos.js"></script>
-  <script src="js/previred.js"></script>
-  <script src="js/centralizacion.js"></script>
-  <script src="js/vacaciones.js"></script>
-  <script src="js/finiquitos.js"></script>
-  <script src="js/alertas.js"></script>
-  <script src="js/exportar.js"></script>
-  <script src="js/ayuda.js"></script>
-  <script src="js/init.js"></script>
+  <script src="js/datos.js?v=d9bc851f"></script>
+  <script src="js/core.js?v=d9ef5d0e"></script>
+  <script src="js/auth.js?v=eaac7634"></script>
+  <script src="js/empresas.js?v=6cdec966"></script>
+  <script src="js/registro-personal.js?v=9992c10f"></script>
+  <script src="js/fichas-envio.js?v=1e61606f"></script>
+  <script src="js/fichas-recibidas.js?v=18b415e1"></script>
+  <script src="js/trabajadores.js?v=86036e62"></script>
+  <script src="js/vendor/qrcode.js?v=6e6189e2"></script>
+  <script src="js/qr.js?v=82004eb9"></script>
+  <script src="js/contratos.js?v=5cb94819"></script>
+  <script src="js/anexos.js?v=86a648cd"></script>
+  <script src="js/asistencia.js?v=6fbb129d"></script>
+  <script src="js/planilla-asistencia.js?v=573fd7e5"></script>
+  <script src="js/configuracion.js?v=a0a358f6"></script>
+  <script src="js/variables.js?v=c64a38c9"></script>
+  <script src="js/calculo.js?v=1a2db843"></script>
+  <script src="js/liquidaciones.js?v=865b5953"></script>
+  <script src="js/libro.js?v=6f9577bc"></script>
+  <script src="js/lre.js?v=7d704ba6"></script>
+  <script src="js/indicadores.js?v=6f14477c"></script>
+  <script src="js/gestion-laboral.js?v=4adb557b"></script>
+  <script src="js/bonos.js?v=03e9e24d"></script>
+  <script src="js/descuentos.js?v=341a55a8"></script>
+  <script src="js/previred.js?v=bb07c35e"></script>
+  <script src="js/centralizacion.js?v=a00ab4f2"></script>
+  <script src="js/vacaciones.js?v=c30c7aae"></script>
+  <script src="js/finiquitos.js?v=fd41e69b"></script>
+  <script src="js/alertas.js?v=ddf2350b"></script>
+  <script src="js/exportar.js?v=5d503aa5"></script>
+  <script src="js/ayuda.js?v=bc535eae"></script>
+  <script src="js/init.js?v=80c2a00b"></script>
   <script>
     // Inicializar módulo de ayuda una vez el DOM está listo
     document.addEventListener('DOMContentLoaded', function() {

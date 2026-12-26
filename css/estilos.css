@@ -17,22 +17,22 @@
    ══════════════════════════════════════════════════ */
 
 /* 1. Red de seguridad: todo el sistema anterior (vive en css/) */
-@import url("./legacy.css");
+@import url("./legacy.css?v=f525d23b");
 
 /* 2. Variables oficiales del Design System 1.0 (vive en la raíz) */
-@import url("../base/variables.css");
+@import url("../base/variables.css?v=14001000");
 
 /* 3. Componentes ya migrados y corregidos (viven en la raíz) */
-@import url("../components/sidebar.css");
-@import url("../components/tables.css");
-@import url("../components/forms.css");
-@import url("../components/buttons.css");
-@import url("../components/topbar.css");
-@import url("../components/cards-kpis.css");
+@import url("../components/sidebar.css?v=83ca54db");
+@import url("../components/tables.css?v=1d63cae7");
+@import url("../components/forms.css?v=f670b35a");
+@import url("../components/buttons.css?v=c422aee7");
+@import url("../components/topbar.css?v=caca77fc");
+@import url("../components/cards-kpis.css?v=17b565c2");
 
 /* 4. Tema 2.0 "Alto contraste" (propuesta 4, 18-12-2026) — va al final
       para mandar sobre todo lo anterior. Quitar esta línea = aspecto anterior. */
-@import url("../base/tema.css");
+@import url("../base/tema.css?v=9326ac75");
 
 /* ── Pendientes de migrar (siguen viviendo en legacy.css) ──
    Modales, Toasts, Badges de estado, Avatares, Barras de

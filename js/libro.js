@@ -20,13 +20,38 @@ function initLibro(){
   renderLibro();
 }
 
+/* ✅ dic 2026 — el libro y el LRE son por RUT de empleador: sin "Todas",
+   siempre hay una empresa elegida (la primera por defecto). */
 function _poblarFiltroMandanteLibro(){
   const sel = document.getElementById('libro-filtro-empresa');
   if(!sel) return;
   const val = sel.value;
-  sel.innerHTML = '<option value="">Todas las empresas</option>'
-    + (empresas_propias||[]).map(e => `<option value="${e.id}">${e.nombre||e.razon_social}</option>`).join('');
-  if(val) sel.value = val;
+  const emps = empresas_propias || [];
+  sel.innerHTML = emps.length
+    ? emps.map(e => `<option value="${e.id}">${e.razon_social || e.nombre}${e.rut ? ' · ' + e.rut : ''}</option>`).join('')
+    : '<option value="">Sin empresas registradas</option>';
+  if(val && emps.some(e => e.id === val)) sel.value = val;
+  else if(emps.length) sel.value = emps[0].id;
+}
+
+function moverMesLibro(n){
+  const el = document.getElementById('libro-periodo-selector');
+  const [y, m] = (el.value || hoyISO().slice(0,7)).split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  el.value = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+  renderLibro();
+}
+
+let _libroFiltro = '';      // 'lre' = solo con errores o avisos del LRE
+let _libroAbiertos = {};    // rut → detalle abierto
+function _libroTarjeta(k){ _libroFiltro = _libroFiltro === k ? '' : k; renderLibro(); }
+function _libroToggle(rut){ _libroAbiertos[rut] = !_libroAbiertos[rut]; renderLibro(); }
+function limpiarFiltrosLibro(){ _libroFiltro = ''; const b = document.getElementById('libro-buscar'); if(b) b.value = ''; renderLibro(); }
+
+/* Finiquito pagado en el mes (va en el LRE junto al líquido). */
+function _libroFiniquito(l, periodo){
+  return (typeof finiquitos_guardados !== 'undefined' ? finiquitos_guardados : [])
+    .find(f => f.rut === l.rut && (f.fecha_termino || '').slice(0,7) === (periodo || l.periodo)) || null;
 }
 
 /* ── OBTENER LIQUIDACIONES DEL PERÍODO ──────────────────── */
@@ -46,50 +71,151 @@ function _getLiquidacionesPeriodo(periodo, empresaId){
 
 /* ── RENDER PRINCIPAL ───────────────────────────────────── */
 function renderLibro(){
-  const periodo = document.getElementById('libro-periodo-selector')?.value || '';
-  const empresa = document.getElementById('libro-filtro-empresa')?.value  || '';
-  const vista   = document.getElementById('libro-vista')?.value || 'dt';
-
-  const lista = _getLiquidacionesPeriodo(periodo, empresa);
-  const cont  = document.getElementById('libro-contenido');
-  if(!cont) return;
+  _poblarFiltroMandanteLibro();
+  const elP = document.getElementById('libro-periodo-selector');
+  if(elP && !elP.value) elP.value = hoyISO().slice(0,7);
+  const periodo = elP?.value || '';
+  const empresa = document.getElementById('libro-filtro-empresa')?.value || '';
+  let vista = document.getElementById('libro-vista')?.value || 'dt';
+  if(vista !== 'contador') vista = 'dt';
+  const [y, m] = periodo.split('-').map(Number);
+  const lbl = document.getElementById('libro-mes-label');
+  if(lbl) lbl.textContent = y ? _capitalizar(new Date(y, m - 1, 1).toLocaleDateString('es-CL', { month:'long', year:'numeric' })) : '—';
   _marcarPestanaLibro(vista);
 
-  if(!lista.length && vista !== 'lre'){
-    cont.innerHTML = `<div class="card" style="text-align:center;padding:40px;color:var(--texto3);">
+  const lista = _getLiquidacionesPeriodo(periodo, empresa);
+  const lre = (typeof _lreConstruir === 'function' && empresa) ? _lreConstruir(periodo, empresa) : { filas: [], generales: [] };
+  const lreDe = {}; lre.filas.forEach(f => lreDe[f.fila[1101]] = f);
+  const filaLRE = l => lreDe[typeof _lreRut === 'function' ? _lreRut(l.rut) : l.rut] || { errores: [], avisos: [] };
+  const nErr = lre.filas.reduce((s, f) => s + f.errores.length, 0) + lre.generales.filter(g => g.tipo === 'error').length;
+  const nConErr = lre.filas.filter(f => f.errores.length || f.avisos.length).length;
+
+  _renderKPIsLibro(lista, periodo, nErr, nConErr);
+  _renderAccionesLibro(periodo, lista.length);
+
+  const cont = document.getElementById('libro-contenido');
+  if(!cont) return;
+  const generales = lre.generales.map(g => `<div style="margin-bottom:8px;padding:9px 12px;border-radius:8px;font-size:14px;${g.tipo === 'error'
+      ? 'background:var(--t-peligro-sua);border:1px solid #F1B5AE;color:var(--t-peligro);'
+      : 'background:var(--t-aviso-sua);border:1px solid #F0D29A;color:var(--t-aviso);'}">${g.tipo === 'error' ? '❌' : '🟡'} ${g.texto}</div>`).join('');
+  if(!lista.length){
+    cont.innerHTML = `<div class="card">${generales}<div style="text-align:center;padding:30px;color:var(--texto3);">
       Sin liquidaciones generadas para este período.<br><br>
-      <button class="btn btn-primary btn-sm" onclick="irA('remuneraciones')">
-        <i class="ti ti-file-invoice"></i> Ir a Liquidaciones
-      </button>
-    </div>`;
-    _renderKPIsLibro([]);
+      <button class="btn btn-primary btn-sm" onclick="irA('remuneraciones')"><i class="ti ti-file-invoice"></i> Ir a Liquidaciones</button></div></div>`;
     return;
   }
-
-  _renderKPIsLibro(lista);
-  const aviso = _avisoLiquidacionesDesactualizadas(lista, periodo);
-
-  if(vista === 'dt'){
-    cont.innerHTML = aviso + _renderLibroDT(lista, periodo);
-  } else if(vista === 'lre' && typeof _renderLRE === 'function'){
-    cont.innerHTML = _renderLRE(periodo);   // trae sus propios avisos y validaciones
-  } else {
-    cont.innerHTML = aviso + _renderResumenContador(lista, periodo);
-  }
+  if(vista === 'contador'){ cont.innerHTML = generales + _renderResumenContador(lista, periodo); return; }
+  cont.innerHTML = `<div class="card">${generales}${_renderLibroCompacto(lista, periodo, filaLRE)}</div>`;
 }
 
-/* ✅ Auditoría Libro — pestañas de vista con títulos claros */
+/* Botones de la barra: Excel, Imprimir, Descargar LRE y cierre del mes */
+function _renderAccionesLibro(periodo, n){
+  const el = document.getElementById('libro-acciones');
+  if(!el) return;
+  const vista = document.getElementById('libro-vista')?.value === 'contador' ? 'contador' : 'dt';
+  el.innerHTML = n ? `
+    <button class="btn btn-secondary btn-sm" onclick="${vista === 'contador' ? 'exportarResumenExcel()' : 'exportarLibroExcel()'}"><i class="ti ti-table-export"></i> Excel</button>
+    <button class="btn btn-secondary btn-sm" onclick="${vista === 'contador' ? 'imprimirResumenContador()' : 'imprimirLibroDT()'}"><i class="ti ti-printer"></i> Imprimir</button>
+    <button class="btn btn-primary btn-sm" onclick="descargarLRE()" title="Archivo para subir en mi.dt.gob.cl"><i class="ti ti-file-download"></i> Descargar LRE</button>
+    ${_botonCierreMes(periodo)}` : '';
+}
+
+/* Tabla compacta (9 columnas) con detalle al hacer clic */
+function _renderLibroCompacto(lista, periodo, filaLRE){
+  const fmtM = v => '$' + Math.round(v || 0).toLocaleString('es-CL');
+  const raw = document.getElementById('libro-buscar')?.value || '';
+  const q = _normBusqTrab(raw), qRut = q.replace(/[.\-\s]/g, '');
+  const pasa = l => !raw.trim() || q.split(/\s+/).filter(Boolean).every(p => _normBusqTrab(l.nombre || '').includes(p))
+    || (/^[0-9k]+$/.test(qRut) && String(l.rut).replace(/[.\-\s]/g, '').toLowerCase().includes(qRut));
+  const legales = l => Math.max(0, (l.total_descuentos || 0) - (l.total_desc_adicionales || 0));
+  let vis = lista.filter(pasa);
+  if(_libroFiltro === 'lre') vis = vis.filter(l => { const f = filaLRE(l); return f.errores.length || f.avisos.length; });
+  const T = (arr, fn) => arr.reduce((s, l) => s + (fn(l) || 0), 0);
+  const finM = l => _libroFiniquito(l, periodo)?.total_a_pagar || 0;
+  const filas = vis.map(l => {
+    const f = filaLRE(l), fin = _libroFiniquito(l, periodo);
+    const est = f.errores.length ? `<span title="${f.errores.join(' · ').replace(/"/g, '&quot;')}">❌</span>` : f.avisos.length ? `<span title="${f.avisos.join(' · ').replace(/"/g, '&quot;')}">⚠️</span>` : '✅';
+    const abierto = !!_libroAbiertos[l.rut];
+    return `<tr class="libro-fila" onclick="_libroToggle('${l.rut}')">
+      <td><div style="font-weight:600;">${l.nombre}${l.version > 1 ? ` <span title="Liquidación corregida" style="font-size:11px;color:#92400e;background:#fef3c7;padding:1px 5px;border-radius:4px;">v${l.version}</span>` : ''}</div><div class="tf-rut">${l.rut}</div></td>
+      <td style="text-align:center;">${30 - (l.dias_a_descontar || 0)}</td>
+      <td style="text-align:right;">${fmtM(l.total_haberes_imponibles)}</td>
+      <td style="text-align:right;">${fmtM(l.total_haberes_no_imponibles)}</td>
+      <td style="text-align:right;">${fmtM(legales(l))}</td>
+      <td style="text-align:right;">${fmtM(l.total_desc_adicionales)}</td>
+      <td style="text-align:right;font-weight:700;">${fmtM(l.liquido)}</td>
+      <td style="text-align:right;">${fin ? fmtM(fin.total_a_pagar) : '<span style="color:var(--texto3);">—</span>'}</td>
+      <td style="text-align:center;">${est} <i class="ti ti-chevron-${abierto ? 'up' : 'down'}" style="color:var(--texto3);"></i></td>
+    </tr>${abierto ? `<tr class="libro-det"><td colspan="9">${_libroDetalle(l, fin, f)}</td></tr>` : ''}`;
+  }).join('');
+  const tot = `<tr style="font-weight:700;border-top:2px solid var(--borde);"><td>Totales (${vis.length})</td><td></td>
+      <td style="text-align:right;">${fmtM(T(vis, l => l.total_haberes_imponibles))}</td><td style="text-align:right;">${fmtM(T(vis, l => l.total_haberes_no_imponibles))}</td>
+      <td style="text-align:right;">${fmtM(T(vis, legales))}</td><td style="text-align:right;">${fmtM(T(vis, l => l.total_desc_adicionales))}</td>
+      <td style="text-align:right;">${fmtM(T(vis, l => l.liquido))}</td><td style="text-align:right;">${fmtM(T(vis, finM))}</td><td></td></tr>`;
+  const sinTasaMutual = lista.some(l => l.tasa_mutual_configurada === false);
+  const emp = {
+    afp: T(lista, l => l.monto_afp_emp), sis: T(lista, l => l.monto_sis), afc: T(lista, l => l.monto_afc_emp),
+    ref: T(lista, l => (l.monto_exp_vida || 0) + (l.monto_rentabilidad_protegida || 0)), mut: T(lista, l => l.monto_mutual), costo: T(lista, _costoEmpresa)
+  };
+  return `
+    <div class="tf-filtros" style="margin-bottom:6px;">
+      <div class="tf-buscar"><i class="ti ti-search"></i><input type="text" class="f-input" id="libro-buscar" value="${raw.replace(/"/g, '&quot;')}" placeholder="Busca por nombre o RUT (con o sin puntos y guion)…" oninput="_libroBuscarDiferido()" autocomplete="off"></div>
+      <div class="tf-fila"><button type="button" class="ce-limpiar tf-limpiar" onclick="limpiarFiltrosLibro()">Limpiar filtros</button></div>
+    </div>
+    ${_libroFiltro === 'lre' ? `<div class="tf-seleccion" style="display:flex;"><span>Mostrando solo: <strong>con observaciones del LRE</strong></span><button type="button" class="ce-limpiar" onclick="_libroTarjeta('lre')">Ver todos</button></div>` : ''}
+    <div class="tabla-wrap"><table class="tabla tabla-trab" id="tabla-libro-compacta">
+      <thead><tr><th>Trabajador</th><th style="text-align:center;" title="Días pagados del mes (base 30)">Días</th><th style="text-align:right;">Imponible</th><th style="text-align:right;" title="Colación, movilización, asignación familiar">No imponible</th>
+        <th style="text-align:right;" title="AFP, salud, seguro de cesantía e impuesto">Desc. legales</th><th style="text-align:right;" title="Anticipos, préstamos, etc.">Otros desc.</th><th style="text-align:right;">Líquido</th><th style="text-align:right;" title="Total pagado en el finiquito de este mes">Finiquito</th><th style="text-align:center;" title="Estado del trabajador en el archivo LRE">LRE</th></tr></thead>
+      <tbody>${filas || `<tr><td colspan="9" style="text-align:center;padding:22px;color:var(--texto3);">Ningún trabajador coincide con los filtros.</td></tr>`}${filas ? tot : ''}</tbody>
+    </table></div>
+    <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--borde);font-size:13.5px;display:flex;gap:18px;flex-wrap:wrap;align-items:center;">
+      <span style="font-weight:700;color:var(--texto3);">Cargo empleador:</span>
+      <span>AFP empleador <strong>${fmtM(emp.afp)}</strong></span><span>SIS <strong>${fmtM(emp.sis)}</strong></span><span>Cesantía <strong>${fmtM(emp.afc)}</strong></span>
+      <span>Reforma de pensiones <strong>${fmtM(emp.ref)}</strong></span><span>Mutual <strong>${fmtM(emp.mut)}</strong>${sinTasaMutual ? ' <span style="color:#b45309;" title="Configura la tasa de tu Mutual en Previsión">(tasa básica 0,93%)</span>' : ''}</span>
+      <span style="background:#f1f2f4;border:1px solid #c9ced4;padding:3px 10px;border-radius:6px;font-weight:700;">Costo total empresa: ${fmtM(emp.costo)}</span>
+    </div>
+    <div style="font-size:12.5px;color:var(--texto3);margin-top:6px;">Haz clic en un trabajador para ver el desglose completo. El Excel y la impresión traen todas las columnas.</div>`;
+}
+let _libroBuscarTimer = null;
+function _libroBuscarDiferido(){
+  clearTimeout(_libroBuscarTimer);
+  _libroBuscarTimer = setTimeout(() => {
+    const el = document.getElementById('libro-buscar'); const pos = el?.selectionStart;
+    renderLibro();
+    const n = document.getElementById('libro-buscar'); if(n){ n.focus(); try{ n.setSelectionRange(pos, pos); }catch(e){} }
+  }, 200);
+}
+
+/* Desglose de un trabajador (fila abierta) */
+function _libroDetalle(l, fin, f){
+  const fmtM = v => '$' + Math.round(v || 0).toLocaleString('es-CL');
+  const ln = (a, v, tot) => `<div class="ln${tot ? ' tot' : ''}"><span>${a}</span><span>${v}</span></div>`;
+  const d = _desgloseHaberes(l);
+  const salud = (l.monto_salud || 0) + (l.monto_salud_adicional || 0);
+  const mutual = Math.max(0, _aportePatronal(l) - (l.monto_afp_emp || 0) - (l.monto_sis || 0) - (l.monto_afc_emp || 0) - (l.monto_exp_vida || 0) - (l.monto_rentabilidad_protegida || 0));
+  const bloques = [
+    `<div><h4>Haberes</h4>${ln('Sueldo del mes', fmtM(d.sueldo))}${d.he ? ln('Horas extra', fmtM(d.he)) : ''}${d.grat ? ln(l.gratificacion_art52 ? 'Gratificación proporcional (Art. 52)' : 'Gratificación', fmtM(d.grat)) : ''}${d.otros ? ln('Bonos y otros imponibles', fmtM(d.otros)) : ''}
+      ${ln('Total imponible', fmtM(l.total_haberes_imponibles), true)}${l.total_haberes_no_imponibles ? ln('No imponibles' + (l.asignacion_familiar ? ' (incl. asignación familiar)' : ''), fmtM(l.total_haberes_no_imponibles)) : ''}${ln('Total haberes', fmtM(l.total_haberes), true)}</div>`,
+    `<div><h4>Descuentos</h4>${ln(`AFP ${_capitalizar(l.afp || '')}`, fmtM(l.monto_afp))}${ln(_capitalizar(l.sistema_salud || 'Salud'), fmtM(salud))}${l.monto_afc_trab ? ln('Seguro de cesantía', fmtM(l.monto_afc_trab)) : ''}${l.iusc ? ln('Impuesto único', fmtM(l.iusc)) : ''}
+      ${(l.descuentos_adicionales || []).map(x => ln(_capitalizar(String(x.tipo || 'Descuento').replace(/_/g, ' ')), fmtM(x.monto))).join('')}${ln('Total descuentos', fmtM(l.total_descuentos), true)}${ln('Líquido', fmtM(l.liquido), true)}</div>`,
+    `<div><h4>Cargo empleador</h4>${ln('AFP empleador', fmtM(l.monto_afp_emp))}${ln('SIS', fmtM(l.monto_sis))}${ln('Seguro de cesantía', fmtM(l.monto_afc_emp))}${ln('Reforma de pensiones', fmtM((l.monto_exp_vida || 0) + (l.monto_rentabilidad_protegida || 0)))}${ln('Mutual', fmtM(mutual))}${ln('Costo empresa', fmtM(_costoEmpresa(l)), true)}</div>`,
+  ];
+  if(fin) bloques.push(`<div><h4>Finiquito (${fmtFecha(fin.fecha_termino)})</h4>${ln(fin.feriado_incluido ? 'Feriado (incluido en la remuneración)' : 'Feriado proporcional', fmtM(fin.monto_vacaciones))}${fin.monto_aviso_previo ? ln('Aviso previo', fmtM(fin.monto_aviso_previo)) : ''}${fin.monto_anios_servicio ? ln('Años de servicio', fmtM(fin.monto_anios_servicio)) : ''}${fin.descuento_afc ? ln('Menos seguro de cesantía', '(' + fmtM(fin.descuento_afc) + ')') : ''}
+      ${ln('Total finiquito', fmtM(fin.total_a_pagar), true)}${ln('Total pagado en el mes', fmtM((l.liquido || 0) + (fin.total_a_pagar || 0)), true)}</div>`);
+  const obs = [...(f.errores || []).map(e => `<li style="color:var(--t-peligro);">❌ ${e}</li>`), ...(f.avisos || []).map(e => `<li style="color:var(--t-aviso);">⚠️ ${e}</li>`)];
+  return `<div class="libro-det-grid">${bloques.join('')}</div>
+    <div style="margin-top:10px;font-size:13px;">${obs.length ? `<strong>Archivo LRE:</strong><ul style="margin:4px 0 0 18px;">${obs.join('')}</ul>` : '<span style="color:var(--t-ok);">✅ Sin observaciones en el archivo LRE.</span>'}
+    · <a href="#" onclick="event.preventDefault();event.stopPropagation();verLiquidacion('${l.rut}','${l.periodo}')">Ver liquidación</a></div>`;
+}
+
+/* ✅ Auditoría Libro — pestañas de vista */
 function cambiarVistaLibro(vista){
   const sel = document.getElementById('libro-vista');
-  if(sel) sel.value = vista;
+  if(sel) sel.value = vista === 'contador' ? 'contador' : 'dt';
   renderLibro();
 }
 function _marcarPestanaLibro(vista){
-  document.querySelectorAll('.libro-tab').forEach(b => {
-    const activa = b.dataset.vista === vista;
-    b.classList.toggle('btn-primary', activa);
-    b.classList.toggle('btn-secondary', !activa);
-  });
+  document.querySelectorAll('.libro-tab').forEach(b => b.classList.toggle('activo', b.dataset.vista === vista));
 }
 
 /* ✅ L2 — Aviso de liquidaciones cuyos datos cambiaron después de
@@ -106,7 +232,7 @@ function _avisoLiquidacionesDesactualizadas(lista, periodo){
   return `<div class="card" style="margin-bottom:12px;background:var(--t-aviso-sua);border:1px solid #F0D29A;color:var(--t-aviso);font-size:14.5px;">
     <strong>🟡 ${pend.length} liquidación${pend.length!==1?'es':''} con datos cambiados después de generarla${pend.length!==1?'s':''}:</strong>
     ${pend.map(l => l.nombre).join(', ')}.
-    El libro muestra lo generado. Para corregir, ve a Remuneraciones → "Reabrir"; el mes no se puede cerrar mientras haya alguna en 🟡.
+    El libro muestra lo generado. Para corregir, ve a Remuneraciones → "Recalcular las que cambiaron"; el mes no se puede cerrar mientras haya alguna en 🟡.
   </div>`;
 }
 
@@ -119,14 +245,23 @@ function _desgloseHaberes(l){
   return { sueldo, he, grat, otros };
 }
 
-function _renderKPIsLibro(lista){
-  const fmtM = v => v ? '$'+Math.round(v).toLocaleString('es-CL') : '—';
-  document.getElementById('libro-kpi-trab')?.setAttribute('data-val', lista.length);
-  const setKPI = (id,v) => { const el=document.getElementById(id); if(el) el.textContent=v; };
-  setKPI('libro-kpi-trab',    lista.length);
-  setKPI('libro-kpi-haberes', fmtM(lista.reduce((s,l)=>s+(l.total_haberes||0),0)));
-  setKPI('libro-kpi-prev',    fmtM(lista.reduce((s,l)=>s+(l.total_prev_trab||0),0)));
-  setKPI('libro-kpi-liquido', fmtM(lista.reduce((s,l)=>s+(l.liquido||0),0)));
+function _renderKPIsLibro(lista, periodo, nErr = 0, nConErr = 0){
+  const el = document.getElementById('libro-kpis-wrap');
+  if(!el) return;
+  const fmtM = v => '$' + Math.round(v || 0).toLocaleString('es-CL');
+  const hab = lista.reduce((s, l) => s + (l.total_haberes || 0), 0);
+  const liq = lista.reduce((s, l) => s + (l.liquido || 0), 0);
+  const fin = lista.reduce((s, l) => s + (_libroFiniquito(l, periodo)?.total_a_pagar || 0), 0);
+  const fijo = (l, v, sub, c) => `<div class="kpi"><div class="kpi-label">${l}</div><div class="kpi-value" style="color:${c};font-size:22px;">${v}</div><div class="kpi-sub">${sub}</div></div>`;
+  const lre = lista.length
+    ? `<button type="button" class="kpi kpi-filtro${_libroFiltro === 'lre' ? ' on' : ''}" onclick="_libroTarjeta('lre')" title="${_libroFiltro === 'lre' ? 'Quitar filtro' : 'Ver solo los trabajadores con observaciones'}">
+        <div class="kpi-label">Archivo LRE</div><div class="kpi-value" style="color:${nErr ? 'var(--t-peligro)' : 'var(--t-exito)'};font-size:22px;">${nErr ? `${nErr} por corregir` : '✅ Listo'}</div>
+        <div class="kpi-sub">${nConErr ? `${nConErr} trabajador${nConErr === 1 ? '' : 'es'} con observaciones` : 'para subir a la DT'}</div></button>`
+    : fijo('Archivo LRE', '—', 'sin liquidaciones', 'var(--texto3)');
+  el.innerHTML = fijo('Trabajadores', lista.length, 'con liquidación', 'var(--t-acento)')
+    + fijo('Total haberes', fmtM(hab), 'imponibles y no imponibles', 'var(--t-acento)')
+    + fijo('Total pagado en el mes', fmtM(liq + fin), fin ? `líquidos ${fmtM(liq)} + finiquitos ${fmtM(fin)}` : 'líquidos a pagar', 'var(--t-exito)')
+    + lre;
 }
 
 /* ════════════════════════════════════════════════════════
@@ -185,6 +320,7 @@ function _renderLibroDT(lista, periodo, opciones = {}){
     otros_desc:       lista.reduce((s,l)=>s+(l.total_desc_adicionales||0),0),
     total_desc:       lista.reduce((s,l)=>s+(l.total_descuentos||0),0),
     liquido:          lista.reduce((s,l)=>s+(l.liquido||0),0),
+    finiquito:        lista.reduce((s,l)=>s+(_libroFiniquito(l, periodo)?.total_a_pagar||0),0),
     // Cargo empleador
     afp_emp:          lista.reduce((s,l)=>s+(l.monto_afp_emp||0),0),
     sis:              lista.reduce((s,l)=>s+(l.monto_sis||0),0),
@@ -215,6 +351,7 @@ function _renderLibroDT(lista, periodo, opciones = {}){
       ${td(fmtM(l.monto_afp))}${td(fmtM((l.monto_salud||0)+(l.monto_salud_adicional||0)))}${td(fmtM(l.monto_afc_trab))}${td(fmtM(l.iusc))}${td(fmtM(l.total_desc_adicionales))}
       ${td(fmtM(l.total_descuentos),'font-weight:600;color:#dc2626;')}
       <td style="font-size:12px;text-align:right;font-weight:700;color:#065f46;">${fmtM(l.liquido)}</td>
+      ${td(_libroFiniquito(l, periodo) ? fmtM(_libroFiniquito(l, periodo).total_a_pagar) : '—')}
       ${td(fmtM(aportePatronal),'color:#6d28d9;')}
     </tr>`;
   }).join('');
@@ -250,7 +387,7 @@ function _renderLibroDT(lista, periodo, opciones = {}){
             ${th('Sueldo del mes','right','Sueldo pagado: proporcional a los días, después de faltas y licencias')}${th('Horas extra')}${th('Gratificación')}${th('Otros imponibles','right','Bonos de producción, asistencia, etc.')}
             ${th('Total imponible')}${th('No imponibles','right','Colación, movilización, viático')}${th('Total haberes')}
             ${th('AFP','center')}${th('Cot. AFP')}${th('Cot. salud')}${th('Seg. cesantía')}${th('Impuesto')}${th('Otros desc.','right','Anticipos, préstamos, etc.')}${th('Total desc.')}
-            ${th('Líquido')}${th('Aporte patronal','right','AFP empleador + SIS + seguro de cesantía + reforma de pensiones + Mutual')}
+            ${th('Líquido')}${th('Finiquito','right','Total pagado en el finiquito del mes')}${th('Aporte patronal','right','AFP empleador + SIS + seguro de cesantía + reforma de pensiones + Mutual')}
           </tr>
         </thead>
         <tbody>${filas}</tbody>
@@ -262,6 +399,7 @@ function _renderLibroDT(lista, periodo, opciones = {}){
             <td style="color:#fff;text-align:center;padding:9px 6px;">—</td>
             ${tf(fmtM(tot.afp))}${tf(fmtM(tot.salud))}${tf(fmtM(tot.afc_trab))}${tf(fmtM(tot.iusc))}${tf(fmtM(tot.otros_desc))}${tf(fmtM(tot.total_desc))}
             <td style="text-align:right;padding:9px 6px;color:#10b981;">${fmtM(tot.liquido)}</td>
+            ${tf(fmtM(tot.finiquito))}
             ${tf(fmtM(tot.aporte))}
           </tr>
         </tfoot>
@@ -281,6 +419,7 @@ function _renderLibroDT(lista, periodo, opciones = {}){
         <span style="background:#f1f2f4;color:#111;border:1px solid #c9ced4;padding:4px 12px;border-radius:6px;font-weight:700;">
           Costo total empresa: ${fmtM(tot.costo_empresa)}
         </span>
+        ${tot.finiquito ? `<span style="font-weight:700;">Total pagado en el mes (líquidos + finiquitos): ${fmtM(tot.liquido + tot.finiquito)}</span>` : ''}
       </div>
     </div>
   </div>`;
@@ -542,6 +681,8 @@ function exportarLibroExcel(){
     'Otros descuentos':      l.total_desc_adicionales||0,
     'Total descuentos':      l.total_descuentos||0,
     'Líquido':               l.liquido||0,
+    'Finiquito':             _libroFiniquito(l, periodo)?.total_a_pagar || 0,
+    'Total pagado en el mes':(l.liquido||0) + (_libroFiniquito(l, periodo)?.total_a_pagar || 0),
     'Aporte patronal':       _aportePatronal(l),
     'Costo empresa':         _costoEmpresa(l),
   }));
