@@ -221,7 +221,7 @@ function _diasVacacionesTomados(rut, fechaCorte, desde){
 }
 
 /* Cálculo completo del saldo de vacaciones de un trabajador a una fecha de corte (por defecto hoy) */
-function calcularSaldoVacaciones(rut, fechaCorte){
+function calcularSaldoVacaciones(rut, fechaCorte, inicioOverride){ // inicioOverride: inicio del primer contrato si hubo renovación (finiquito)
   const t = trabajadores.find(x => x.rut === rut);
   if(!t) return { error: `Trabajador ${rut} no encontrado` };
 
@@ -230,7 +230,7 @@ function calcularSaldoVacaciones(rut, fechaCorte){
   // contrato anterior ya terminado, la antigüedad partía en ese contrato).
   const contrato = _contratoFeriado(rut, corte);
 
-  const fechaIngreso = contrato?.fecha_inicio || t.fecha_ingreso;
+  const fechaIngreso = inicioOverride || contrato?.fecha_inicio || t.fecha_ingreso;
   if(!fechaIngreso) return { error: `Sin fecha de ingreso para ${rut}` };
 
   // ✅ V1 — antes solo meses completos (ingreso 02-03 → 0 días al 01-04).

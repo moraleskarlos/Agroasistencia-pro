@@ -2429,11 +2429,11 @@
           </div>
           <div class="form-group">
             <label>Fecha de término</label>
-            <input type="date" id="fin-fecha-termino" onchange="onCambioCausalFiniquito()">
+            <input type="date" id="fin-fecha-termino" onchange="delete this.dataset.auto; onCambioCausalFiniquito()">
           </div>
           <div class="form-group">
             <label>Causal de término</label>
-            <select id="fin-causal" onchange="onCambioCausalFiniquito()">
+            <select id="fin-causal" onchange="onSelCausalFiniquito()">
               <option value="">— Selecciona causal —</option>
               <option value="mutuo_acuerdo">Mutuo acuerdo de las partes (Art. 159 N°1)</option>
               <option value="renuncia">Renuncia voluntaria (Art. 159 N°2)</option>
@@ -2451,6 +2451,7 @@
             <input type="date" id="fin-fecha-aviso">
             <div style="font-size:13px;color:var(--texto3);margin-top:3px;">Día en que se entregó la carta de aviso. En necesidades de la empresa, con 30 días o más de anticipación no se paga aviso previo.</div>
           </div>
+          <div class="form-group" style="grid-column:1/-1;"><div id="fin-corte-info"></div></div>
           <div class="form-group" id="fin-grupo-afc" style="display:none;">
             <label>Aporte del empleador a la cuenta individual AFC</label>
             <input type="number" id="fin-afc-cuenta" min="0" step="1" placeholder="Según certificado de la AFC">
@@ -2472,6 +2473,19 @@
               <option value="cheque">Cheque nominativo</option>
               <option value="efectivo">Efectivo</option>
             </select>
+          </div>
+          <div class="form-group" style="grid-column:1/-1;">
+            <label style="font-weight:700;">Firma del finiquito</label>
+            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">
+              <div><div style="font-size:13px;color:var(--texto3);">Modalidad</div>
+                <select id="fin-firma-modalidad" onchange="_finFirmaModalidad()"><option value="presencial">Presencial</option><option value="electronica">Electrónica (portal de la DT)</option></select></div>
+              <div><div style="font-size:13px;color:var(--texto3);">Fecha</div><input type="date" id="fin-firma-fecha" onchange="delete this.dataset.auto"></div>
+              <div class="fin-firma-pres"><div style="font-size:13px;color:var(--texto3);">Hora</div><input type="time" id="fin-firma-hora"></div>
+              <div class="fin-firma-pres"><div style="font-size:13px;color:var(--texto3);">Lugar</div><input type="text" id="fin-firma-lugar" placeholder="Ej.: Notaría de Linares"></div>
+              <div class="fin-firma-pres"><div style="font-size:13px;color:var(--texto3);">Dirección</div><input type="text" id="fin-firma-direccion" placeholder="Calle y número"></div>
+              <div class="fin-firma-pres"><div style="font-size:13px;color:var(--texto3);">Comuna</div><input type="text" id="fin-firma-comuna"></div>
+            </div>
+            <div style="font-size:13px;color:var(--texto3);margin-top:3px;">La fecha propuesta es el último día del plazo legal (10 días hábiles). Se recuerda el último lugar usado por cada empresa.</div>
           </div>
           <div class="form-group" id="fin-grupo-grat" style="grid-column:1/-1;">
             <label style="display:flex;align-items:center;gap:6px;font-weight:600;">

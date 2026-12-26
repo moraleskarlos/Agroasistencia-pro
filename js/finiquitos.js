@@ -68,13 +68,91 @@ function onCambioTrabajadorFiniquito(){
   // ✅ dic 2026 — también temporada (decisión del usuario): se propone, editable.
   const gG = document.getElementById('fin-grupo-grat');
   if(gG) gG.style.display = (c && c.gratificacion === 'art50') ? 'none' : '';
-  if(c && /plazo|temporada/.test(tipo) && c.fecha_termino){
-    const ter = c.fecha_termino.slice(0,10);
-    if(elF && !elF.value){ elF.value = ter; elF.dataset.auto = '1'; }
-    if(elC && !elC.value){ elC.value = 'vencimiento_plazo'; elC.dataset.auto = '1'; }
-    if(elA && !elA.value){ elA.value = ter; elA.dataset.auto = '1'; }
+  // ✅ dic 2026 — el corte sale de Asistencia: vencimiento solo si los
+  // días entre la última marca y el término del contrato están cubiertos;
+  // si no, se propone la última marca y la causal queda por elegir.
+  const cache = {};
+  if(c && /plazo|temporada/.test(tipo)){
+    const pv = _finPropuestaCorte(rut, 'vencimiento_plazo', cache);
+    if(pv.fecha && !pv.aviso){
+      if(elF && !elF.value){ elF.value = pv.fecha; elF.dataset.auto = '1'; }
+      if(elC && !elC.value){ elC.value = 'vencimiento_plazo'; elC.dataset.auto = '1'; }
+      if(elA && !elA.value){ elA.value = pv.fecha; elA.dataset.auto = '1'; }
+    } else if(elF && !elF.value && pv.ultima){ elF.value = pv.ultima; elF.dataset.auto = '1'; }
+  } else if(rut && elF && !elF.value){
+    const pr = _finPropuestaCorte(rut, '', cache);
+    if(pr.fecha){ elF.value = pr.fecha; elF.dataset.auto = '1'; }
+  }
+  _finFirmaPrecargar(rut);
+  onCambioCausalFiniquito();
+}
+
+/* Al elegir la causal, si la fecha la propuso el sistema se recalcula. */
+function onSelCausalFiniquito(){
+  const rut = document.getElementById('fin-sel-trabajador')?.value;
+  const elF = document.getElementById('fin-fecha-termino');
+  const causal = document.getElementById('fin-causal')?.value || '';
+  const elC = document.getElementById('fin-causal'); if(elC) delete elC.dataset.auto;
+  if(rut && elF && (!elF.value || elF.dataset.auto === '1')){
+    const pr = _finPropuestaCorte(rut, causal);
+    if(pr.fecha){ elF.value = pr.fecha; elF.dataset.auto = '1'; }
+    const elA = document.getElementById('fin-fecha-aviso');
+    if(elA && elA.dataset.auto === '1'){ elA.value = causal === 'vencimiento_plazo' ? elF.value : ''; if(!elA.value) delete elA.dataset.auto; }
   }
   onCambioCausalFiniquito();
+}
+
+/* Recuadro con el corte, el tiempo de servicio, las reglas y los plazos. */
+function _finInfoCorte(){
+  const box = document.getElementById('fin-corte-info');
+  if(!box) return;
+  const rut = document.getElementById('fin-sel-trabajador')?.value;
+  const fecha = document.getElementById('fin-fecha-termino')?.value;
+  const causal = document.getElementById('fin-causal')?.value || '';
+  if(!rut){ box.innerHTML = ''; return; }
+  const cache = {};
+  const c = _contratoFinPorFiniquitar(rut);
+  const pr = _finPropuestaCorte(rut, causal, cache);
+  const lin = [];
+  lin.push(`Última marca en Asistencia: <strong>${pr.ultima ? fmtFecha(pr.ultima) : 'sin marcas'}</strong>${pr.tc ? ` · Contrato hasta ${fmtFecha(pr.tc)}` : ''}`);
+  let alerta = '';
+  if(fecha && c){
+    const ts = _finTiempoServicio(rut, c, fecha);
+    lin.push(`Tiempo de servicio: <strong>${ts.dias} día${ts.dias === 1 ? '' : 's'}</strong> (${fmtFecha(ts.inicio)} al ${fmtFecha(fecha)})${ts.renovado ? ' · con renovación' : ''}`);
+    lin.push(ts.exento44 ? 'Feriado: <strong>incluido en la remuneración</strong> (Art. 44 inc. 4, 30 días o menos' + (ts.dias > 30 ? ', o hasta 60 con renovación' : '') + ')' : 'Feriado proporcional: <strong>se paga</strong> (Art. 73)');
+    lin.push(ts.requiere_ratificacion ? 'Ratificación: <strong>requiere</strong> ministro de fe (más de 30 días)' : 'Ratificación: <strong>no requiere</strong> (30 días o menos, Art. 177)');
+    const plazo = _sumarDiasHabiles177(fecha, 10);
+    lin.push(`Plazo para el finiquito y su pago: <strong>hasta el ${fmtFecha(plazo)}</strong> (10 días hábiles, lunes a sábado)`);
+    if(typeof tieneFeriadosCargados === 'function' && plazo.slice(0,4) !== fecha.slice(0,4) && !tieneFeriadosCargados(+plazo.slice(0,4)))
+      lin.push(`<span style="color:var(--t-aviso);">⚠️ No hay feriados cargados para ${plazo.slice(0,4)}: el plazo podría estar corrido (por ejemplo, el 1 de enero). Cárgalos en Previsión → Feriados.</span>`);
+    if((CAUSALES_FINIQUITO[causal] || {}).carta) lin.push(`Carta de aviso: entregar <strong>hasta el ${fmtFecha(_sumarDiasHabiles177(fecha, causal === 'caso_fortuito' ? 6 : 3))}</strong> y enviar copia a la Inspección del Trabajo`);
+    const elFF = document.getElementById('fin-firma-fecha');
+    if(elFF && (!elFF.value || elFF.dataset.auto === '1')){ elFF.value = plazo; elFF.dataset.auto = '1'; }
+    const v = _finValidarCorte(rut, causal, fecha, cache);
+    if(v.error) alerta = `<div style="color:var(--t-peligro);margin-top:6px;"><strong>⚠️ ${v.error}</strong></div>`;
+    else if(v.aviso) alerta = `<div style="color:var(--t-aviso);margin-top:6px;">⚠️ ${v.aviso}</div>`;
+  }
+  if(causal === 'vencimiento_plazo' && pr.aviso && !alerta) alerta = `<div style="color:var(--t-peligro);margin-top:6px;"><strong>⚠️ ${pr.aviso}</strong></div>`;
+  box.innerHTML = `<div style="background:var(--fondo2, #f8fafc);border:1px solid var(--borde, #e2e8f0);border-radius:8px;padding:9px 12px;font-size:13.5px;line-height:1.6;">${lin.join('<br>')}${alerta}</div>`;
+}
+
+/* ── Firma del finiquito: modalidad, lugar, fecha y hora ── */
+const LOCAL_FIN_LUGARES = 'agro_fin_lugares'; // { empresa_propia_id: { modalidad, lugar, direccion, comuna } }
+function _finFirmaPrecargar(rut){
+  const t = trabajadores.find(x => x.rut === rut);
+  const ult = (t && (Datos.leer(LOCAL_FIN_LUGARES, {}) || {})[t.empresa_propia_id || '']) || null;
+  const set = (id, v) => { const el = document.getElementById(id); if(el && !el.value && v) el.value = v; };
+  if(ult){ const m = document.getElementById('fin-firma-modalidad'); if(m && ult.modalidad) m.value = ult.modalidad; set('fin-firma-lugar', ult.lugar); set('fin-firma-direccion', ult.direccion); set('fin-firma-comuna', ult.comuna); }
+  _finFirmaModalidad();
+}
+function _finFirmaModalidad(){
+  const pres = (document.getElementById('fin-firma-modalidad')?.value || 'presencial') === 'presencial';
+  document.querySelectorAll('.fin-firma-pres').forEach(el => el.style.display = pres ? '' : 'none');
+}
+function _finLeerFirma(){
+  const v = id => (document.getElementById(id)?.value || '').trim();
+  return { modalidad: v('fin-firma-modalidad') || 'presencial', fecha: v('fin-firma-fecha'), hora: v('fin-firma-hora'),
+           lugar: v('fin-firma-lugar'), direccion: v('fin-firma-direccion'), comuna: v('fin-firma-comuna') };
 }
 
 /* Muestra u oculta los campos propios de cada causal (Art. 160). */
@@ -86,6 +164,7 @@ function onCambioCausalFiniquito(){
   const lH = document.getElementById('fin-label-hechos');
   if(lH) lH.textContent = c.requiereHechos ? 'Hechos en que se funda el término (obligatorio)' : 'Hechos en que se funda el término (opcional — si se deja vacío, la carta usa un texto estándar)';
   if(gL) gL.style.display = c.requiereLetra ? '' : 'none';
+  _finInfoCorte();
   // ✅ Paso 3 — aporte AFC del empleador (solo Art. 161)
   const gA = document.getElementById('fin-grupo-afc');
   if(gA) gA.style.display = c.indemniza ? '' : 'none';
@@ -117,6 +196,123 @@ function _estimarAporteAFCEmpleador(rut, fechaTermino){
     }, 0));
 }
 
+/* ════════════════════════════════════════════════════════
+   CORTE, TIEMPO DE SERVICIO Y PLAZOS (dic 2026, VB del usuario)
+   • Corte = última marca de Asistencia (renuncia, mutuo acuerdo, faena,
+     Art. 160/161) o fecha del contrato (vencimiento), si los días entre
+     la última marca y esa fecha están cubiertos (descanso, feriado,
+     licencia, vacaciones, permiso, o día sin marcas de nadie).
+   • Tiempo de servicio = inicio del contrato (o del primero, si fue
+     renovado sin interrupción) → corte, en días corridos.
+   • Art. 44 inc. 4-5: con 30 días o menos (o primer contrato ≤ 30 y
+     total ≤ 60 con renovaciones) el feriado va incluido en la
+     remuneración. Art. 177: ratificación solo si pasa de 30 días.
+   • Plazos: finiquito 10 días hábiles y carta 3 (6 si caso fortuito),
+     de lunes a sábado sin feriados, desde el día siguiente al corte.
+   ════════════════════════════════════════════════════════ */
+const CAUSALES_CORTE_ESTRICTO = ['renuncia','mutuo_acuerdo','vencimiento_plazo','conclusion_obra'];
+
+function _finMarcasDia(f, cache){ return (cache[f] ??= (Datos.leer('asistencia_' + f, []) || [])); }
+
+/* Última fecha (hasta hoy) con marca del trabajador, sin ir antes de `desde`. */
+function _finUltimaMarca(rut, desde, cache = {}){
+  let f = hoyISO();
+  for(let i = 0; i < 400 && (!desde || f >= desde); i++, f = _finFechaMas(f, -1)){
+    if(_finMarcasDia(f, cache).some(m => m.rut === rut)) return f;
+  }
+  return '';
+}
+
+/* ¿El día está cubierto aunque no tenga marca? Devuelve el motivo o ''. */
+function _finDiaCubierto(rut, f, cache = {}){
+  if(typeof esFeriado === 'function' && esFeriado(f)) return 'feriado';
+  if(typeof _esDiaLaboral === 'function' && !_esDiaLaboral(rut, f)) return 'descanso';
+  const n = (typeof novedades !== 'undefined' ? novedades : []).find(n => n.trabajador_rut === rut && n.aprobado !== false
+    && n.fecha_inicio && f >= n.fecha_inicio && f <= (n.fecha_fin || n.fecha_inicio));
+  if(n && n.tipo !== 'ausencia_injustificada') return n.tipo || 'novedad';
+  if(!_finMarcasDia(f, cache).length) return 'sin marcas de la empresa';
+  return '';
+}
+
+/* Días entre la última marca (excluida) y `hasta` (incluido) que no
+   tienen marca ni justificación. Solo se revisan días ya pasados. */
+function _finDiasNoCubiertos(rut, ultima, hasta, cache = {}){
+  if(!ultima || !hasta || hasta <= ultima) return [];
+  const tope = _finFechaMas(hoyISO(), -1), out = [];
+  for(let f = _finFechaMas(ultima, 1); f <= hasta && f <= tope; f = _finFechaMas(f, 1)){
+    if(_finMarcasDia(f, cache).some(m => m.rut === rut)) continue;
+    if(!_finDiaCubierto(rut, f, cache)) out.push(f);
+  }
+  return out;
+}
+
+/* Fecha de término original del contrato (antes de que un finiquito la cambiara). */
+function _finTerminoOriginal(c){
+  if(!c) return '';
+  const f = finiquitos_guardados.find(x => x.contrato_id === c.id && x.fecha_termino_contrato_anterior);
+  return ((f ? f.fecha_termino_contrato_anterior : c.fecha_termino) || '').slice(0,10);
+}
+
+/* Propuesta de fecha de término según la causal. */
+function _finPropuestaCorte(rut, causal, cache = {}){
+  const c = _contratoFinPorFiniquitar(rut);
+  const ini = (c?.fecha_inicio || '').slice(0,10);
+  const ultima = _finUltimaMarca(rut, ini, cache);
+  const tc = _finTerminoOriginal(c);
+  const r = { ultima, tc, fecha: '', aviso: '' };
+  if(causal === 'vencimiento_plazo'){
+    if(!tc){ r.aviso = 'El contrato no tiene fecha de término: el vencimiento del plazo no corresponde.'; r.fecha = ultima; return r; }
+    const nc = _finDiasNoCubiertos(rut, ultima, tc, cache);
+    if(!nc.length){ r.fecha = tc; return r; }
+    r.aviso = `No marca desde el ${fmtFecha(nc[0])} y esos días no tienen justificación: no corresponde vencimiento del plazo. ¿Es renuncia o abandono del trabajo (Art. 160 N°4)?`;
+    r.fecha = ultima;
+    return r;
+  }
+  r.fecha = ultima || (tc && tc < hoyISO() ? tc : '');
+  return r;
+}
+
+/* Valida la fecha de término contra Asistencia. { error } o { aviso }. */
+function _finValidarCorte(rut, causal, fecha, cache = {}){
+  const c = _contratoFinPorFiniquitar(rut);
+  const ultima = _finUltimaMarca(rut, (c?.fecha_inicio || '').slice(0,10), cache);
+  if(!ultima) return {};
+  if(fecha < ultima) return { error: `${trabajadores.find(t => t.rut === rut)?.nombre || rut} marcó asistencia el ${fmtFecha(ultima)}, después de la fecha de término (${fmtFecha(fecha)}).` };
+  const nc = _finDiasNoCubiertos(rut, ultima, fecha, cache);
+  if(!nc.length) return {};
+  const lista = nc.length > 6 ? `${nc.slice(0,6).map(f => fmtFecha(f).slice(0,5)).join(', ')} y ${nc.length - 6} más` : nc.map(f => fmtFecha(f).slice(0,5)).join(', ');
+  if(CAUSALES_CORTE_ESTRICTO.includes(causal))
+    return { error: `Entre la última marca (${fmtFecha(ultima)}) y la fecha de término hay días sin marca ni justificación: ${lista}. Usa la última marca como fecha de término${causal === 'vencimiento_plazo' ? ' y revisa la causal (¿renuncia o abandono?)' : ''}, o registra esas ausencias en Asistencia.` };
+  return { aviso: `Entre la última marca (${fmtFecha(ultima)}) y la fecha de término hay días sin marca ni justificación (${lista}): en la liquidación se descuentan como falta.` };
+}
+
+/* Tiempo de servicio y reglas de los 30/60 días. */
+function _finTiempoServicio(rut, contrato, corte){
+  const todos = (typeof contratos !== 'undefined' ? contratos : []).filter(c => c.trabajador_rut === rut && c.estado !== 'anulado');
+  let primero = contrato, renovado = false;
+  for(let i = 0; i < 10; i++){
+    const ini = (primero.fecha_inicio || '').slice(0,10);
+    const prev = todos.find(c => c !== primero && c.fecha_termino && (c.empresa_propia_id || '') === (contrato.empresa_propia_id || '')
+      && (() => { const g = _diasEntreISO(_finTerminoOriginal(c) || c.fecha_termino.slice(0,10), ini); return g >= 0 && g <= 1; })());
+    if(!prev) break;
+    primero = prev; renovado = true;
+  }
+  if(primero.fecha_termino_original) renovado = true; // prórroga por anexo
+  const inicio = (primero.fecha_inicio || '').slice(0,10);
+  const terPrimero = ((primero.fecha_termino_original || _finTerminoOriginal(primero)) || '').slice(0,10);
+  const primero_dias = (renovado && terPrimero) ? _diasEntreISO(inicio, terPrimero) + 1 : null;
+  const dias = inicio ? _diasEntreISO(inicio, corte) + 1 : null;
+  const exento44 = dias != null && (dias <= 30 || (renovado && primero_dias != null && primero_dias <= 30 && dias <= 60));
+  return { inicio, dias, renovado, primero_dias, exento44, requiere_ratificacion: !(dias != null && dias <= 30) };
+}
+
+/* Días hábiles del Art. 177 / 162: lunes a sábado, sin feriados. */
+function _sumarDiasHabiles177(fecha, n){
+  let f = fecha.slice(0,10), k = 0;
+  while(k < n){ f = _finFechaMas(f, 1); if(new Date(f + 'T12:00:00').getDay() !== 0 && !(typeof esFeriado === 'function' && esFeriado(f))) k++; }
+  return f;
+}
+
 /* Días corridos entre dos fechas ISO (b − a), sin zona horaria. */
 function _diasEntreISO(a, b){
   const u = f => Date.UTC(+f.slice(0,4), +f.slice(5,7)-1, +f.slice(8,10));
@@ -136,6 +332,7 @@ function _leerFormularioFiniquito(){
   const alimentos_consultado = !!document.getElementById('fin-alimentos-consultado')?.checked;
   const forma_pago = document.getElementById('fin-forma-pago')?.value || '';
   const pagar_gratificacion = !!document.getElementById('fin-grat')?.checked;
+  const firma = _finLeerFirma();
 
   if(!rut)    { toast('⚠️ Selecciona un trabajador', 'error'); return null; }
   if(!fecha)  { toast('⚠️ Ingresa la fecha de término', 'error'); return null; }
@@ -147,7 +344,13 @@ function _leerFormularioFiniquito(){
     return null;
   }
   if(parseFloat(alimentos) < 0){ toast('⚠️ La retención por pensión de alimentos no puede ser negativa', 'error'); return null; }
-  return { rut, fecha, causal, fechaAviso, hechos: ci.carta ? hechos : '', letra: ci.requiereLetra ? letra : '', afc_cuenta: ci.indemniza ? afc_cuenta : '', alimentos, alimentos_consultado, forma_pago, pagar_gratificacion };
+  // ✅ dic 2026 — dónde y cuándo se firma (Dictamen DT 3866/42)
+  if(!firma.fecha){ toast('⚠️ Indica la fecha de firma del finiquito', 'error'); return null; }
+  if(firma.fecha < fecha){ toast('⚠️ La fecha de firma no puede ser anterior a la fecha de término', 'error'); return null; }
+  if(firma.modalidad === 'presencial' && (!firma.lugar || !firma.direccion || !firma.comuna || !firma.hora)){
+    toast('⚠️ Completa el lugar, la dirección, la comuna y la hora de firma del finiquito', 'error'); return null;
+  }
+  return { rut, fecha, causal, fechaAviso, hechos: ci.carta ? hechos : '', letra: ci.requiereLetra ? letra : '', afc_cuenta: ci.indemniza ? afc_cuenta : '', alimentos, alimentos_consultado, forma_pago, pagar_gratificacion, firma };
 }
 
 const TOPE_ANIOS_INDEMNIZACION = 11;
@@ -201,11 +404,11 @@ function calcularFiniquito(rut, fechaTermino, causal, aviso, extra = {}){
 
   const contrato = _getContratoVigente(rut, periodo);
   if(!contrato) return { error: `Sin contrato vigente para ${rut}` };
-  // ✅ dic 2026 — contratos de 30 días o menos no requieren ratificación
-  // ante ministro de fe (Art. 177 inc. 1 CT).
-  const iniCto = (contrato.fecha_inicio || t.fecha_ingreso || '').slice(0,10);
-  const duracion_dias = iniCto ? _diasEntreISO(iniCto, fechaTermino) + 1 : null;
-  const requiere_ratificacion = !(duracion_dias != null && duracion_dias <= 30);
+  // ✅ dic 2026 — tiempo de servicio (con renovaciones), regla de los
+  // 30/60 días del Art. 44 (feriado incluido) y ratificación (Art. 177).
+  const ts = _finTiempoServicio(rut, contrato, fechaTermino);
+  const duracion_dias = ts.dias;
+  const requiere_ratificacion = ts.requiere_ratificacion;
 
   const fechaIngreso = contrato.fecha_inicio || t.fecha_ingreso;
   // ✅ F6 (paso 4) — antes se aceptaba un término anterior al inicio.
@@ -242,7 +445,12 @@ function calcularFiniquito(rut, fechaTermino, causal, aviso, extra = {}){
   const sueldo_pendiente = 0; // se paga en la liquidación del mes
 
   // ── 2. Vacaciones proporcionales (reutiliza vacaciones.js) ──
-  const vac = calcularSaldoVacaciones(rut, fechaTermino);
+  // ✅ dic 2026 — con 30 días o menos (Art. 44 inc. 4) el feriado va
+  // incluido en la remuneración: no se paga aparte. Si el contrato fue
+  // renovado sin interrupción, el feriado se cuenta desde el primero.
+  const feriado_incluido = !!ts.exento44;
+  const vac = feriado_incluido ? { dias_saldo: 0, dias_corridos_pago: 0, monto_saldo_pendiente: 0 }
+    : calcularSaldoVacaciones(rut, fechaTermino, ts.renovado ? ts.inicio : undefined);
   const monto_vacaciones = vac.error ? 0 : Math.max(0, vac.monto_saldo_pendiente);
 
   // ── 3. Indemnización sustitutiva de aviso previo (Art. 162) ──
@@ -385,6 +593,13 @@ function calcularFiniquito(rut, fechaTermino, causal, aviso, extra = {}){
 
     duracion_dias,
     requiere_ratificacion,
+    inicio_servicio: ts.inicio,
+    renovado: ts.renovado,
+    feriado_incluido,
+    ultima_marca: _finUltimaMarca(rut, ts.inicio),
+    plazo_pago: _sumarDiasHabiles177(fechaTermino, 10),
+    plazo_carta: causalInfo.carta ? _sumarDiasHabiles177(fechaTermino, causal === 'caso_fortuito' ? 6 : 3) : '',
+    firma: extra.firma || null,
     pagar_gratificacion,
     gratificacion_proporcional,
 
@@ -418,6 +633,12 @@ function generarFiniquito(){
 
   // ✅ F6 (paso 4) — validaciones antes de guardar.
   const avisos = [];
+  // ✅ dic 2026 — corte contra Asistencia y plazo del Art. 177
+  const vc = _finValidarCorte(rut, causal, fecha);
+  if(vc.error){ toast(`❌ ${vc.error}`, 'error'); return; }
+  if(vc.aviso) avisos.push(vc.aviso);
+  if(f.firma.fecha > fin.plazo_pago)
+    avisos.push(`La fecha de firma (${fmtFecha(f.firma.fecha)}) queda fuera del plazo del Art. 177: el finiquito y su pago deben estar disponibles a más tardar el ${fmtFecha(fin.plazo_pago)} (10 días hábiles). No cumplirlo se multa.`);
   // Fecha de término original del contrato (si un finiquito anterior ya
   // la había cambiado, se usa la que tenía antes).
   const finQueCambio = finiquitos_guardados.find(x => x.rut === rut && x.contrato_id && x.fecha_termino === (fin.contrato_fecha_termino || '').slice(0,10));
@@ -464,6 +685,13 @@ function generarFiniquito(){
   fin.folio = anterior?.folio || ('FIN-' + Date.now().toString().slice(-8));
   fin.fecha_emision = hoyISO();
   fin.estado = 'generado'; // generado → ratificado
+  // Recordar el lugar de firma por empresa (se propone la próxima vez)
+  try{
+    const lug = Datos.leer(LOCAL_FIN_LUGARES, {}) || {};
+    const tE = trabajadores.find(x => x.rut === rut);
+    lug[tE?.empresa_propia_id || ''] = { modalidad: f.firma.modalidad, lugar: f.firma.lugar, direccion: f.firma.direccion, comuna: f.firma.comuna };
+    Datos.guardar(LOCAL_FIN_LUGARES, lug);
+  }catch(e){}
 
   const idx = finiquitos_guardados.findIndex(f => f.rut === rut && f.fecha_termino === fecha);
   if(idx >= 0) finiquitos_guardados[idx] = fin;
@@ -641,13 +869,15 @@ function renderListaFiniquitos(){
     return `<tr id="fila-finiquito-${f.folio}">
       ${_bonCeldaTrab(f.rut)}
       <td style="font-size:13.5px;">${fmtFecha(f.fecha_termino)}<div class="tf-rut">Folio ${_finEsc(f.folio)}</div></td>
-      <td style="font-size:13.5px;" class="wrap-ok">${_finEsc(f.causal_label)}<div class="tf-rut">${_finEsc(f.causal_articulo || '')}</div></td>
+      <td style="font-size:13.5px;" class="wrap-ok">${_finEsc(f.causal_label)}<div class="tf-rut">${_finEsc(f.causal_articulo || '')}</div>${f.plazo_carta && f.estado !== 'ratificado' ? `<div class="tf-rut" style="color:var(--t-aviso);">Carta: entregar hasta el ${fmtFecha(f.plazo_carta).slice(0,5)}</div>` : ''}</td>
       <td style="font-size:14.5px;text-align:right;font-weight:600;">${_fmtMFin(f.total_a_pagar)}${f.gratificacion_proporcional > 0 ? `<div class="tf-rut">+ gratificación en la liquidación</div>` : ''}</td>
       <td class="wrap-ok">${estado}</td>
       <td style="white-space:nowrap;text-align:right;">
         <button class="btn btn-secondary btn-sm" onclick="imprimirFiniquito('${f.folio}')" title="Imprimir finiquito"><i class="ti ti-printer"></i> Finiquito</button>
         ${(f.requiere_carta ?? (CAUSALES_FINIQUITO[f.causal]?.carta)) ? `<button class="btn btn-secondary btn-sm" onclick="imprimirCartaAviso('${f.folio}')" title="Carta de aviso de término (Art. 162)"><i class="ti ti-mail"></i> Carta</button>` : ''}
-        ${f.causal === 'renuncia' ? `<button class="btn btn-secondary btn-sm" onclick="imprimirCartaRenuncia('${f.folio}')" title="Formato de carta de renuncia"><i class="ti ti-file-signature"></i> Renuncia</button>` : ''}
+        ${f.causal === 'renuncia' ? `<button class="btn btn-secondary btn-sm" onclick="imprimirCartaRenuncia('${f.folio}')" title="Carta de renuncia (modelo DT)"><i class="ti ti-file-signature"></i> Renuncia</button>` : ''}
+        ${f.causal === 'mutuo_acuerdo' ? `<button class="btn btn-secondary btn-sm" onclick="imprimirActaMutuoAcuerdo('${f.folio}')" title="Acta de término por mutuo acuerdo"><i class="ti ti-file-signature"></i> Acta</button>` : ''}
+        ${['renuncia','mutuo_acuerdo'].includes(f.causal) ? `<button class="btn btn-secondary btn-sm" onclick="imprimirCitacionFiniquito('${f.folio}')" title="Citación a firma del finiquito"><i class="ti ti-calendar-event"></i> Citación</button>` : ''}
         ${f.estado !== 'ratificado' ? `<button class="btn btn-primary btn-sm" onclick="marcarFiniquitoRatificado('${f.folio}')" title="${req ? 'Marcar ratificado' : 'Marcar firmado'}"><i class="ti ti-check"></i> ${req ? 'Ratificado' : 'Firmado'}</button>` : ''}
       </td>
     </tr>`;
@@ -656,7 +886,8 @@ function renderListaFiniquitos(){
 
 /* ── Ventana del formulario ── */
 function abrirModalFiniquito(rut, fechaPropuesta){
-  ['fin-fecha-termino','fin-causal','fin-fecha-aviso','fin-hechos','fin-letra160','fin-afc-cuenta','fin-alimentos','fin-buscar-trab'].forEach(id => {
+  ['fin-fecha-termino','fin-causal','fin-fecha-aviso','fin-hechos','fin-letra160','fin-afc-cuenta','fin-alimentos','fin-buscar-trab',
+   'fin-firma-fecha','fin-firma-hora','fin-firma-lugar','fin-firma-direccion','fin-firma-comuna'].forEach(id => {
     const el = document.getElementById(id); if(el){ el.value = ''; delete el.dataset.auto; }
   });
   const chk = document.getElementById('fin-alimentos-consultado'); if(chk) chk.checked = false;
@@ -724,14 +955,10 @@ function _escFin(s){ return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;
 function _fmtMFin(v){ return '$' + Math.round(v||0).toLocaleString('es-CL'); }
 function _fmtDiasFin(v){ return String(+(+v||0).toFixed(2)).replace('.', ','); }
 
-/* Fecha + N días hábiles (lunes a viernes sin feriados). Art. 177: el
-   finiquito se otorga y paga dentro de 10 días hábiles desde la
-   separación. */
-function _sumarDiasHabilesFin(fecha, n){
-  let f = fecha.slice(0,10), k = 0;
-  while(k < n){ f = _diaSiguienteISO(f); if(_diasHabilesFeriado(f, f) === 1) k++; }
-  return f;
-}
+/* ✅ dic 2026 — se reemplazó por _sumarDiasHabiles177 (lunes a sábado,
+   Dictamen DT 3866/42); antes contaba de lunes a viernes y proponía
+   fechas fuera de plazo. Se deja el nombre por compatibilidad. */
+function _sumarDiasHabilesFin(fecha, n){ return _sumarDiasHabiles177(fecha, n); }
 
 /* Fecha larga: "31 de agosto de 2026" */
 function _fechaLargaFin(f){
@@ -760,25 +987,66 @@ function _datosDocFin(fin){
     cargo: cto.funcion_cargo || t.funcion_cargo || '______________',
     afp: t.afiliacion_afp || 'AFP', salud: t.sistema_salud || 'Fonasa',
     contactoEmp: [ep.correo, ep.telefono].filter(Boolean).join(' / '),
-    fechaPago: fin.fecha_termino ? _sumarDiasHabilesFin(fin.fecha_termino, 10) : '',
+    fechaPago: fin.plazo_pago || (fin.fecha_termino ? _sumarDiasHabiles177(fin.fecha_termino, 10) : ''),
+    firma: fin.firma || null,
   };
 }
 
-/* Tabla de prestaciones (compartida por finiquito y carta) */
+/* Tabla de prestaciones (compartida por finiquito y carta).
+   ✅ dic 2026 — formato fijo del modelo del usuario: siempre las 4
+   líneas y el total, aunque estén en $0; los descuentos que existan van
+   como líneas "Menos …" antes del total. */
 function _tablaPrestacionesFin(fin){
-  const m = _fmtMFin;
-  const filas = [];
-  if(fin.sueldo_pendiente > 0) filas.push([`Remuneración pendiente del mes (${fin.dia_termino} días)`, m(fin.sueldo_pendiente)]);
-  filas.push([`Feriado proporcional: ${_fmtDiasFin(fin.dias_vacaciones_saldo)} días hábiles${fin.dias_vacaciones_corridos ? ` = ${_fmtDiasFin(fin.dias_vacaciones_corridos)} días a pagar (Art. 73 CT)` : ''}`, m(fin.monto_vacaciones)]);
-  if(fin.monto_aviso_previo > 0) filas.push([`Indemnización sustitutiva del aviso previo (Art. 162 CT)`, m(fin.monto_aviso_previo)]);
-  if(fin.monto_anios_servicio > 0) filas.push([`Indemnización por años de servicio: ${fin.anios_indemnizables} año${fin.anios_indemnizables!==1?'s':''} × ${m(fin.base_indemnizacion || fin.monto_anios_servicio/fin.anios_indemnizables)}${fin.base_con_tope ? ' (tope 90 UF)' : ''} (Art. 163 CT)`, m(fin.monto_anios_servicio)]);
-  if(fin.descuento_afc > 0) filas.push([`Menos aporte del empleador al Seguro de Cesantía (Art. 13 Ley 19.728)`, '-' + m(fin.descuento_afc)]);
-  if(fin.alimentos_aplicado > 0) filas.push([`Retención pensión de alimentos (Ley 21.389)`, '-' + m(fin.alimentos_aplicado)]);
-  if(fin.total_descuentos > 0) filas.push([`Saldo de préstamos / anticipos${fin.saldo_descuentos_no_cubierto > 0 ? ` (quedan ${m(fin.saldo_descuentos_no_cubierto)} sin cubrir)` : ''}`, '-' + m(fin.descuentos_aplicados ?? fin.total_descuentos)]);
+  const m = v => '$ ' + Math.round(v || 0).toLocaleString('es-CL');
+  const neg = v => `(${m(v)})`;
+  const anios = (fin.monto_anios_servicio > 0 ? (fin.anios_indemnizables || 0) : 0).toLocaleString('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const filas = [
+    [fin.feriado_incluido ? 'Feriado proporcional (incluido en la remuneración, Art. 44)' : `Feriado proporcional (${_fmtDiasFin(fin.dias_vacaciones_corridos || 0)} días)`, m(fin.monto_vacaciones)],
+    ['Indemnización falta de aviso previo', m(fin.monto_aviso_previo)],
+    [`Indemnización años de servicio (${anios})`, m(fin.monto_anios_servicio)],
+    ['Menos descuento Seguro de Cesantía', neg(fin.descuento_afc)],
+  ];
+  if(fin.alimentos_aplicado > 0) filas.push(['Menos retención pensión de alimentos (Ley 21.389)', neg(fin.alimentos_aplicado)]);
+  if(fin.total_descuentos > 0) filas.push([`Menos saldo de préstamos y anticipos${fin.saldo_descuentos_no_cubierto > 0 ? ` (quedan ${m(fin.saldo_descuentos_no_cubierto)} sin cubrir)` : ''}`, neg(fin.descuentos_aplicados ?? fin.total_descuentos)]);
   return `<table class="fq-tabla">
     ${filas.map(([a,b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}
     <tr class="fq-total"><td>Total a pagar</td><td>${m(fin.total_a_pagar)}</td></tr>
   </table>`;
+}
+
+/* Línea del sueldo del último mes, con el líquido ACTUAL de la
+   liquidación (si cambió después del finiquito, se lee la nueva). */
+function _finLiquidacionActual(fin){
+  const per = (fin.fecha_termino || '').slice(0,7);
+  const liq = (typeof liquidaciones_guardadas !== 'undefined' ? liquidaciones_guardadas : []).find(l => l.rut === fin.rut && l.periodo === per) || null;
+  let estado = liq ? 'generada' : 'sin_generar';
+  if(liq && typeof _estadoLiquidacion === 'function'){ try{ estado = _estadoLiquidacion(fin.rut, per)?.estado || estado; }catch(e){} }
+  return { liq, estado, per };
+}
+function _finLineaLiquidacion(fin){
+  const { liq, per } = _finLiquidacionActual(fin);
+  const grat = fin.gratificacion_proporcional > 0 ? `, junto con la gratificación proporcional (artículo 52 del Código del Trabajo) por ${_fmtMFin(fin.gratificacion_proporcional)},` : '';
+  return `<p>La remuneración de ${per ? getNombreMes(per) : 'el último mes'}${fin.dias_ultimo_mes != null ? ` (${fin.dias_ultimo_mes} día${fin.dias_ultimo_mes !== 1 ? 's' : ''})` : ''}${grat}
+    se paga${grat ? 'n' : ''} en la liquidación de sueldo de ese período${liq ? `, folio ${_escFin(liq.folio || '')}, por un líquido de ${_fmtMFin(liq.liquido)}` : ''}, con sus cotizaciones previsionales.</p>`;
+}
+function _finNotaLiquidacion(fin){
+  const { estado, per } = _finLiquidacionActual(fin);
+  if(estado === 'sin_generar') return `<div class="fq-nota fq-no-print"><strong>Antes de imprimir (no se imprime):</strong> la liquidación de ${getNombreMes(per)} aún no está generada; el documento no muestra su líquido.</div>`;
+  if(estado === 'desactualizada') return `<div class="fq-nota fq-no-print"><strong>Antes de imprimir (no se imprime):</strong> la liquidación de ${getNombreMes(per)} cambió después de generarse. Recalcúlala en Generar Liquidaciones ("Recalcular las que cambiaron") para que el líquido sea el correcto.</div>`;
+  return '';
+}
+
+/* "jueves 10 de diciembre de 2026" */
+function _fechaConDiaFin(f){
+  if(!f) return _fechaLargaFin(f);
+  const dias = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+  return `${dias[new Date(f + 'T12:00:00').getDay()]} ${_fechaLargaFin(f)}`;
+}
+/* Texto de dónde y cuándo: "el jueves 10 de diciembre de 2026, a las 10:00 horas, en X, ubicada en Y, comuna de Z" */
+function _finTextoFirma(fi){
+  if(!fi) return '';
+  if(fi.modalidad === 'electronica') return `el <strong>${_fechaConDiaFin(fi.fecha)}</strong>, por vía electrónica, a través del sitio web de la Dirección del Trabajo (www.dt.gob.cl), al que podrá acceder con su Clave Única`;
+  return `el <strong>${_fechaConDiaFin(fi.fecha)}, a las ${_escFin(fi.hora)} horas</strong>, en <strong>${_escFin(fi.lugar)}</strong>, ubicada en <strong>${_escFin(fi.direccion)}, comuna de ${_escFin(fi.comuna)}</strong>`;
 }
 
 const _ESTILO_DOC_FIN = `<style>
@@ -819,22 +1087,24 @@ function _generarHTMLFiniquito(fin){
     <h1>FINIQUITO DE CONTRATO DE TRABAJO</h1>
     <div class="fq-folio">Folio ${_escFin(fin.folio || '(borrador)')}</div>
 
-    <p>En ${_escFin(d.ciudad)}, a ${_fechaLargaFin(fin.fecha_emision || fin.fecha_termino)}, entre ${emp}, RUT ${_escFin(d.rutEmp)},
+    ${_finNotaLiquidacion(fin)}
+    <p>En ${_escFin(fin.firma?.modalidad === 'presencial' && fin.firma.comuna ? fin.firma.comuna : d.ciudad)}, a ${_fechaLargaFin(fin.firma?.fecha || fin.fecha_emision || fin.fecha_termino)}, entre ${emp}, RUT ${_escFin(d.rutEmp)},
     representada por don(ña) <strong>${_escFin(d.repr)}</strong>, cédula de identidad N° ${_escFin(d.rutRepr)}, ambos domiciliados en
     ${_escFin(d.domEmp)}, en adelante "el empleador", y don(ña) ${n}, cédula de identidad N° ${_escFin(d.rut)}, domiciliado(a) en
     ${_escFin(d.domTrab)}, en adelante "el trabajador", se ha convenido el siguiente finiquito:</p>
 
     <p>${C()} El trabajador prestó servicios al empleador en calidad de <strong>${_escFin(d.cargo)}</strong> desde el
-    ${_fechaLargaFin(fin.fecha_ingreso)} hasta el ${_fechaLargaFin(fin.fecha_termino)}, fecha esta última en que se puso término a su
+    ${_fechaLargaFin(fin.inicio_servicio || fin.fecha_ingreso)} hasta el ${_fechaLargaFin(fin.fecha_termino)}, fecha esta última en que se puso término a su
     contrato de trabajo por la causal <strong>${_escFin(fin.causal_articulo)}: ${_escFin(d.causalTxt)}</strong>${fin.requiere_carta ? `,
     comunicada por escrito${fin.fecha_aviso ? ` el ${_fechaLargaFin(fin.fecha_aviso)}` : ''} conforme al artículo 162 del Código del Trabajo` : ''}.</p>
     ${fin.hechos ? `<p>Los hechos en que se funda el término son: ${_escFin(fin.hechos)}</p>` : ''}
 
     <p>${C()} Como consecuencia del término de la relación laboral, el trabajador tiene derecho a las siguientes prestaciones:</p>
     ${_tablaPrestacionesFin(fin)}
-    ${fin.sueldo_pendiente > 0 ? '' : `<p>La remuneración de ${mesUlt}${fin.dias_ultimo_mes != null ? ` (${fin.dias_ultimo_mes} día${fin.dias_ultimo_mes!==1?'s':''})` : ''} ${fin.gratificacion_proporcional > 0 ? `, junto con la gratificación proporcional (artículo 52 del Código del Trabajo) por ${_fmtMFin(fin.gratificacion_proporcional)},` : ''} se paga${fin.gratificacion_proporcional > 0 ? 'n' : ''} en la liquidación de sueldo de ese período${fin.liquidacion_ultimo_mes ? `, folio ${_escFin(fin.liquidacion_ultimo_mes.folio)}, por un líquido de ${_fmtMFin(fin.liquidacion_ultimo_mes.liquido)}` : ''}, con sus cotizaciones previsionales.</p>`}
-    <p>La suma de <strong>${_fmtMFin(fin.total_a_pagar)}</strong> se paga al trabajador mediante ${formaPago}, quien la recibe en este acto
-    a su entera satisfacción.</p>
+    ${fin.sueldo_pendiente > 0 ? '' : _finLineaLiquidacion(fin)}
+    ${fin.firma?.modalidad === 'electronica'
+      ? `<p>La suma de <strong>${_fmtMFin(fin.total_a_pagar)}</strong> se paga al trabajador a través de la Tesorería General de la República, a más tardar 5 días después de suscrito electrónicamente el presente finiquito.</p>`
+      : `<p>La suma de <strong>${_fmtMFin(fin.total_a_pagar)}</strong> se paga al trabajador mediante ${formaPago}, quien la recibe en este acto a su entera satisfacción.</p>`}
 
     <p>${C()} El trabajador declara haber recibido del empleador, correcta y oportunamente, las remuneraciones, feriados y demás
     prestaciones convenidas en su contrato de trabajo, y que con el pago indicado en la cláusula anterior nada se le adeuda por
@@ -866,61 +1136,83 @@ function _generarHTMLFiniquito(fin){
 
     <!-- ✅ Espacio en blanco, sin recuadro (pedido del usuario): lo usan el
          notario o inspector para su timbre y firma de ratificación, y el
-         trabajador si quiere escribir una reserva de derechos. -->
-    <div style="height:200px;"></div>
+         trabajador si quiere escribir una reserva de derechos. Con 30
+         días o menos no se ratifica (Art. 177): queda un espacio menor
+         para la reserva de derechos. -->
+    ${_finRequiereRatif(fin) ? '<div style="height:200px;"></div>'
+      : `<p style="font-size:11px;color:#475569;margin-top:22px;">Contrato de ${fin.duracion_dias} días: este finiquito no requiere ratificación ante ministro de fe (artículo 177 del Código del Trabajo).</p><div style="height:70px;"></div>`}
     </div>
   </div>`;
 }
 
 /* ── CARTA DE AVISO DE TÉRMINO (Art. 162) ──────────────── */
+/* ✅ dic 2026 — según el modelo de aviso de la Dirección del Trabajo:
+   modalidad del finiquito (presencial o electrónica), dónde y cuándo,
+   monto líquido, forma y fecha de pago y reserva de derechos. */
 function _generarHTMLCartaAviso(fin){
   const d = _datosDocFin(fin);
   const fechaCarta = fin.fecha_aviso || fin.fecha_emision || fin.fecha_termino;
   const esFortuito = /159 N°6/.test(fin.causal_articulo);
   const plazoDias = esFortuito ? 6 : 3;
-  const limite = _sumarDiasHabilesFin(fin.fecha_termino, plazoDias);
+  const limite = fin.plazo_carta || _sumarDiasHabiles177(fin.fecha_termino, plazoDias);
+  const fi = fin.firma;
+  const formaPago = FORMAS_PAGO_FINIQUITO[fin.forma_pago] || 'transferencia electrónica';
+  const ratifica = _finRequiereRatif(fin);
   const hechos = fin.hechos
-    || (fin.causal === 'vencimiento_plazo' ? `Se cumplió el plazo convenido en su contrato de trabajo, que vence el ${_fechaLargaFin(fin.fecha_termino)}.` : '')
-    || (fin.causal === 'conclusion_obra' ? `Concluyó la obra o faena para la cual fue contratado(a)${d.cto.faena ? ` (${_escFin(d.cto.faena)})` : ''}.` : '');
+    || (fin.causal === 'vencimiento_plazo' ? `se cumplió el plazo convenido en su contrato de trabajo, que vence el ${_fechaLargaFin(fin.fecha_termino)}.` : '')
+    || (fin.causal === 'conclusion_obra' ? `concluyó la obra o faena para la cual fue contratado(a)${d.cto.faena ? ` (${_escFin(d.cto.faena)})` : ''}.` : '');
+  const modalidad = fi?.modalidad === 'electronica'
+    ? `<p>Se hace presente que su finiquito se otorgará y se pagará de forma <strong>electrónica</strong>. Su finiquito se encontrará disponible ${_finTextoFirma(fi)}.
+       El pago se realizará a través de la Tesorería General de la República, a más tardar 5 días después de suscrito el finiquito.
+       El monto líquido a percibir asciende a la suma de <strong>${_fmtMFin(fin.total_a_pagar)}</strong>.</p>
+       <p>La suscripción del finiquito por vía electrónica es facultativa para usted: si prefiere realizar este trámite de forma presencial
+       ante un ministro de fe, le solicitamos informarlo${d.contactoEmp ? ` a ${_escFin(d.contactoEmp)}` : ''} y le remitiremos los antecedentes correspondientes.</p>`
+    : `<p>Se hace presente que su finiquito se otorgará y se pagará de forma <strong>presencial</strong>. Su finiquito y el pago estarán a su disposición
+       ${fi ? _finTextoFirma(fi) : `a contar del <strong>${_fechaLargaFin(d.fechaPago)}</strong>`}. Debe presentarse con su cédula de identidad para
+       firmarlo${ratifica ? ' y ratificarlo ante el ministro de fe' : ''}. El monto líquido a percibir asciende a la suma de
+       <strong>${_fmtMFin(fin.total_a_pagar)}</strong>. El pago se realizará mediante ${formaPago}${fi?.fecha ? ` el ${_fechaLargaFin(fi.fecha)}` : ''}.</p>
+       <p>Si prefiere firmar su finiquito de forma electrónica en el sitio web de la Dirección del Trabajo, avísenos${d.contactoEmp ? ` a ${_escFin(d.contactoEmp)}` : ''}.</p>`;
   return `${_ESTILO_DOC_FIN}
   <div class="fq-doc">
+    ${_finNotaLiquidacion(fin)}
     <p class="fq-derecha">${_escFin(d.ciudad)}, ${_fechaLargaFin(fechaCarta)}</p>
     <p>Señor(a)<br><strong>${_escFin(d.nombre)}</strong><br>RUT ${_escFin(d.rut)}<br>${_escFin(d.domTrab)}<br><u>PRESENTE</u></p>
-    <p class="fq-derecha"><strong>Ref.:</strong> Comunica término de contrato de trabajo.</p>
+    <p class="fq-derecha"><strong>Ref.:</strong> Aviso de término de contrato de trabajo.</p>
 
-    <p>Por medio de la presente, comunicamos a usted que ${_escFin(d.empresa)} ha resuelto poner término al contrato de trabajo que lo(a)
-    vincula con la empresa a contar del <strong>${_fechaLargaFin(fin.fecha_termino)}</strong>, por la causal del
-    <strong>${_escFin(fin.causal_articulo)}: "${_escFin(d.causalTxt)}"</strong>.</p>
-    ${hechos ? `<p>Los hechos en que se funda esta decisión son los siguientes: ${_escFin(hechos)}</p>` : ''}
+    <p>Estimado(a) señor(a):</p>
+    <p>Nos permitimos comunicar que, con esta fecha, ${_fechaLargaFin(fechaCarta)}, ${_escFin(d.empresa)} ha resuelto poner término al contrato de
+    trabajo que lo(a) vincula con la empresa a contar del <strong>${_fechaLargaFin(fin.fecha_termino)}</strong>, por la causal del
+    <strong>${_escFin(fin.causal_articulo)}</strong>, esto es, <strong>"${_escFin(d.causalTxt)}"</strong>.</p>
+    ${hechos ? `<p>Los hechos en que se funda la causal invocada consisten en que ${_escFin(hechos)}</p>` : ''}
+
+    <p>Informamos que sus cotizaciones previsionales se encuentran al día. Además, le adjuntamos los certificados de cotizaciones de
+    ${_escFin(d.afp)} y ${_escFin(d.salud)}, que dan cuenta de que las cotizaciones previsionales del período trabajado hasta el último día del
+    mes anterior al término de la relación laboral se encuentran pagadas (artículo 162, inciso 5°, del Código del Trabajo).</p>
 
     <p>El monto que corresponde pagarle por el término de la relación laboral se desglosa de la siguiente forma:</p>
     ${_tablaPrestacionesFin(fin)}
-    <p>A estos montos se aplicarán los descuentos legales que correspondan. La remuneración de los días trabajados en
-    ${fin.fecha_termino ? getNombreMes(fin.fecha_termino.slice(0,7)) : 'el último mes'} se pagará en la liquidación de sueldo de ese período.</p>
+    ${_finLineaLiquidacion(fin)}
 
-    <p>Conforme al inciso 5° del artículo 162 del Código del Trabajo, le informamos que sus cotizaciones previsionales se encuentran
-    pagadas hasta el último día del mes anterior al término de su contrato, y se adjuntan a esta carta los certificados de pago de
-    ${_escFin(d.afp)} y ${_escFin(d.salud)} que lo acreditan.</p>
+    ${modalidad}
 
-    <p>Su finiquito estará disponible a contar del <strong>${_fechaLargaFin(d.fechaPago)}</strong> para ser firmado y recibir el pago
-    indicado${d.domEmp ? `, en ${_escFin(d.domEmp)}` : ''}. Si prefiere firmarlo de forma electrónica en el portal de la Dirección del
-    Trabajo, avísenos${d.contactoEmp ? ` a ${_escFin(d.contactoEmp)}` : ''}; esta opción es voluntaria y puede siempre optar por firmarlo
-    presencialmente ante un ministro de fe. Le recordamos que al firmar el finiquito puede formular reserva de derechos.</p>
+    <p>Informamos a usted que, en caso de estimarlo necesario, podrá formular reserva de derechos en el finiquito, toda vez que tal derecho
+    está protegido por ley, de acuerdo con el artículo 162 del Código del Trabajo. La formulación de reserva de derechos no impedirá de
+    forma alguna la recepción de los montos ya establecidos y acordados en el finiquito.</p>
 
     <div class="fq-bloque">
-    <p>Sin otro particular, saluda atentamente,</p>
-    <div style="width:280px;margin-top:56px;" class="fq-firma">${_escFin(d.empresa)}<br>RUT ${_escFin(d.rutEmp)}<br>p.p. ${_escFin(d.repr)}</div>
+    <p>Saluda atentamente a usted,</p>
+    <div style="width:280px;margin-top:56px;" class="fq-firma">${_escFin(d.empresa)}<br>RUT ${_escFin(d.rutEmp)}<br>p.p. ${_escFin(d.repr)}<br><strong>EMPLEADOR(A)</strong></div>
 
     <div style="margin-top:40px;border-top:1px dashed #94a3b8;padding-top:12px;">
-      <p>Declaro que hoy ____ / ____ / ________ he recibido una comunicación idéntica a la que consta en esta carta, además de los
-      certificados de cotizaciones previsionales pagadas.</p>
-      <div style="width:280px;margin-top:46px;" class="fq-firma">${_escFin(d.nombre)}<br>RUT ${_escFin(d.rut)}</div>
+      <p>Recibí copia de la presente carta y de los certificados de cotizaciones previsionales el ____ / ____ / ________.</p>
+      <div style="width:280px;margin-top:46px;" class="fq-firma">${_escFin(d.nombre)}<br>RUT ${_escFin(d.rut)}<br><strong>FIRMA DEL TRABAJADOR(A)</strong></div>
     </div>
     </div>
 
     <div class="fq-nota fq-no-print">
-      <strong>Recordatorio (no se imprime):</strong> entregar personalmente o por carta certificada al domicilio señalado en el contrato,
-      a más tardar el <strong>${_fechaLargaFin(limite)}</strong> (${plazoDias} días hábiles desde la separación${fin.causal === 'necesidades_empresa' ? '; en necesidades de la empresa, idealmente con 30 días de anticipación para no pagar aviso previo' : ''}).
+      <strong>Recordatorio (no se imprime):</strong> entregar personalmente (el trabajador firma una copia) o por carta certificada al domicilio
+      señalado en el contrato, a más tardar el <strong>${_fechaLargaFin(limite)}</strong> (${plazoDias} días hábiles desde la separación, sábado
+      incluido${fin.causal === 'necesidades_empresa' ? '; en necesidades de la empresa, con 30 días de anticipación para no pagar aviso previo' : ''}).
       Enviar copia a la Inspección del Trabajo en el mismo plazo (puede hacerse en línea en el sitio de la DT).
       Si hay cotizaciones impagas, el despido no pone término al contrato (Ley Bustos, art. 162 inc. 5°).
     </div>
@@ -928,30 +1220,109 @@ function _generarHTMLCartaAviso(fin){
 }
 
 /* ── CARTA DE RENUNCIA (formato para el trabajador) ────── */
+/* ✅ dic 2026 — según el modelo de renuncia voluntaria de la DT, con
+   los datos ya escritos. Espacio de ratificación solo si el contrato
+   pasó de 30 días (Art. 177, último inciso). */
+function _finFilasDatos(filas){
+  return `<table class="fq-tabla" style="margin:6px 0 12px;">${filas.map(([a,b]) => `<tr><td style="width:34%;background:#f8fafc;">${a}</td><td style="text-align:left;white-space:normal;width:auto;">${b || '&nbsp;'}</td></tr>`).join('')}</table>`;
+}
 function _generarHTMLCartaRenuncia(fin){
   const d = _datosDocFin(fin);
+  const ratifica = _finRequiereRatif(fin);
+  const comunaEmp = d.ep.comuna || '';
   return `${_ESTILO_DOC_FIN}
   <div class="fq-doc">
-    <p class="fq-derecha">${_escFin(d.ciudad)}, ____ de ______________ de ________</p>
-    <p>Señores<br><strong>${_escFin(d.empresa)}</strong><br>RUT ${_escFin(d.rutEmp)}<br>${_escFin(d.domEmp)}<br><u>PRESENTE</u></p>
-    <p class="fq-derecha"><strong>Ref.:</strong> Renuncia voluntaria.</p>
+    <h1>RENUNCIA VOLUNTARIA</h1>
+    <p class="fq-derecha" style="margin-top:14px;">${_escFin(d.ciudad)}, ____ de ______________ de ________</p>
+    <p style="margin-bottom:4px;"><strong>Empleador(a)</strong></p>
+    ${_finFilasDatos([['Nombre o razón social', _escFin(d.empresa)], ['RUT', _escFin(d.rutEmp)], ['Dirección', _escFin(d.ep.direccion || '')], ['Comuna', _escFin(comunaEmp)]])}
 
-    <p>Yo, <strong>${_escFin(d.nombre)}</strong>, cédula de identidad N° ${_escFin(d.rut)}, que me desempeño como
-    ${_escFin(d.cargo)}, por medio de la presente comunico mi <strong>renuncia voluntaria</strong> a mi cargo, conforme al
-    artículo 159 N°2 del Código del Trabajo, a contar del <strong>${_fechaLargaFin(fin.fecha_termino)}</strong>.</p>
-    <p>Declaro que esta decisión es libre y voluntaria.</p>
+    <p>Por medio del presente instrumento, comunico a mi empleador(a) la voluntad de terminar el contrato de trabajo vigente, por
+    aplicación del número 2 del artículo 159 del Código del Trabajo, esto es, <strong>renuncia voluntaria del trabajador</strong>.
+    Declaro que esta decisión es libre y voluntaria.</p>
+    ${ratifica ? `<p>Conforme al artículo 177 del Código del Trabajo, ratifico mi voluntad de renunciar al contrato de trabajo ante ministro de fe.</p>` : ''}
+    <p>Mi último día de trabajo será el <strong>${_fechaLargaFin(fin.fecha_termino)}</strong>, por lo cual desde el día siguiente mi contrato
+    de trabajo no estará vigente.</p>
 
-    <p>Sin otro particular, saluda atentamente,</p>
+    <p style="margin-bottom:4px;"><strong>Trabajador(a)</strong></p>
+    ${_finFilasDatos([['Nombres y apellidos', _escFin(d.nombre)], ['RUT', _escFin(d.rut)], ['Cargo', _escFin(d.cargo)], ['Correo electrónico (opcional)', _escFin(d.t.correo || d.t.email || '')], ['Teléfono (opcional)', _escFin(d.t.telefono || '')]])}
+
     <div style="display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:end;margin-top:46px;">
       <div class="fq-huella">Huella</div>
-      <div style="width:280px;" class="fq-firma">${_escFin(d.nombre)}<br>RUT ${_escFin(d.rut)}</div>
+      <div style="width:280px;" class="fq-firma">${_escFin(d.nombre)}<br>RUT ${_escFin(d.rut)}<br><strong>FIRMA</strong></div>
     </div>
 
-    <div style="height:160px;"></div><!-- espacio para timbre y firma del ministro de fe -->
+    ${ratifica ? '<div style="height:160px;"></div><!-- espacio para timbre y firma del ministro de fe -->'
+      : `<p style="font-size:11px;color:#475569;margin-top:22px;">Contrato de ${fin.duracion_dias} días: esta renuncia no requiere ratificación ante ministro de fe (artículo 177 del Código del Trabajo).</p>`}
     <div class="fq-nota fq-no-print"><strong>Recordatorio (no se imprime):</strong> el trabajador debe dar aviso con al menos
-    30 días de anticipación (art. 159 N°2), aunque el empleador puede aceptar una fecha anterior. Para que el empleador
-    pueda invocarla, debe firmarse ante ministro de fe (notario, inspector del trabajo, oficial del Registro Civil o
-    secretario municipal) o electrónicamente en el sitio de la DT (art. 177).</div>
+    30 días de anticipación (art. 159 N°2), aunque el empleador puede aceptar una fecha anterior.${ratifica ? ` Para que el empleador
+    pueda invocarla, debe ratificarse ante ministro de fe (notario, inspector del trabajo, oficial del Registro Civil o
+    secretario municipal) o electrónicamente en el sitio de la DT (art. 177).` : ''}</div>
+  </div>`;
+}
+
+/* ── ACTA DE TÉRMINO POR MUTUO ACUERDO (Art. 159 N°1) ───── */
+function _generarHTMLActaMutuoAcuerdo(fin){
+  const d = _datosDocFin(fin);
+  const ratifica = _finRequiereRatif(fin);
+  const cl = ['PRIMERO','SEGUNDO','TERCERO','CUARTO']; let i = 0; const C = () => `<span class="fq-cl">${cl[i++]}:</span>`;
+  return `${_ESTILO_DOC_FIN}
+  <div class="fq-doc">
+    <h1>TÉRMINO DE CONTRATO DE TRABAJO POR MUTUO ACUERDO</h1>
+    <div class="fq-folio">Artículo 159 N°1 del Código del Trabajo</div>
+    <p>En ${_escFin(d.ciudad)}, a ____ de ______________ de ________, entre <strong>${_escFin(d.empresa)}</strong>, RUT ${_escFin(d.rutEmp)},
+    representada por don(ña) <strong>${_escFin(d.repr)}</strong>, cédula de identidad N° ${_escFin(d.rutRepr)}, domiciliados en ${_escFin(d.domEmp)},
+    en adelante "el empleador", y don(ña) <strong>${_escFin(d.nombre)}</strong>, cédula de identidad N° ${_escFin(d.rut)}, domiciliado(a) en
+    ${_escFin(d.domTrab)}, en adelante "el trabajador", se deja constancia de lo siguiente:</p>
+    <p>${C()} Las partes acuerdan poner término, de mutuo acuerdo, al contrato de trabajo que las vincula desde el
+    ${_fechaLargaFin(fin.inicio_servicio || fin.fecha_ingreso)}, conforme al artículo 159 N°1 del Código del Trabajo. El último día de trabajo
+    es el <strong>${_fechaLargaFin(fin.fecha_termino)}</strong>; desde el día siguiente el contrato no estará vigente.</p>
+    <p>${C()} El trabajador declara que concurre a este acuerdo en forma libre y voluntaria, con pleno conocimiento de sus derechos.</p>
+    <p>${C()} El finiquito y el pago de lo que corresponda estarán a disposición del trabajador ${fin.firma ? _finTextoFirma(fin.firma) : `a más tardar el ${_fechaLargaFin(fin.plazo_pago)}`}
+    (artículo 177 del Código del Trabajo).</p>
+    <div class="fq-bloque">
+    <p>${C()} Para constancia, las partes firman la presente en dos ejemplares, quedando uno en poder de cada parte.</p>
+    <div class="fq-firmas">
+      <div><div class="fq-huella">Huella</div><div class="fq-firma">${_escFin(d.nombre)}<br>RUT ${_escFin(d.rut)}<br><strong>TRABAJADOR(A)</strong></div></div>
+      <div><div style="height:93px;"></div><div class="fq-firma">${_escFin(d.empresa)}<br>RUT ${_escFin(d.rutEmp)}<br>p.p. ${_escFin(d.repr)}<br><strong>EMPLEADOR</strong></div></div>
+    </div>
+    ${ratifica ? '<div style="height:160px;"></div>' : `<p style="font-size:11px;color:#475569;margin-top:22px;">Contrato de ${fin.duracion_dias} días: no requiere ratificación ante ministro de fe (artículo 177 del Código del Trabajo).</p>`}
+    </div>
+  </div>`;
+}
+
+/* ── CITACIÓN A FIRMA DEL FINIQUITO (renuncia y mutuo acuerdo) ── */
+function _generarHTMLCitacionFiniquito(fin){
+  const d = _datosDocFin(fin);
+  const fi = fin.firma || {};
+  const ratifica = _finRequiereRatif(fin);
+  const electr = fi.modalidad === 'electronica';
+  const formaPago = FORMAS_PAGO_FINIQUITO[fin.forma_pago] || 'transferencia electrónica';
+  const filas = electr
+    ? [['Día', _fechaConDiaFin(fi.fecha)], ['Modalidad', 'Electrónica, en www.dt.gob.cl (con su Clave Única)']]
+    : [['Día', _fechaConDiaFin(fi.fecha)], ['Hora', `${_escFin(fi.hora)} horas`], ['Lugar', _escFin(fi.lugar)], ['Dirección', _escFin(fi.direccion)], ['Comuna', _escFin(fi.comuna)]];
+  return `${_ESTILO_DOC_FIN}
+  <div class="fq-doc">
+    ${_finNotaLiquidacion(fin)}
+    <h1>CITACIÓN A FIRMA DE FINIQUITO</h1>
+    <p class="fq-derecha" style="margin-top:14px;">${_escFin(d.ciudad)}, ${_fechaLargaFin(fin.fecha_emision || hoyISO())}</p>
+    <p>Señor(a)<br><strong>${_escFin(d.nombre)}</strong><br>RUT ${_escFin(d.rut)}<br><u>PRESENTE</u></p>
+    <p>Por medio de la presente, ${_escFin(d.empresa)}, RUT ${_escFin(d.rutEmp)}, le cita a firmar su finiquito y recibir el pago por el
+    término de su contrato de trabajo (${_escFin(fin.causal_label)}, ${_escFin(fin.causal_articulo)}; último día de trabajo: ${_fechaLargaFin(fin.fecha_termino)}):</p>
+    ${_finFilasDatos(filas)}
+    <p>El monto líquido a percibir asciende a la suma de <strong>${_fmtMFin(fin.total_a_pagar)}</strong>${electr ? ', que se pagará a través de la Tesorería General de la República, a más tardar 5 días después de suscrito el finiquito' : `, que se pagará mediante ${formaPago}`}.
+    ${_finLineaLiquidacion(fin).replace(/^<p>|<\/p>$/g, '')}</p>
+    <p>${electr ? 'La firma electrónica es facultativa: si prefiere hacerlo de forma presencial ante un ministro de fe, avísenos' + (d.contactoEmp ? ` a ${_escFin(d.contactoEmp)}` : '') + '.'
+      : `Debe presentarse con su cédula de identidad${ratifica ? '; el finiquito se ratificará ante el ministro de fe' : ''}.`}
+    En caso de estimarlo necesario, podrá formular reserva de derechos en el finiquito (artículo 177 del Código del Trabajo).</p>
+    <div class="fq-bloque">
+    <p>Saluda atentamente a usted,</p>
+    <div style="width:280px;margin-top:56px;" class="fq-firma">${_escFin(d.empresa)}<br>RUT ${_escFin(d.rutEmp)}<br>p.p. ${_escFin(d.repr)}</div>
+    <div style="margin-top:40px;border-top:1px dashed #94a3b8;padding-top:12px;">
+      <p>Recibí copia de la presente citación el ____ / ____ / ________.</p>
+      <div style="width:280px;margin-top:46px;" class="fq-firma">${_escFin(d.nombre)}<br>RUT ${_escFin(d.rut)}<br><strong>FIRMA DEL TRABAJADOR(A)</strong></div>
+    </div>
+    </div>
   </div>`;
 }
 
@@ -979,6 +1350,18 @@ function imprimirCartaAviso(folio){
   const fin = finiquitos_guardados.find(f => f.folio === folio);
   if(!fin){ toast('⚠️ Finiquito no encontrado', 'error'); return; }
   _abrirDocumentoFin(`Carta de aviso ${fin.nombre}`, _generarHTMLCartaAviso(fin), true);
+}
+
+function imprimirActaMutuoAcuerdo(folio){
+  const fin = finiquitos_guardados.find(f => f.folio === folio);
+  if(!fin){ toast('⚠️ Finiquito no encontrado', 'error'); return; }
+  _abrirDocumentoFin(`Mutuo acuerdo ${fin.nombre}`, _generarHTMLActaMutuoAcuerdo(fin), true);
+}
+function imprimirCitacionFiniquito(folio){
+  const fin = finiquitos_guardados.find(f => f.folio === folio);
+  if(!fin){ toast('⚠️ Finiquito no encontrado', 'error'); return; }
+  if(!fin.firma){ toast('⚠️ Este finiquito no tiene lugar ni fecha de firma: vuelve a generarlo', 'error'); return; }
+  _abrirDocumentoFin(`Citación ${fin.nombre}`, _generarHTMLCitacionFiniquito(fin), true);
 }
 
 function imprimirCartaRenuncia(folio){
