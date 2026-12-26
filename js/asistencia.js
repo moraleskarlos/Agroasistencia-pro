@@ -139,21 +139,25 @@ function _avisoHorasDia(rut, fecha, horasReales){
   const esperadas = _horasEsperadasDia(rut, fecha);
   if(esperadas !== null){
     const diff = Math.round((horasReales - esperadas) * 10) / 10;
+    // ✅ dic 2026 — mismo tope que Bonos y Horas Extras: 2 h en un día de
+    // jornada; fuera de jornada hasta 8 h (2 h si ya hizo horas extra todos
+    // los días de jornada de esa semana).
+    const tp = (typeof _heTope === 'function') ? _heTope(rut, fecha) : { maxDia: esperadas ? 2 : 8, fueraJornada: !esperadas };
+    const maxDia = tp.maxDia, fuera = esperadas === 0 || tp.fueraJornada;
+    const txtTope = fuera ? `${maxDia}h extra en un día fuera de su jornada` : `${maxDia}h extra diarias`;
+    const f1 = v => String(v).replace('.', ',');
     if(Math.abs(diff) >= 0.05){
       if(diff < 0){
-        avisos.push({ nivel:'info', texto:`Se esperaban ${esperadas}h, se registraron ${horasReales}h` });
+        avisos.push({ nivel:'info', texto:`Se esperaban ${f1(esperadas)}h, se registraron ${f1(horasReales)}h` });
       } else {
         const horasExtraCargadas = _horasExtraRegistradasDia(rut, fecha);
         const sinExplicar = Math.round((diff - horasExtraCargadas) * 10) / 10;
-        if(sinExplicar > 0.05){
-          avisos.push({
-            nivel: diff > 2 ? 'critico' : 'aviso',
-            texto: diff > 2
-              ? `Trabajó ${diff}h de más — supera el máximo legal de 2h extra diarias`
-              : `Trabajó ${diff}h de más — ¿es hora extra? Cárgala en Bonos y Horas Extras`,
-          });
-        } else if(diff > 2){
-          avisos.push({ nivel:'critico', texto:`Supera el máximo legal de 2h extra diarias (${diff}h de más)` });
+        if(diff > maxDia){
+          avisos.push({ nivel:'critico', texto:`Trabajó ${f1(diff)}h de más — supera el máximo legal de ${txtTope}` });
+        } else if(sinExplicar > 0.05){
+          avisos.push({ nivel:'aviso', texto: horasExtraCargadas > 0
+            ? `Trabajó ${f1(diff)}h de más y hay ${f1(horasExtraCargadas)}h cargadas como hora extra: ${f1(sinExplicar)}h sin cargar (revísalo en Bonos y Horas Extras)`
+            : `Trabajó ${f1(diff)}h de más${fuera ? ' (día fuera de su jornada)' : ''} — ¿es hora extra? Cárgala en Bonos y Horas Extras` });
         }
       }
     }
@@ -178,6 +182,12 @@ function calcularJornada(horas, rut, fecha){
   if(horas === 0)  return { jornada: 'Ausente', valor: 0, alerta: false };
   if(horas > 12)   return { jornada: '⚠️ Revisar', valor: null, alerta: true };
   const esperadas = (rut && fecha) ? _horasEsperadasDia(rut, fecha) : null;
+  // ✅ dic 2026 — marcó un día que no le toca (p. ej. sábado con jornada de
+  // lunes a viernes): no es "media jornada", todo es fuera de jornada.
+  if(esperadas === 0 && horas > 0){
+    const valor = horas <= 5 ? 0.5 : (horas <= 10 ? 1 : 1.5);
+    return { jornada: 'Fuera de jornada', valor, alerta: false, esperadas: 0 };
+  }
   if(esperadas){
     const diff = Math.round((horas - esperadas) * 10) / 10;
     if(Math.abs(diff) <= 0.2) return { jornada: 'Completa',        valor: 1, alerta: false, esperadas };
@@ -197,6 +207,7 @@ function badgeJornada(jornada){
     'Completa':        'badge-verde',
     'Extendida':       'badge-azul',
     'Con horas extra': 'badge-azul',
+    'Fuera de jornada':'badge-azul',
     '⚠️ Revisar':      'badge-rojo',
     '—':               'badge-gris',
   };
@@ -816,13 +827,53 @@ function verHistorialAsistencia(rut){
    los números de lo que ya existe. Útil para corregir datos cargados
    antes de que Asistencia descontara la colación (o si algún otro
    criterio de cálculo cambia más adelante). */
-function recalcularHorasRango(){
-  const desde = document.getElementById('asist-fecha-desde')?.value;
-  const hasta = document.getElementById('asist-fecha-hasta')?.value;
-  if(!desde || !hasta){ toast('⚠️ Selecciona un rango de fechas primero', 'error'); return; }
+/* ✅ dic 2026 — "Recalcular horas" pide el MES en una ventana (antes usaba
+   el rango del filtro, que en la vista por día es solo ese día). */
+let _recHorasMes = '';
+function abrirRecalcularHoras(){
+  _recHorasMes = (document.getElementById('asist-fecha-desde')?.value || hoyISO()).slice(0, 7);
+  const prev = document.getElementById('modal-rec-horas'); if(prev) prev.remove();
+  const ov = document.createElement('div');
+  ov.id = 'modal-rec-horas';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:3000;';
+  ov.innerHTML = `<div style="background:#fff;border-radius:10px;max-width:480px;width:92%;padding:20px 22px;box-shadow:0 10px 30px rgba(0,0,0,.25);">
+    <div style="font-size:16px;font-weight:700;margin-bottom:6px;">Recalcular horas</div>
+    <div style="font-size:14px;color:var(--texto2);margin-bottom:12px;">Vuelve a calcular las horas y la jornada de todas las marcaciones guardadas del mes, con la colación del contrato de cada trabajador. No se borra ni se agrega ninguna marcación. Los meses cerrados se omiten.</div>
+    <div class="plan-mes" style="justify-content:center;margin-bottom:14px;">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="_recHorasMover(-1)" aria-label="Mes anterior">‹</button>
+      <b id="rec-horas-mes" style="min-width:150px;text-align:center;"></b>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="_recHorasMover(1)" aria-label="Mes siguiente">›</button>
+    </div>
+    <div id="rec-horas-resultado" style="font-size:14px;"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
+      <button class="btn btn-secondary btn-sm" onclick="document.getElementById('modal-rec-horas').remove()">Cerrar</button>
+      <button class="btn btn-primary btn-sm" id="rec-horas-btn" onclick="recalcularHorasRango(_recHorasMes)"><i class="ti ti-calculator"></i> Recalcular</button>
+    </div></div>`;
+  document.body.appendChild(ov);
+  _recHorasMover(0);
+}
+function _recHorasMover(n){
+  const [y, m] = _recHorasMes.split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  _recHorasMes = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+  const el = document.getElementById('rec-horas-mes');
+  if(el) el.textContent = _capitalizar(new Date(d.getUTCFullYear(), d.getUTCMonth(), 1).toLocaleDateString('es-CL', { month:'long', year:'numeric' }));
+  const r = document.getElementById('rec-horas-resultado'); if(r) r.innerHTML = '';
+}
 
+function recalcularHorasRango(periodo){
+  let desde, hasta;
+  if(periodo){
+    const [y, m] = periodo.split('-').map(Number);
+    desde = `${periodo}-01`;
+    hasta = `${periodo}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`;
+    if(hasta > hoyISO()) hasta = hoyISO();
+  } else {
+    desde = document.getElementById('asist-fecha-desde')?.value;
+    hasta = document.getElementById('asist-fecha-hasta')?.value;
+    if(!desde || !hasta){ toast('⚠️ Selecciona un rango de fechas primero', 'error'); return; }
+  }
   const fechas = _fechasEnRango(desde, hasta);
-  if(!confirm(`¿Recalcular las horas de todas las marcaciones guardadas entre ${fmtFecha(desde)} y ${fmtFecha(hasta)}?\n\nSe vuelve a calcular horas y jornada de cada marcación existente, usando la colación del contrato de cada trabajador. No se borra ni se agrega ninguna marcación.\n\nLas marcaciones de meses ya cerrados se omiten.`)) return;
 
   let corregidas = 0;
   let revisadas  = 0;
@@ -861,7 +912,18 @@ function recalcularHorasRango(){
     if(cambioEnEsteDia) Datos.guardar(clave, data);
   });
 
-  toast(`✅ ${corregidas} de ${revisadas} marcaciones corregidas` + (omitidas ? ` · ${omitidas} omitida${omitidas!==1?'s':''} por mes cerrado` : ''), 'exito');
+  const msg = `✅ ${corregidas} de ${revisadas} marcaciones corregidas` + (omitidas ? ` · ${omitidas} omitida${omitidas!==1?'s':''} por mes cerrado` : '');
+  toast(msg, 'exito');
+  // ✅ dic 2026 — horas extra aprobadas desde Asistencia que ya no calzan con su marca
+  const desc = (typeof _heDescalces === 'function') ? _heDescalces(desde, hasta) : [];
+  const res = document.getElementById('rec-horas-resultado');
+  if(res){
+    res.innerHTML = `<div style="padding:9px 12px;background:var(--t-ok-sua);border:1px solid #B7DCC6;border-radius:8px;color:var(--t-ok);">${msg}</div>`
+      + (desc.length ? `<div style="margin-top:8px;padding:9px 12px;background:var(--t-aviso-sua);border:1px solid #F0D29A;border-radius:8px;color:var(--t-aviso);">
+          <strong>⚠️ ${desc.length} hora${desc.length !== 1 ? 's' : ''} extra aprobada${desc.length !== 1 ? 's' : ''} no calza${desc.length !== 1 ? 'n' : ''} con su marca:</strong>
+          <ul style="margin:4px 0 0 18px;">${desc.map(x => `<li>${x.nombre} ${fmtFecha(x.fecha).slice(0, 5)} (${String(x.aprobadas).replace('.', ',')} → ${String(x.marca).replace('.', ',')} h)</li>`).join('')}</ul>
+          <button class="btn btn-secondary btn-sm" style="margin-top:6px;" onclick="document.getElementById('modal-rec-horas').remove(); irA('bonos');">Ir a Bonos y Horas Extras</button></div>` : '');
+  }
   cargarAsistencia();
 }
 

@@ -374,6 +374,54 @@ function _guardarHE(rut, fecha, horas, recargo, obs, origen){
   return j;
 }
 
+/* ✅ dic 2026 — Exceso de horas según la marca del día, calculado siempre
+   desde la entrada y la salida con la regla actual de colación (no con el
+   número guardado, que pudo quedar con una regla anterior). */
+function _heExcesoMarca(rut, fecha){
+  let marcas = [];
+  try{ marcas = Datos.leer('asistencia_' + fecha, []) || []; }catch{ marcas = []; }
+  const r = marcas.find(x => x.rut === rut && x.hora_entrada && x.hora_salida);
+  if(!r) return null;
+  const esperadas = _horasEsperadasDia(rut, fecha);
+  if(esperadas === null) return null;
+  const col = typeof _colacionMinutosTrabajador === 'function' ? _colacionMinutosTrabajador(rut, fecha) : 0;
+  const trabajadas = calcularHoras(r.hora_entrada, r.hora_salida, col);
+  const fuera = !_esDiaLaboral(rut, fecha);
+  const exceso = Math.floor(((trabajadas || 0) - (fuera ? 0 : esperadas)) * 2 + 1e-6) / 2;
+  return { exceso: Math.max(0, exceso), entrada: r.hora_entrada, salida: r.hora_salida, fuera };
+}
+/* Horas extra aprobadas desde Asistencia que no calzan con su marca. */
+function _heDescalce(j){
+  if(!j || j.origen !== 'asistencia' || j.tipo !== 'hora_extra') return null;
+  const r = _heExcesoMarca(j.trabajador_rut, j.fecha);
+  if(!r || Math.abs(r.exceso - (+j.horas || 0)) < 0.5) return null;
+  const tp = _heTope(j.trabajador_rut, j.fecha, j.id);
+  const propuesta = Math.min(r.exceso, tp.disponible);
+  return { marca: r.exceso, propuesta, aprobadas: +j.horas || 0, entrada: r.entrada, salida: r.salida, tope: tp };
+}
+function _heDescalces(desde, hasta){
+  return (jornada_especial || []).filter(j => j.tipo === 'hora_extra' && j.origen === 'asistencia' && j.fecha >= desde && j.fecha <= hasta)
+    .map(j => { const d = _heDescalce(j); return d ? { ...d, id: j.id, fecha: j.fecha, rut: j.trabajador_rut, nombre: _nombreTrab(j.trabajador_rut) } : null; })
+    .filter(Boolean);
+}
+function actualizarHEDesdeMarca(id){
+  const j = (jornada_especial || []).find(x => x.id === id);
+  const d = _heDescalce(j);
+  if(!j || !d) return;
+  if(_bloqueaPorMesCerrado(j.trabajador_rut, j.fecha)) return;
+  if(d.propuesta <= 0){ toast(`⚠️ Sin margen: ${d.tope.motivo}`, 'error'); return; }
+  const v = _validarHE(j.trabajador_rut, j.fecha, d.propuesta, j.id);
+  if(v.error){ toast('⚠️ ' + v.error, 'error'); return; }
+  const antes = j.horas;
+  j.horas = d.propuesta;
+  j.observacion = `Asistencia: ${d.entrada}–${d.salida}`;
+  j.actualizado_desde_marca = { de: antes, el: new Date().toISOString(), por: sesionActiva?.usuario || 'admin' };
+  guardarJornadaEspecial();
+  if(typeof _avisoLiquidacionGenerada === 'function') _avisoLiquidacionGenerada(j.trabajador_rut, j.periodo);
+  toast(`✅ ${_nombreTrab(j.trabajador_rut)} ${_fmtFecha(j.fecha)}: ${_fmtHoras(antes)} → ${_fmtHoras(d.propuesta)} extra`, 'exito');
+  _renderBonos();
+}
+
 /* ── Detectadas en Asistencia ──────────────────────────── */
 function _heDescartadas(){ try{ return Datos.leer(LOCAL_HE_DESCARTADAS, []) || []; }catch{ return []; } }
 function _heDetectadas(){
@@ -393,7 +441,8 @@ function _heDetectadas(){
       const esperadas = _horasEsperadasDia(r.rut, fecha);
       if(esperadas === null) return;
       const col = typeof _colacionMinutosTrabajador === 'function' ? _colacionMinutosTrabajador(r.rut, fecha) : 0;
-      const trabajadas = r.horas_trabajadas ?? calcularHoras(r.hora_entrada, r.hora_salida, col);
+      // ✅ dic 2026 — siempre desde entrada y salida (no el número guardado)
+      const trabajadas = calcularHoras(r.hora_entrada, r.hora_salida, col);
       const fuera = !_esDiaLaboral(r.rut, fecha);
       const exceso = Math.floor(((trabajadas || 0) - (fuera ? 0 : esperadas)) * 2 + 1e-6) / 2;
       if(exceso < 0.5) return;
@@ -513,7 +562,7 @@ function renderJornada(){
     return `<tr>
       ${_bonCeldaTrab(j.trabajador_rut)}
       <td style="font-size:13.5px;">${_fmtFecha(j.fecha)} (${dn(j.fecha)})</td>
-      <td style="font-size:14.5px;font-weight:600;text-align:center;">${_fmtHoras(j.horas)}</td>
+      <td style="font-size:14.5px;font-weight:600;text-align:center;">${_fmtHoras(j.horas)}${(() => { const dc = _heDescalce(j); return dc ? `<div style="font-size:12.5px;font-weight:400;color:var(--t-aviso);margin-top:2px;">La marca da ${_fmtHoras(dc.marca)} (aprobadas ${_fmtHoras(dc.aprobadas)})</div>${dc.propuesta > 0 && dc.propuesta !== dc.aprobadas ? `<button class="btn btn-secondary btn-sm" style="margin-top:4px;" onclick="actualizarHEDesdeMarca('${j.id}')">Actualizar a ${_fmtHoras(dc.propuesta)}</button>` : ''}` : ''; })()}</td>
       <td style="font-size:13.5px;text-align:center;">${j.recargo === '100' ? '100% pactado' : '50%'}</td>
       <td style="font-size:14.5px;font-weight:600;text-align:right;color:var(--t-ok);">${m !== null ? _fmtPesos(m) : '—'}</td>
       <td>${origen}${j.origen === 'asistencia' && extra ? `<div class="tf-rut">${extra.slice(3)}</div>` : ''}</td>
