@@ -72,7 +72,7 @@ function _renderKPIsPrevired(lista, periodo){
   el.innerHTML = k('Trabajadores', lista.length, 'con liquidación generada', 'var(--t-acento)')
     + k('Cotizaciones trabajadores', fmtM(trab), 'AFP, salud y cesantía', 'var(--t-acento)')
     + k('Aportes empleador', fmtM(emp), 'SIS, cesantía, reforma y Mutual', 'var(--t-acento)')
-    + k('Total a pagar', fmtM(trab + emp), `vence el ${vence}`, 'var(--t-exito)');
+    + k('Total a pagar', fmtM(trab + emp), `vence el ${vence}`, 'var(--t-ok)');
 }
 
 /* ── OBTENER LIQUIDACIONES + TRABAJADOR DE LA EMPRESA PROPIA SELECCIONADA ── */
@@ -91,6 +91,124 @@ function _getLiqConTrabajadorPrevired(periodo, empresaId){
 }
 
 /* ── RENDER PRINCIPAL ───────────────────────────────────── */
+/* ════════════════════════════════════════════════════════════════
+   ✅ dic 2026 — RESUMEN DE PAGO POR INSTITUCIÓN
+   Agrupa lo que se paga en PreviRed: cada AFP, Fonasa/CCAF y cada
+   Isapre (7% + adicional del plan), reforma previsional, cesantía y
+   accidentes del trabajo (ISL o Mutual). Usa los mismos campos que
+   el archivo TXT, y se compara con el Libro (total_prev_trab +
+   aporte patronal) para avisar si no cuadra.
+   ════════════════════════════════════════════════════════════════ */
+const _MUTUAL_NOMBRES_PREV = { '01':'ACHS', '02':'Mutual de Seguridad CChC', '03':'IST' };
+
+function _resumenInstitucionesPrevired(lista, periodo, cfgEmp){
+  cfgEmp = cfgEmp || {};
+  const afp = {}, salud = {};
+  let ssp = 0, sisT = 0, cevT = 0, crp = 0, afcT = 0, afcE = 0, isl = 0, mut = 0, ccaf = 0;
+  const n = lista.length;
+  lista.forEach(({liq, t}) => {
+    let c = [];
+    try { c = _construirLineaPrevired(liq, t, periodo, cfgEmp).split('\r\n')[0].split(';'); } catch(e) {}
+    const nomAfp = (typeof nombreAfp === 'function' ? nombreAfp(liq.afp) : null) || _capitalizar(liq.afp || 'Sin AFP');
+    const a = afp[nomAfp] || (afp[nomAfp] = { n:0, trab:0, emp:0 });
+    a.n++; a.trab += Math.round(liq.monto_afp || 0); a.emp += Math.round(liq.monto_afp_emp || 0);
+    const esIsapre = String(liq.sistema_salud || '').toLowerCase().includes('isapre');
+    const nomSal = !esIsapre ? 'Fonasa' : (String(liq.sistema_salud||'').trim().toLowerCase() !== 'isapre' ? liq.sistema_salud : (t.isapre_nombre || 'Isapre'));
+    const sg = salud[nomSal] || (salud[nomSal] = { n:0, siete:0, adic:0, isapre:esIsapre });
+    const siete = Math.round(liq.monto_salud || 0);
+    const ccafSal = esIsapre ? 0 : Number(c[89] || 0);
+    sg.n++; sg.siete += siete - ccafSal; sg.adic += Math.round(liq.monto_salud_adicional || 0);
+    ccaf += ccafSal;
+    sisT += Math.round(liq.monto_sis || 0); cevT += Math.round(liq.monto_exp_vida || 0);
+    crp  += Math.round(liq.monto_rentabilidad_protegida || 0);
+    afcT += Math.round(liq.monto_afc_trab || 0); afcE += Math.round(liq.monto_afc_emp || 0);
+    isl  += Number(c[70] || 0); mut += Number(c[97] || 0);
+  });
+  ssp = sisT + cevT;
+  const filas = [];
+  const g = (titulo) => filas.push({ grupo: titulo });
+  g('AFP · cotización + 0,1% cuenta individual');
+  Object.entries(afp).sort((x, y) => (y[1].trab + y[1].emp) - (x[1].trab + x[1].emp))
+    .forEach(([k, v]) => filas.push({ nombre:k, n:v.n, trab:v.trab, emp:v.emp }));
+  g('Salud · 7% + adicional plan Isapre');
+  Object.entries(salud).sort((x, y) => (x[1].isapre - y[1].isapre) || ((y[1].siete + y[1].adic) - (x[1].siete + x[1].adic)))
+    .forEach(([k, v]) => filas.push({ nombre:k, n:v.n, trab:v.siete + v.adic, emp:null,
+      detalle: v.isapre && v.adic ? `7% ${v.siete.toLocaleString('es-CL')} + adic. ${v.adic.toLocaleString('es-CL')}` : '' }));
+  if(ccaf) filas.push({ nombre:'CCAF (parte del 7% de salud)', n:null, trab:ccaf, emp:null });
+  g('Reforma previsional (Ley 21.735) y seguros');
+  const pct = (m) => { const b = lista.reduce((s, x) => s + (x.liq.base_afp || 0), 0); return b ? (Math.round(m / b * 10000) / 100).toLocaleString('es-CL') + '%' : ''; };
+  filas.push({ nombre:`Seguro Social: SIS ${pct(sisT)} + expectativa de vida ${pct(cevT)}`, n, trab:null, emp:ssp });
+  filas.push({ nombre:`Rentabilidad protegida ${pct(crp)}`, n, trab:null, emp:crp });
+  filas.push({ nombre:'Cesantía (AFC)', n, trab:afcT, emp:afcE });
+    if(mut) filas.push({ nombre:`Accidentes del trabajo · Mutual ${_MUTUAL_NOMBRES_PREV[cfgEmp.mutual] || ''} ${pct(mut)}`.replace(/\s+/g,' '), n, trab:null, emp:mut });
+  if(isl || !mut) filas.push({ nombre:`Accidentes del trabajo · ISL ${pct(isl)}`, n, trab:null, emp:isl });
+  const datos = filas.filter(f => !f.grupo);
+  const totTrab = datos.reduce((s, f) => s + (f.trab || 0), 0);
+  const totEmp  = datos.reduce((s, f) => s + (f.emp  || 0), 0);
+  // Lo mismo, calculado como el Libro
+  const libTrab = lista.reduce((s, x) => s + Math.round(x.liq.total_prev_trab || 0), 0);
+  const libEmp  = lista.reduce((s, x) => s + (typeof _aportePatronal === 'function' ? Math.round(_aportePatronal(x.liq)) : 0), 0);
+  return { filas, totTrab, totEmp, total: totTrab + totEmp, libTrab, libEmp, diferencia: (totTrab + totEmp) - (libTrab + libEmp) };
+}
+
+function _htmlResumenPrevired(lista, periodo, cfgEmp){
+  const r = _resumenInstitucionesPrevired(lista, periodo, cfgEmp);
+  const f = (v) => v == null ? '—' : Math.round(v).toLocaleString('es-CL');
+  const td = 'padding:6px 10px;text-align:right;border-bottom:1px solid var(--borde);';
+  const filas = r.filas.map(x => x.grupo
+    ? `<tr><td colspan="5" style="padding:7px 10px;background:var(--fondo2);font-weight:600;font-size:13px;color:var(--texto2);">${x.grupo}</td></tr>`
+    : `<tr><td style="${td}text-align:left;">${x.nombre}${x.detalle ? ` <span style="color:var(--texto3);font-size:12.5px;">(${x.detalle})</span>` : ''}</td>
+        <td style="${td}">${x.n ?? ''}</td><td style="${td}">${f(x.trab)}</td><td style="${td}">${f(x.emp)}</td>
+        <td style="${td}font-weight:600;">${f((x.trab || 0) + (x.emp || 0))}</td></tr>`).join('');
+  const cuadra = Math.abs(r.diferencia) < 1;
+  return `<div class="card" style="margin-bottom:14px;" id="prev-resumen-inst">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+      <div class="card-title card-title-oscuro" style="margin:0;"><i class="ti ti-receipt"></i> Resumen de pago por institución</div>
+      <button class="btn btn-secondary btn-sm" onclick="exportarResumenPreviredExcel()"><i class="ti ti-download"></i> Excel</button>
+    </div>
+    <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:14px;">
+      <thead><tr>
+        <th style="${td}text-align:left;">Institución</th><th style="${td}">Trab.</th><th style="${td}">Trabajador</th><th style="${td}">Empleador</th><th style="${td}">Total</th>
+      </tr></thead>
+      <tbody>${filas}</tbody>
+      <tfoot><tr style="font-weight:700;font-size:15px;">
+        <td style="padding:8px 10px;border-top:2px solid var(--texto);">Total a pagar en PreviRed</td><td style="padding:8px 10px;border-top:2px solid var(--texto);"></td>
+        <td style="padding:8px 10px;text-align:right;border-top:2px solid var(--texto);">${f(r.totTrab)}</td>
+        <td style="padding:8px 10px;text-align:right;border-top:2px solid var(--texto);">${f(r.totEmp)}</td>
+        <td style="padding:8px 10px;text-align:right;border-top:2px solid var(--texto);">${f(r.total)}</td>
+      </tr></tfoot>
+    </table></div>
+    <div id="prev-resumen-cuadre" style="font-size:13.5px;margin-top:8px;color:${cuadra ? 'var(--t-ok)' : 'var(--t-peligro)'};">
+      <i class="ti ${cuadra ? 'ti-circle-check' : 'ti-alert-triangle'}"></i>
+      ${cuadra ? 'Cuadra con el Libro de Remuneraciones del mes' : `No cuadra con el Libro de Remuneraciones: diferencia de $${f(r.diferencia)}. Revisa que todas las liquidaciones estén recalculadas.`}
+    </div>
+  </div>`;
+}
+
+function _hojasResumenPrevired(lista, periodo, cfgEmp){
+  const r = _resumenInstitucionesPrevired(lista, periodo, cfgEmp);
+  const aoa = [['Institución', 'Trabajadores', 'Trabajador', 'Empleador', 'Total', 'Detalle']];
+  r.filas.forEach(x => aoa.push(x.grupo ? [x.grupo] : [x.nombre, x.n ?? '', x.trab ?? 0, x.emp ?? 0, (x.trab || 0) + (x.emp || 0), x.detalle || '']));
+  aoa.push([]);
+  aoa.push(['Total a pagar en PreviRed', '', r.totTrab, r.totEmp, r.total, Math.abs(r.diferencia) < 1 ? 'Cuadra con el Libro' : `Diferencia con el Libro: ${r.diferencia}`]);
+  return aoa;
+}
+
+function exportarResumenPreviredExcel(){
+  const periodo   = document.getElementById('prev-periodo-selector')?.value || '';
+  const empresaId = document.getElementById('prev-empresa-selector')?.value || '';
+  if(!periodo || !empresaId){ toast('⚠️ Selecciona empresa y período', 'error'); return; }
+  const lista = _getLiqConTrabajadorPrevired(periodo, empresaId);
+  if(!lista.length){ toast('⚠️ Sin liquidaciones en el período', 'error'); return; }
+  const wb = XLSX.utils.book_new();
+  if(typeof datosEmpresaExcel === 'function') XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(datosEmpresaExcel(empresaId, periodo)), 'Empresa');
+  const ws = XLSX.utils.aoa_to_sheet(_hojasResumenPrevired(lista, periodo, previred_cfg[empresaId] || {}));
+  ws['!cols'] = [{wch:52},{wch:13},{wch:14},{wch:14},{wch:14},{wch:34}];
+  XLSX.utils.book_append_sheet(wb, ws, 'Resumen por institución');
+  XLSX.writeFile(wb, `Previred_Resumen_${periodo}_${nombreArchivoEmpresa(empresaId)}.xlsx`);
+  toast('⬇️ Resumen exportado', 'exito');
+}
+
 function renderPrevired(){
   _poblarFiltroEmpresaPrevired();
   const _elP = document.getElementById('prev-periodo-selector');
@@ -133,6 +251,7 @@ function renderPrevired(){
   const bloqueado = faltantes.length || errGen.length;
 
   cont.innerHTML = `
+    ${_htmlResumenPrevired(lista, periodo, cfgEmp)}
     <div class="card" style="margin-bottom:14px;">
       <div class="card-title card-title-oscuro"><i class="ti ti-settings"></i> Configuración de la empresa (Mutual / CCAF)</div>
       <div style="font-size:13.5px;color:var(--texto2);margin-bottom:10px;">
@@ -661,7 +780,7 @@ function exportarPreviredExcel(){
     'Movimientos':            _movimientosPrevired(t, liq, periodo).map(_textoMovimiento).join(' · ') || 'Sin movimiento',
     'Nacionalidad':           t.nacionalidad || 'Chileno',
     'Días trabajados':        Math.max(0, 30 - (liq.dias_a_descontar||0)),
-    'AFP':                    _capitalizar(liq.afp||''),
+    'AFP':                    (typeof nombreAfp === 'function' ? nombreAfp(liq.afp) : null) || _capitalizar(liq.afp||''),
     'Código AFP':             _codAFPPrevired(liq.afp),
     'Renta imponible AFP':    Math.round(liq.base_afp||0),
     'Cotización AFP trab.':   Math.round(liq.monto_afp||0),
@@ -675,7 +794,9 @@ function exportarPreviredExcel(){
     'Rentabilidad Protegida': Math.round(liq.monto_rentabilidad_protegida||0),
     'Institución salud':      liq.sistema_salud||'Fonasa',
     'Código salud':           _codSaludTrabajador(t, liq) || '—',
-    'Cotización salud':       Math.round(liq.monto_salud||0),
+    'Cotización 7%':          Math.round(liq.monto_salud||0),
+    'Adicional plan Isapre':  Math.round(liq.monto_salud_adicional||0),
+    'Total salud':            Math.round(liq.monto_salud||0) + Math.round(liq.monto_salud_adicional||0),
     'Fonasa (campo 70)':      Number(c[69]),
     'CCAF salud (campo 90)':  Number(c[89]),
     'ISL (campo 71)':         Number(c[70]),
@@ -688,10 +809,18 @@ function exportarPreviredExcel(){
     'Faena / centro costo':   _faenaVigente(t.rut, periodo) || '—',
   }); });
 
-  const ws = XLSX.utils.json_to_sheet(rows);
+  // ✅ dic 2026 — fila de totales y hoja de resumen por institución
+  const _sinSuma = ['RUT','Nombre','Sexo','Movimientos','Nacionalidad','AFP','Código AFP','Tipo trabajador','Institución salud','Código salud','Tipo contrato','Faena / centro costo','Días trabajados','Días licencia médica'];
+  const tot = {};
+  Object.keys(rows[0]).forEach(k => { tot[k] = _sinSuma.includes(k) ? '' : rows.reduce((s, r) => s + (Number(r[k]) || 0), 0); });
+  tot['RUT'] = 'TOTALES'; tot['Nombre'] = `${rows.length} trabajadores`;
+  const ws = XLSX.utils.json_to_sheet([...rows, tot]);
   ws['!cols'] = Object.keys(rows[0]).map(k => ({ wch: Math.min(Math.max(k.length+2, 10), 26) }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Previred detallado');
+  const wsR = XLSX.utils.aoa_to_sheet(_hojasResumenPrevired(lista, periodo, cfgEmp));
+  wsR['!cols'] = [{wch:52},{wch:13},{wch:14},{wch:14},{wch:14},{wch:34}];
+  XLSX.utils.book_append_sheet(wb, wsR, 'Resumen por institución');
   XLSX.writeFile(wb, `Previred_Detallado_${periodo}_${nombreArchivoEmpresa(empresaId)}.xlsx`);
   toast('⬇️ Excel detallado exportado', 'exito');
 }

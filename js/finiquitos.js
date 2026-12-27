@@ -809,7 +809,7 @@ function renderListaFiniquitos(){
   if(kp){
     const fijo = (l, v, sub, c) => `<div class="kpi"><div class="kpi-label">${l}</div><div class="kpi-value" style="color:${c};">${v}</div><div class="kpi-sub">${sub}</div></div>`;
     const filtro = (k, l, v, sub, c) => `<button type="button" class="kpi kpi-filtro${_finFiltro === k ? ' on' : ''}" onclick="_finTarjeta('${k}')" title="${_finFiltro === k ? 'Quitar filtro' : 'Ver solo estos'}"><div class="kpi-label">${l}</div><div class="kpi-value" style="color:${c};">${v}</div><div class="kpi-sub">${sub}</div></button>`;
-    kp.innerHTML = filtro('por', 'Por finiquitar', por.length || '✅ Al día', por.length ? 'contrato terminado o sin marcas' : 'sin pendientes', por.length ? 'var(--t-peligro)' : 'var(--t-exito)')
+    kp.innerHTML = filtro('por', 'Por finiquitar', por.length || '✅ Al día', por.length ? 'contrato terminado o sin marcas' : 'sin pendientes', por.length ? 'var(--t-peligro)' : 'var(--t-ok)')
       + filtro('pronto', 'Terminan en 30 días', pronto.length, 'contratos por vencer', 'var(--t-aviso)')
       + fijo('Finiquitos del mes', delMes.length, `${_fmtMFin(delMes.reduce((s,f) => s + (f.total_a_pagar || 0), 0))} a pagar`, 'var(--t-acento)')
       + filtro('ratif', 'Por ratificar', porRatif.length, 'contratos de más de 30 días', 'var(--t-acento)');

@@ -255,12 +255,12 @@ function _renderKPIsLibro(lista, periodo, nErr = 0, nConErr = 0){
   const fijo = (l, v, sub, c) => `<div class="kpi"><div class="kpi-label">${l}</div><div class="kpi-value" style="color:${c};font-size:22px;">${v}</div><div class="kpi-sub">${sub}</div></div>`;
   const lre = lista.length
     ? `<button type="button" class="kpi kpi-filtro${_libroFiltro === 'lre' ? ' on' : ''}" onclick="_libroTarjeta('lre')" title="${_libroFiltro === 'lre' ? 'Quitar filtro' : 'Ver solo los trabajadores con observaciones'}">
-        <div class="kpi-label">Archivo LRE</div><div class="kpi-value" style="color:${nErr ? 'var(--t-peligro)' : 'var(--t-exito)'};font-size:22px;">${nErr ? `${nErr} por corregir` : '✅ Listo'}</div>
+        <div class="kpi-label">Archivo LRE</div><div class="kpi-value" style="color:${nErr ? 'var(--t-peligro)' : 'var(--t-ok)'};font-size:22px;">${nErr ? `${nErr} por corregir` : '✅ Listo'}</div>
         <div class="kpi-sub">${nConErr ? `${nConErr} trabajador${nConErr === 1 ? '' : 'es'} con observaciones` : 'para subir a la DT'}</div></button>`
     : fijo('Archivo LRE', '—', 'sin liquidaciones', 'var(--texto3)');
   el.innerHTML = fijo('Trabajadores', lista.length, 'con liquidación', 'var(--t-acento)')
     + fijo('Total haberes', fmtM(hab), 'imponibles y no imponibles', 'var(--t-acento)')
-    + fijo('Total pagado en el mes', fmtM(liq + fin), fin ? `líquidos ${fmtM(liq)} + finiquitos ${fmtM(fin)}` : 'líquidos a pagar', 'var(--t-exito)')
+    + fijo('Total pagado en el mes', fmtM(liq + fin), fin ? `líquidos ${fmtM(liq)} + finiquitos ${fmtM(fin)}` : 'líquidos a pagar', 'var(--t-ok)')
     + lre;
 }
 
