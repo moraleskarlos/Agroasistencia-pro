@@ -256,7 +256,11 @@ function calcularAlertas(){
       alertas.push(_alerta('importante', 'Asistencia', `dias_sin_marca_${id}_${ymHoy}_${pend.length}`,
         `${e.nombre}: ${pend.length} día${pend.length > 1 ? 's' : ''} sin marcaciones`,
         `Nadie marcó asistencia en ${pend.map(f => fmtFecha(f).slice(0, 5)).join(', ')}. Resuélvelos en Asistencia → Planilla del mes (faena suspendida, cargar asistencia o todos faltaron).`,
-        () => { irA('asistencia'); setTimeout(() => { switchTabAsistencia('planilla'); const s = document.getElementById('plan-mandante'); if(s){ s.value = id; renderPlanillaAsistencia(); } }, 150); }));
+        () => { irA('asistencia'); setTimeout(() => { switchTabAsistencia('planilla'); const s = document.getElementById('plan-mandante'); if(s){ s.value = id; }
+          // ✅ dic 2026 — deja seleccionado el primer día pendiente
+          if(typeof _planMes !== 'undefined') _planMes = pend[0].slice(0, 7);
+          if(typeof _planDiaSel !== 'undefined') _planDiaSel = '';
+          if(typeof seleccionarDiaPlanilla === 'function') seleccionarDiaPlanilla(pend[0]); else renderPlanillaAsistencia(); }, 150); }));
     });
   }
 
@@ -408,8 +412,14 @@ function calcularAlertas(){
     alertas.push(_alerta('critico','Asistencia',`turno_abierto_${x.rut}_${x.fecha}`,
       'Turno de asistencia sin cerrar', `${x.nombre} marcó entrada el ${fmtFecha(x.fecha)} y no registró salida`,
       () => { irA('asistencia'); setTimeout(() => {
+        // ✅ dic 2026 — abre el DÍA del turno, con la fila lista para agregar la salida
+        if(typeof switchTabAsistencia === 'function') switchTabAsistencia('dia');
+        const d = document.getElementById('asist-fecha-desde'), hh = document.getElementById('asist-fecha-hasta');
+        if(d) d.value = x.fecha; if(hh) hh.value = x.fecha;
         const el = document.getElementById('asist-buscar');
-        if(el){ el.value = x.rut; if(typeof cargarAsistencia==='function') cargarAsistencia(); }
+        if(el) el.value = x.rut;
+        if(typeof _filasSalidaAsist !== 'undefined'){ _filasSalidaAsist.clear(); _filasSalidaAsist.add(x.rut); }
+        if(typeof cargarAsistencia === 'function') cargarAsistencia();
       }, 150); }));
   });
 
@@ -485,8 +495,14 @@ function calcularAlertas(){
     alertas.push(_alerta('preventivo','Asistencia',`jornada_revisar_${x.rut}_${x.fecha}`,
       'Jornada por revisar (+12h)', `${x.nombre} registró más de 12 horas el ${fmtFecha(x.fecha)}`,
       () => { irA('asistencia'); setTimeout(() => {
+        // ✅ dic 2026 — abre el DÍA del turno, con la fila lista para agregar la salida
+        if(typeof switchTabAsistencia === 'function') switchTabAsistencia('dia');
+        const d = document.getElementById('asist-fecha-desde'), hh = document.getElementById('asist-fecha-hasta');
+        if(d) d.value = x.fecha; if(hh) hh.value = x.fecha;
         const el = document.getElementById('asist-buscar');
-        if(el){ el.value = x.rut; if(typeof cargarAsistencia==='function') cargarAsistencia(); }
+        if(el) el.value = x.rut;
+        if(typeof _filasSalidaAsist !== 'undefined'){ _filasSalidaAsist.clear(); _filasSalidaAsist.add(x.rut); }
+        if(typeof cargarAsistencia === 'function') cargarAsistencia();
       }, 150); }));
   });
 

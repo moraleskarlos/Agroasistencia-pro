@@ -332,7 +332,7 @@ function moverDiaAsistencia(n){
   const largo = _fechasEnRango(d.value, h?.value || d.value).length;
   d.value = _sumarDiasISO(d.value, n * largo);
   if(h) h.value = _sumarDiasISO(h.value || d.value, n * largo);
-  _filasEditandoAsist.clear();
+  _filasEditandoAsist.clear(); _filasSalidaAsist.clear();
   cargarAsistencia();
 }
 function irAHoyAsistencia(){
@@ -512,7 +512,14 @@ function _renderAsistenciaDia(fecha){
       ? `<div class="asist-sub">escaneó ${registro.hora_entrada_real}</div>` : '';
 
     let celdaIngreso, celdaSalida, celdaAccion;
-    if(editando){
+    const agregandoSalida = !editando && enCurso && _filasSalidaAsist.has(t.rut);
+    if(agregandoSalida){
+      // ✅ dic 2026 — cerrar un turno abierto: la entrada queda fija, solo se pide la salida
+      celdaIngreso = `<span style="font-size:14.5px;">${registro.hora_entrada || '—'}</span>${real}<input type="hidden" id="hora-entrada-${rid}" value="${registro.hora_entrada || ''}">`;
+      celdaSalida  = `<input type="time" id="hora-salida-${rid}" value="${horario?.fin || ''}" style="width:100px;padding:4px 7px;font-size:13.5px;" onchange="previewHoras('${rid}')">`;
+      celdaAccion  = `<button class="btn btn-primary btn-sm" onclick="guardarSalidaAsistencia('${t.rut}')"><i class="ti ti-check"></i> Guardar salida</button>
+                      <button class="btn btn-secondary btn-sm" onclick="cancelarSalidaAsistencia('${t.rut}')" title="Cancelar"><i class="ti ti-x"></i></button>`;
+    } else if(editando){
       celdaIngreso = `<input type="time" id="hora-entrada-${rid}" value="${registro?.hora_entrada || horario?.inicio || ''}" style="width:100px;padding:4px 7px;font-size:13.5px;" onchange="previewHoras('${rid}')">`;
       celdaSalida  = `<input type="time" id="hora-salida-${rid}" value="${registro ? (registro.hora_salida || '') : (horario?.fin || '')}" style="width:100px;padding:4px 7px;font-size:13.5px;" onchange="previewHoras('${rid}')">`;
       celdaAccion  = `<button class="btn btn-primary btn-sm" onclick="guardarMarcacion('${t.rut}')"><i class="ti ti-check"></i> Guardar</button>
@@ -520,7 +527,8 @@ function _renderAsistenciaDia(fecha){
     } else if(registro){
       celdaIngreso = `<span style="font-size:14.5px;">${registro.hora_entrada || '—'}</span>${real}`;
       celdaSalida  = `<span style="font-size:14.5px;">${registro.hora_salida || '—'}</span>`;
-      celdaAccion  = `<button class="btn btn-secondary btn-sm" onclick="habilitarEdicionAsistencia('${t.rut}')"><i class="ti ti-edit"></i> Corregir</button>
+      celdaAccion  = (enCurso ? `<button class="btn btn-primary btn-sm" onclick="agregarSalidaAsistencia('${t.rut}')" title="Cerrar el turno: solo se ingresa la salida"><i class="ti ti-logout"></i> Agregar salida</button> ` : '')
+                   + `<button class="btn btn-secondary btn-sm" onclick="habilitarEdicionAsistencia('${t.rut}')"><i class="ti ti-edit"></i> Corregir</button>
                       <button class="btn btn-secondary btn-sm" onclick="eliminarMarcacionAsistencia('${t.rut}')" title="Anular (con motivo)"><i class="ti ti-ban"></i></button>`;
     } else {
       celdaIngreso = `<span style="font-size:14.5px;color:var(--texto3);">Sin marcar</span>`;
@@ -553,6 +561,32 @@ function _renderAsistenciaDia(fecha){
     </tr>`;
   }).join('');
   _actualizarBotonCierreAsist();
+  if(lista.some(f => _filasSalidaAsist.has(f.t.rut))){
+    const r = lista.find(f => _filasSalidaAsist.has(f.t.rut));
+    const rid = r.t.rut.replace(/\./g,'').replace('-','');
+    setTimeout(() => { const el = document.getElementById(`hora-salida-${rid}`); if(el){ previewHoras(rid); el.focus(); } }, 30);
+  }
+}
+
+/* ✅ dic 2026 — "Agregar salida": cierra un turno abierto sin tocar la entrada */
+let _filasSalidaAsist = new Set();
+function agregarSalidaAsistencia(rut){
+  _filasEditandoAsist.delete(rut);
+  _filasSalidaAsist.add(rut);
+  cargarAsistencia();
+}
+function cancelarSalidaAsistencia(rut){
+  _filasSalidaAsist.delete(rut);
+  cargarAsistencia();
+}
+function guardarSalidaAsistencia(rut){
+  const rid    = rut.replace(/\./g,'').replace('-','');
+  const fecha  = document.getElementById('asist-fecha-desde').value;
+  const salida = document.getElementById(`hora-salida-${rid}`)?.value || '';
+  if(!salida){ toast('⚠️ Ingresa la hora de salida', 'error'); return; }
+  const reg = (Datos.leer('asistencia_' + fecha, []) || []).find(x => x.rut === rut);
+  if(!reg){ toast('⚠️ No hay entrada registrada ese día', 'error'); return; }
+  _guardarMarcacionComun(rut, fecha, reg.hora_entrada, salida, () => { _filasSalidaAsist.delete(rut); cargarAsistencia(); });
 }
 
 function _actualizarBotonCierreAsist(){
@@ -724,7 +758,11 @@ function _guardarMarcacionComun(rut, fecha, entrada, salida, alTerminar){
     toast(`✅ ${t.nombre.split(' ')[0]} — ${entrada}${salida ? ' → ' + salida : ''}`, 'exito');
     if(alTerminar) alTerminar();
   };
-  if(idx >= 0 && _cambioMarcacion(data[idx], entrada, salida)){
+  // ✅ dic 2026 — agregar la salida a un turno abierto (misma entrada) no es
+  // una corrección: no pide motivo, pero queda en el historial.
+  const soloAgregaSalida = idx >= 0 && !data[idx].hora_salida && !!salida && (data[idx].hora_entrada || '') === (entrada || '');
+  if(soloAgregaSalida) escribir('Salida agregada');
+  else if(idx >= 0 && _cambioMarcacion(data[idx], entrada, salida)){
     _pedirMotivoAsist(`Corregir la marcación de ${t.nombre} · ${fmtFecha(fecha)}`, _MOTIVOS_CORREGIR, escribir);
   } else escribir('');
 }
