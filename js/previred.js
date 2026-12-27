@@ -250,7 +250,29 @@ function renderPrevired(){
   const multiMov  = lista.map(x => ({ x, movs: _movimientosPrevired(x.t, x.liq, periodo) })).filter(m => m.movs.length > 1);
   const bloqueado = faltantes.length || errGen.length;
 
+  // ✅ dic 2026 — el archivo va primero, justo bajo las tarjetas (abajo se perdía)
   cont.innerHTML = `
+    <div class="card" style="margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+        <div>
+          <div style="font-size:14px;font-weight:700;">Archivo Previred — ${getNombreMes(periodo)}</div>
+          <div style="font-size:13.5px;color:var(--texto2);">${lista.length} trabajador${lista.length>1?'es':''}${bloqueado ? ' · <span style="color:var(--t-peligro);">completa los datos que faltan (más abajo) para bajar el TXT</span>' : ''}</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-secondary btn-sm" onclick="exportarPreviredExcel()">
+            <i class="ti ti-table-export"></i> Excel detallado
+          </button>
+          <button class="btn btn-primary btn-sm" onclick="exportarPreviredTXT()" ${bloqueado?'disabled title="Completa los datos obligatorios primero"':''}>
+            <i class="ti ti-file-type-txt"></i> Archivo TXT Previred
+          </button>
+        </div>
+      </div>
+      <div style="font-size:13px;color:var(--texto3);line-height:1.5;">
+        <i class="ti ti-info-circle"></i> Formato "Estándar por Separador — 105 campos" versión 82 (vigente desde remuneración
+        de agosto 2025). Antes de usarlo en la carga real, sube el archivo a PreviRed y verifica que no arroje errores —
+        si tu empresa tiene convenios especiales (APV, segundos contratos, trabajo pesado) no cubiertos aquí, coordina con tu contador.
+      </div>
+    </div>
     ${_htmlResumenPrevired(lista, periodo, cfgEmp)}
     <div class="card" style="margin-bottom:14px;">
       <div class="card-title card-title-oscuro"><i class="ti ti-settings"></i> Configuración de la empresa (Mutual / CCAF)</div>
@@ -345,29 +367,7 @@ function renderPrevired(){
         El archivo los informa en líneas adicionales (tipo de línea 01), justo después de la línea principal. Revisa en la validación de PreviRed que los acepte.
       </div>
       ${multiMov.map(m => `<div style="font-size:13.5px;color:var(--t-aviso);margin-bottom:3px;">• <strong>${m.x.t.nombre}</strong>: ${m.movs.map(_textoMovimiento).join(' · ')}</div>`).join('')}
-    </div>` : ''}
-
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
-        <div>
-          <div style="font-size:14px;font-weight:700;">Archivo Previred — ${getNombreMes(periodo)}</div>
-          <div style="font-size:13.5px;color:var(--texto2);">${lista.length} trabajador${lista.length>1?'es':''}</div>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-secondary btn-sm" onclick="exportarPreviredExcel()">
-            <i class="ti ti-table-export"></i> Excel detallado
-          </button>
-          <button class="btn btn-primary btn-sm" onclick="exportarPreviredTXT()" ${bloqueado?'disabled title="Completa los datos obligatorios primero"':''}>
-            <i class="ti ti-file-type-txt"></i> Archivo TXT Previred
-          </button>
-        </div>
-      </div>
-      <div style="font-size:13px;color:var(--texto3);line-height:1.5;">
-        <i class="ti ti-info-circle"></i> Formato "Estándar por Separador — 105 campos" versión 82 (vigente desde remuneración
-        de agosto 2025). Antes de usarlo en la carga real, sube el archivo a PreviRed y verifica que no arroje errores —
-        si tu empresa tiene convenios especiales (APV, segundos contratos, trabajo pesado) no cubiertos aquí, coordina con tu contador.
-      </div>
-    </div>`;
+    </div>` : ''}`;
 }
 
 function _guardarCfgPrevired(empresaId){
