@@ -698,7 +698,7 @@ const t = trabajadores.find(
     temporada:           document.getElementById('c-temporada').value.trim(),
     fecha_inicio:        t?.fecha_ingreso || '',
     fecha_termino:       document.getElementById('c-fecha-termino').value,
-    horas_semanales:     document.getElementById('c-horas').value,
+    horas_semanales:     Number(document.getElementById('c-horas').value) || null,   // ✅ dic 2026 — siempre número
     distribucion_jornada:document.getElementById('c-distribucion').value.trim(),
           jornada_dias:        leerJornadaDias().jornada,
     colacion:            String(_colacionMinutos(document.getElementById('c-colacion').value) || ''),
@@ -1868,7 +1868,12 @@ function _initTabContratosEmitidos(){
 function _estadoTagsContrato(c, t){
   const tags = [];
   const hoy = hoyISO();
-  if(c.tipo === 'indefinido' || !c.fecha_termino || c.fecha_termino >= hoy){
+  // ✅ dic 2026 — contrato con finiquito: "Finiquitado" (gris), no "Vencido"
+  const fins = (typeof finiquitos_guardados !== 'undefined' && finiquitos_guardados.length) ? finiquitos_guardados : (Datos.leer('agro_finiquitos', []) || []);
+  const fin = fins.find(f => (f.rut === c.trabajador_rut || f.rut === t?.rut) && (f.fecha_termino || '') >= (c.fecha_inicio || '') && (!c.fecha_termino || (f.fecha_termino || '') <= (c.fecha_termino_original || c.fecha_termino) || f.contrato_id === c.id));
+  if(fin){
+    tags.push({txt:'Finiquitado', bg:'var(--gris-bg)', fg:'var(--texto2)'});
+  } else if(c.tipo === 'indefinido' || !c.fecha_termino || c.fecha_termino >= hoy){
     tags.push({txt:'Vigente', bg:'var(--t-ok-sua)', fg:'var(--t-ok)'});
     // Por vencer: término dentro de los próximos 30 días
     const en30 = new Date(hoy + 'T12:00:00'); en30.setDate(en30.getDate() + 30);
@@ -1910,7 +1915,7 @@ function renderContratosEmitidos(){
   if(fTermino)  lista = lista.filter(({c}) => !c.fecha_termino || c.fecha_termino <= fTermino);
 
   // Botones rápidos por estado, con la cantidad según los demás filtros
-  const ESTADOS_CE = [['', 'Todos'], ['Vigente', 'Vigentes'], ['Por vencer', 'Por vencer (30 días)'], ['Vencido', 'Vencidos'], ['Con Anexo', 'Con anexo'], ['Rectificado', 'Rectificados']];
+  const ESTADOS_CE = [['', 'Todos'], ['Vigente', 'Vigentes'], ['Por vencer', 'Por vencer (30 días)'], ['Vencido', 'Vencidos'], ['Finiquitado', 'Finiquitados'], ['Con Anexo', 'Con anexo'], ['Rectificado', 'Rectificados']];
   const conTag = (l, tx) => tx ? l.filter(({tags}) => tags.some(tg => tg.txt === tx)) : l;
   const chipsEl = document.getElementById('ce-chips');
   if(chipsEl){
@@ -2748,7 +2753,7 @@ function _construirDatosContratoMasivo(g, cfgCompleto, t, mandanteObj){
     temporada: cfgCompleto.temporada || '',
     fecha_inicio: cfgCompleto.inicio || t.fecha_ingreso || '',
     fecha_termino: cfgCompleto.fecha_termino || '',
-    horas_semanales: cfgCompleto.horas_semanales,
+    horas_semanales: Number(cfgCompleto.horas_semanales) || null,
     distribucion_jornada: cfgCompleto.distribucion_jornada,
     jornada_dias: cfgCompleto.jornada_dias,
     colacion: cfgCompleto.colacion,

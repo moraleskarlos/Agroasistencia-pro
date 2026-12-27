@@ -168,8 +168,15 @@ function calcularAlertas(){
           'Documento migratorio vencido', `El documento de ${t.nombre} está vencido`,
           () => editarTrabajador(t.id)));
       } else if(sem === 'rojo'){
-        alertas.push(_alerta('importante','Trabajadores',`mig_por_vencer_${t.rut}`,
-          'Documento migratorio vence pronto', `El documento de ${t.nombre} vence en menos de 30 días`,
+        // ✅ dic 2026 — 30 a 8 días amarilla; 7 días o menos roja (vuelve aunque se haya leído)
+        const dias = Math.round((new Date(t.fecha_venc_migratorio + 'T12:00:00') - new Date(hoyISO() + 'T12:00:00')) / 86400000);
+        const rojo = dias <= 7;
+        const ctoM = typeof _contratoActualAlerta === 'function' ? _contratoActualAlerta(t) : null;
+        const sigue = ctoM && ctoM.fecha_termino && ctoM.fecha_termino > t.fecha_venc_migratorio
+          ? ` Su contrato sigue hasta el ${fmtFecha(ctoM.fecha_termino)}.` : (ctoM && !ctoM.fecha_termino ? ' Su contrato es indefinido.' : '');
+        alertas.push(_alerta(rojo ? 'critico' : 'preventivo','Trabajadores',`mig_por_vencer_${t.rut}_${rojo ? 'rojo' : 'amarillo'}`,
+          'Documento migratorio vence pronto',
+          `El permiso de ${t.nombre} vence el ${fmtFecha(t.fecha_venc_migratorio)} (${dias === 0 ? 'hoy' : dias === 1 ? 'mañana' : 'en ' + dias + ' días'}).${sigue} Si está renovando, registra "Documento en trámite" con el N° del comprobante.`,
           () => editarTrabajador(t.id)));
       }
     }

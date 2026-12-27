@@ -803,7 +803,18 @@ function datosEmpresaExcel(empId, periodo){
   return { 'Empresa': e.razon_social || e.nombre || 'Todas las empresas', 'RUT empresa': e.rut || '', 'Período': periodo };
 }
 
+/* ✅ dic 2026 — horas semanales siempre como número (había "42" y 42) */
+function _migrarHorasNumero(){
+  try{
+    const cs = Datos.leer('agro_contratos', []) || [];
+    let cambio = false;
+    cs.forEach(c => { if(typeof c.horas_semanales === 'string'){ const n = Number(String(c.horas_semanales).replace(',', '.')); c.horas_semanales = isFinite(n) && n ? n : null; cambio = true; } });
+    if(cambio){ Datos.guardar('agro_contratos', cs); if(typeof contratos !== 'undefined' && Array.isArray(contratos)) contratos.forEach(c => { if(typeof c.horas_semanales === 'string') c.horas_semanales = Number(c.horas_semanales) || null; }); }
+  }catch(e){}
+}
+
 function migrarIDs(){
+  _migrarHorasNumero();
   // Asignar id a empresas que no lo tienen (datos legacy)
   let cambios = false;
   // ✅ dic 2026 — AFP con el nombre único ("Uno AFP" → "Uno")
