@@ -553,7 +553,7 @@ function _movimientosPrevired(t, liq, periodo){
   return [...lic, ...movs, ...unidas.filter(m => m.codigo !== '3')];
 }
 
-const PREVIRED_MOV_NOMBRE = { '1':'Ingreso indefinido', '2':'Retiro', '3':'Licencia', '4':'Permiso sin goce', '7':'Ingreso plazo fijo', '11':'Ausentismo' };
+const PREVIRED_MOV_NOMBRE = { '1':'Ingreso indefinido', '2':'Retiro', '3':'Licencia', '4':'Permiso sin goce', '7':'Ingreso temporada / plazo fijo / obra', '11':'Ausentismo' };
 function _textoMovimiento(m){
   const f = d => d ? _fmtFechaPrevired(d) : '';
   const rango = m.desde && m.hasta ? `${f(m.desde)} al ${f(m.hasta)}` : f(m.desde || m.hasta);
