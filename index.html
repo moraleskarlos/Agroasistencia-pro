@@ -2438,7 +2438,7 @@
             <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">
               <div><div style="font-size:13px;color:var(--texto3);">Modalidad</div>
                 <select id="fin-firma-modalidad" onchange="_finFirmaModalidad()"><option value="presencial">Presencial</option><option value="electronica">Electrónica (portal de la DT)</option></select></div>
-              <div><div style="font-size:13px;color:var(--texto3);">Fecha</div><input type="date" id="fin-firma-fecha" onchange="delete this.dataset.auto"></div>
+              <div><div style="font-size:13px;color:var(--texto3);">Fecha</div><input type="date" id="fin-firma-fecha" onchange="delete this.dataset.auto; _finAvisoFirmaFecha()"><div id="fin-firma-fecha-aviso" style="font-size:13px;color:var(--t-aviso);margin-top:3px;"></div></div>
               <div class="fin-firma-pres"><div style="font-size:13px;color:var(--texto3);">Hora</div><input type="time" id="fin-firma-hora"></div>
               <div class="fin-firma-pres"><div style="font-size:13px;color:var(--texto3);">Lugar</div><input type="text" id="fin-firma-lugar" placeholder="Ej.: Notaría de Linares"></div>
               <div class="fin-firma-pres"><div style="font-size:13px;color:var(--texto3);">Dirección</div><input type="text" id="fin-firma-direccion" placeholder="Calle y número"></div>
@@ -2653,8 +2653,8 @@
   <script src="js/previred.js?v=000ed9ff"></script>
   <script src="js/centralizacion.js?v=fcf7cafc"></script>
   <script src="js/vacaciones.js?v=c30c7aae"></script>
-  <script src="js/finiquitos.js?v=f094bdd2"></script>
-  <script src="js/alertas.js?v=35ff0e1d"></script>
+  <script src="js/finiquitos.js?v=43dd0798"></script>
+  <script src="js/alertas.js?v=aeefd984"></script>
   <script src="js/exportar.js?v=5d503aa5"></script>
   <script src="js/ayuda.js?v=84e5def7"></script>
   <script src="js/init.js?v=80c2a00b"></script>

@@ -272,6 +272,8 @@ function calcularAlertas(){
           ? `Sin ellos, un feriado se cuenta como falta. Entra aquí y presiona "Cargar los feriados nacionales ${a}" (un clic).`
           : `Sin ellos, un feriado se cuenta como falta. Entra aquí y agrégalos desde "Ver calendario de feriados" cuando se publique la lista.`,
         () => irAFeriados(a)));
+      alertas[alertas.length - 1].fija = true;   // ✅ dic 2026 — no se puede marcar como leída
+      alertas[alertas.length - 1].leida = false;
     });
   }
 
@@ -438,8 +440,12 @@ function calcularAlertas(){
 
   (typeof finiquitos_guardados !== 'undefined' ? finiquitos_guardados : []).forEach(f => {
     if(f.estado !== 'ratificado'){
+      // ✅ dic 2026 — con 30 días o menos no hay ratificación (Art. 177): falta la firma
+      const req = typeof _finRequiereRatif === 'function' ? _finRequiereRatif(f) : true;
       alertas.push(_alerta('importante','Finiquitos',`finiquito_sin_ratificar_${f.folio}`,
-        'Finiquito sin ratificar', `El finiquito de ${f.nombre} (folio ${f.folio}) sigue pendiente de ratificación`,
+        req ? 'Finiquito sin ratificar' : 'Finiquito por firmar',
+        req ? `El finiquito de ${f.nombre} (folio ${f.folio}) sigue pendiente de ratificación ante ministro de fe`
+            : `El finiquito de ${f.nombre} (folio ${f.folio}) está pendiente de firma (no requiere ratificación: 30 días o menos). Cuando lo firme, márcalo como Firmado.`,
         () => { irA('finiquitos'); setTimeout(() => { if(typeof _resaltarYScroll==='function') _resaltarYScroll('fila-finiquito-'+f.folio); }, 150); }));
     }
   });
@@ -628,7 +634,7 @@ function renderAlertas(){
           ${Array.isArray(a.accion)
             ? a.accion.map((b, i) => `<button class="btn ${i === 0 ? 'btn-primary' : 'btn-secondary'} btn-sm" onclick='_ejecutarAccionAlerta("${a.id}", ${i})'><i class="ti ${b.icono || 'ti-arrow-right'}"></i> ${b.texto}</button>`).join('')
             : `<button class="btn btn-primary btn-sm" onclick='_ejecutarAccionAlerta("${a.id}")'><i class="ti ti-arrow-right"></i> Revisar</button>`}
-          ${a.leida
+          ${a.fija ? '<span style="font-size:12.5px;color:var(--texto3);align-self:center;">Se quita sola al resolverla</span>' : a.leida
             ? `<button class="btn btn-secondary btn-sm" onclick="marcarAlertaNoLeida('${a.id}')">Marcar como no leído</button>`
             : `<button class="btn btn-secondary btn-sm" onclick="marcarAlertaLeida('${a.id}')">Marcar como leído</button>`}
         </div>

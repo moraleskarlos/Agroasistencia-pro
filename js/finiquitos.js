@@ -128,12 +128,33 @@ function _finInfoCorte(){
     if((CAUSALES_FINIQUITO[causal] || {}).carta) lin.push(`Carta de aviso: entregar <strong>hasta el ${fmtFecha(_sumarDiasHabiles177(fecha, causal === 'caso_fortuito' ? 6 : 3))}</strong> y enviar copia a la Inspección del Trabajo`);
     const elFF = document.getElementById('fin-firma-fecha');
     if(elFF && (!elFF.value || elFF.dataset.auto === '1')){ elFF.value = plazo; elFF.dataset.auto = '1'; }
+    _finAvisoFirmaFecha();
     const v = _finValidarCorte(rut, causal, fecha, cache);
     if(v.error) alerta = `<div style="color:var(--t-peligro);margin-top:6px;"><strong>⚠️ ${v.error}</strong></div>`;
     else if(v.aviso) alerta = `<div style="color:var(--t-aviso);margin-top:6px;">⚠️ ${v.aviso}</div>`;
   }
   if(causal === 'vencimiento_plazo' && pr.aviso && !alerta) alerta = `<div style="color:var(--t-peligro);margin-top:6px;"><strong>⚠️ ${pr.aviso}</strong></div>`;
   box.innerHTML = `<div style="background:var(--fondo2, #f8fafc);border:1px solid var(--borde, #e2e8f0);border-radius:8px;padding:9px 12px;font-size:13.5px;line-height:1.6;">${lin.join('<br>')}${alerta}</div>`;
+}
+
+/* ✅ dic 2026 — la firma no puede caer en domingo ni feriado */
+function _finFirmaDiaInhabil(f){
+  if(!f) return '';
+  if(typeof esFeriado === 'function' && esFeriado(f)){
+    const fe = (typeof feriadosDelAnio === 'function' ? feriadosDelAnio(f.slice(0,4)) : []).find(x => x.fecha === f);
+    const nom = fe && fe.nombre ? String(fe.nombre).split('.')[0].trim() : '';
+    return `feriado${nom ? ' (' + nom + ')' : ''}`;
+  }
+  if(f === `${f.slice(0,4)}-01-01`) return 'feriado (Año Nuevo)';
+  if(new Date(f + 'T12:00:00').getDay() === 0) return 'domingo';
+  return '';
+}
+function _finAvisoFirmaFecha(){
+  const el = document.getElementById('fin-firma-fecha-aviso');
+  if(!el) return;
+  const f = document.getElementById('fin-firma-fecha')?.value || '';
+  const d = _finFirmaDiaInhabil(f);
+  el.textContent = d ? `⚠️ El ${fmtFecha(f)} es ${d}: elige un día hábil para la firma.` : '';
 }
 
 /* ── Firma del finiquito: modalidad, lugar, fecha y hora ── */
@@ -347,6 +368,8 @@ function _leerFormularioFiniquito(){
   // ✅ dic 2026 — dónde y cuándo se firma (Dictamen DT 3866/42)
   if(!firma.fecha){ toast('⚠️ Indica la fecha de firma del finiquito', 'error'); return null; }
   if(firma.fecha < fecha){ toast('⚠️ La fecha de firma no puede ser anterior a la fecha de término', 'error'); return null; }
+  const _inh = _finFirmaDiaInhabil(firma.fecha);
+  if(_inh){ toast(`⚠️ La fecha de firma (${fmtFecha(firma.fecha)}) es ${_inh}: elige un día hábil`, 'error'); return null; }
   if(firma.modalidad === 'presencial' && (!firma.lugar || !firma.direccion || !firma.comuna || !firma.hora)){
     toast('⚠️ Completa el lugar, la dirección, la comuna y la hora de firma del finiquito', 'error'); return null;
   }
