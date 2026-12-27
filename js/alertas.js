@@ -304,6 +304,22 @@ function calcularAlertas(){
     }
   }
 
+  // ✅ dic 2026 — mes anterior sin cerrar: desde el día 13 del mes
+  // siguiente (vencido el plazo de PreviRed), por empresa con liquidaciones.
+  if(typeof esMesCerrado === 'function' && +hoyISO().slice(8, 10) >= 13){
+    const pC = typeof getPeriodoCerrado === 'function' ? getPeriodoCerrado() : '';
+    const liqs = typeof liquidaciones_guardadas !== 'undefined' ? liquidaciones_guardadas : [];
+    if(pC) (empresas_propias || []).forEach(e => {
+      const tiene = liqs.some(l => l.periodo === pC && (l.empresa_propia_id === e.id || (typeof _empresaDelPeriodo === 'function' && _empresaDelPeriodo(l.rut, pC) === e.id)));
+      if(!tiene || esMesCerrado(pC, e.id)) return;
+      const nomMes = typeof getNombreMes === 'function' ? getNombreMes(pC) : pC;
+      alertas.push(_alerta('importante', 'Libro de Remuneraciones', `mes_sin_cerrar_${pC}_${e.id}`,
+        `${nomMes.charAt(0).toUpperCase() + nomMes.slice(1)} sin cerrar — ${e.nombre || e.razon_social}`,
+        `Ya venció el plazo de PreviRed. Cierra el mes en el Libro para que nadie modifique sus liquidaciones; las correcciones posteriores van como ajuste en el mes siguiente.`,
+        [{ texto:'Cerrar mes', icono:'ti-lock', fn: () => { irA('libro'); setTimeout(() => { const p = document.getElementById('libro-periodo-selector'); if(p) p.value = pC; const se = document.getElementById('libro-filtro-empresa'); if(se) se.value = e.id; if(typeof renderLibro === 'function') renderLibro(); }, 200); } }]));
+    });
+  }
+
   // Liquidación del período CERRADO (el mes anterior, no el actual — las
   // remuneraciones se procesan del mes ya terminado; con periodoActual
   // acá, esta alerta avisaba TODOS los días del mes que faltaba la

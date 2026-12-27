@@ -428,7 +428,14 @@ function _diasContratoEnMes(contrato, periodo){
 function _trabajadoresDelPeriodo(empresaId, periodo){
   return trabajadores.filter(t => {
     if(empresaId && t.empresa_propia_id !== empresaId) return false;
-    if(t.estado === 'activo') return true;
+    // ✅ dic 2026 — un activo cuenta solo si tuvo contrato con días en ese
+    // mes (antes contaba en cualquier mes: quien ingresó el 27-12 aparecía
+    // en noviembre "sin liquidación" y bloqueaba el cierre).
+    if(t.estado === 'activo'){
+      const cs = (contratos || []).filter(c => c.trabajador_rut === t.rut || (c.trabajador_id && c.trabajador_id === t.id));
+      if(!cs.length) return !t.fecha_ingreso || t.fecha_ingreso.slice(0, 7) <= periodo;
+      return cs.some(c => _diasContratoEnMes(c, periodo) > 0);
+    }
     const c = _getContratoVigente(t.rut, periodo);
     if(!c || !c.fecha_termino) return false;
     return _diasContratoEnMes(c, periodo) > 0;
