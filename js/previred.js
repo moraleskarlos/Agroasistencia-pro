@@ -69,10 +69,11 @@ function _renderKPIsPrevired(lista, periodo){
   const [y, m] = (periodo || '').split('-').map(Number);
   const vence = y ? new Date(y, m, 13).toLocaleDateString('es-CL', { day:'numeric', month:'long' }) : '—';
   const k = (l, v, sub, c) => `<div class="kpi"><div class="kpi-label">${l}</div><div class="kpi-value" style="color:${c};font-size:22px;">${v}</div><div class="kpi-sub">${sub}</div></div>`;
+  const asig = liqs.reduce((s, l) => s + Math.round(l.asignacion_familiar || 0), 0);
   el.innerHTML = k('Trabajadores', lista.length, 'con liquidación generada', 'var(--t-acento)')
     + k('Cotizaciones trabajadores', fmtM(trab), 'AFP, salud y cesantía', 'var(--t-acento)')
     + k('Aportes empleador', fmtM(emp), 'SIS, cesantía, reforma y Mutual', 'var(--t-acento)')
-    + k('Total a pagar', fmtM(trab + emp), `vence el ${vence}`, 'var(--t-ok)');
+    + k('Total a pagar', fmtM(trab + emp - asig), asig ? `menos asig. familiar ${fmtM(asig)} · vence el ${vence}` : `vence el ${vence}`, 'var(--t-ok)');
 }
 
 /* ── OBTENER LIQUIDACIONES + TRABAJADOR DE LA EMPRESA PROPIA SELECCIONADA ── */
@@ -142,13 +143,20 @@ function _resumenInstitucionesPrevired(lista, periodo, cfgEmp){
   filas.push({ nombre:'Cesantía (AFC)', n, trab:afcT, emp:afcE });
     if(mut) filas.push({ nombre:`Accidentes del trabajo · Mutual ${_MUTUAL_NOMBRES_PREV[cfgEmp.mutual] || ''} ${pct(mut)}`.replace(/\s+/g,' '), n, trab:null, emp:mut });
   if(isl || !mut) filas.push({ nombre:`Accidentes del trabajo · ISL ${pct(isl)}`, n, trab:null, emp:isl });
+  // ✅ dic 2026 — asignación familiar: el TXT la informa (campo 22) y
+  // PreviRed la descuenta del pago (compensación, DFL 150).
+  const asig = lista.reduce((s, x) => s + Math.round(x.liq.asignacion_familiar || 0), 0);
+  if(asig){
+    g('Compensación');
+    filas.push({ nombre:'Asignación familiar compensada (se descuenta del pago)', n: lista.filter(x => (x.liq.asignacion_familiar || 0) > 0).length, trab:null, emp:-asig });
+  }
   const datos = filas.filter(f => !f.grupo);
   const totTrab = datos.reduce((s, f) => s + (f.trab || 0), 0);
   const totEmp  = datos.reduce((s, f) => s + (f.emp  || 0), 0);
   // Lo mismo, calculado como el Libro
   const libTrab = lista.reduce((s, x) => s + Math.round(x.liq.total_prev_trab || 0), 0);
   const libEmp  = lista.reduce((s, x) => s + (typeof _aportePatronal === 'function' ? Math.round(_aportePatronal(x.liq)) : 0), 0);
-  return { filas, totTrab, totEmp, total: totTrab + totEmp, libTrab, libEmp, diferencia: (totTrab + totEmp) - (libTrab + libEmp) };
+  return { filas, totTrab, totEmp, total: totTrab + totEmp, asig, libTrab, libEmp, diferencia: (totTrab + totEmp + asig) - (libTrab + libEmp) };
 }
 
 function _htmlResumenPrevired(lista, periodo, cfgEmp){

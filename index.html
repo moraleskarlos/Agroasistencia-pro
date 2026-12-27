@@ -7,7 +7,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="console.warn('Supabase CDN no disponible')"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" onerror="console.warn('XLSX CDN no disponible'); window.XLSX={utils:{json_to_sheet:()=>({}),book_new:()=>({}),book_append_sheet:()=>{},sheet_to_json:()=>[]},read:()=>({}),writeFile:()=>{}};"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css" onerror="console.warn('Tabler icons no disponible')">
-  <link rel="stylesheet" href="css/estilos.css?v=69c409ae">
+  <link rel="stylesheet" href="css/estilos.css?v=fffb3de0">
 </head>
 <body>
 <div class="app">
@@ -1803,7 +1803,7 @@
               <b id="prev-mes-label">—</b>
               <button type="button" class="btn btn-secondary btn-sm" onclick="moverMesPrevired(1)" aria-label="Mes siguiente">›</button>
               <input type="month" id="prev-periodo-selector" style="display:none;" onchange="renderPrevired()">
-              <select id="prev-empresa-selector" onchange="renderPrevired()" style="margin-left:10px;padding:7px 10px;font-size:14.5px;max-width:360px;" aria-label="Empresa empleadora"></select>
+              <select id="prev-empresa-selector" onchange="renderPrevired()" style="margin-left:10px;padding:7px 10px;font-size:14.5px;max-width:460px;" aria-label="Empresa empleadora"></select>
             </div>
             <a href="https://www.previred.com" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="text-decoration:none;"><i class="ti ti-external-link"></i> Ir a Previred</a>
           </div>
@@ -1873,28 +1873,20 @@
         </div>
 
         <div id="panel-rem-centralizacion">
-          <!-- Encabezado con el mismo estilo que Previsión (Paso 2 Centralización, 23-11-2026) -->
-          <div class="card" style="margin-bottom:14px;">
-            <div class="card-title card-title-oscuro"><i class="ti ti-book-2"></i> Asiento contable de remuneraciones</div>
-            <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
-              <div class="form-group" style="margin:0;min-width:190px;">
-                <label>Período</label>
-                <input type="month" id="cent-periodo-selector" onchange="renderCentralizacion()">
-              </div>
-              <div class="form-group" style="margin:0;min-width:240px;">
-                <label>Empresa empleadora</label>
-                <select id="cent-empresa-selector" onchange="renderCentralizacion()">
-                  <option value="">— Selecciona empresa —</option>
-                </select>
-              </div>
-              <button class="btn btn-secondary" onclick="renderCentralizacion()">
-                <i class="ti ti-refresh"></i> Actualizar
-              </button>
+          <!-- Dic 2026 — opción B: mes con flechas, empresa obligatoria y tarjetas -->
+          <div class="aus-barra">
+            <div class="plan-mes">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="moverMesCentralizacion(-1)" aria-label="Mes anterior">‹</button>
+              <b id="cent-mes-label">—</b>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="moverMesCentralizacion(1)" aria-label="Mes siguiente">›</button>
+              <input type="month" id="cent-periodo-selector" style="display:none;" onchange="renderCentralizacion()">
+              <select id="cent-empresa-selector" onchange="renderCentralizacion()" style="margin-left:10px;padding:7px 10px;font-size:14.5px;max-width:460px;" aria-label="Empresa empleadora"></select>
             </div>
-            <div style="display:flex;gap:8px;align-items:flex-start;margin-top:14px;padding-top:12px;border-top:1px solid var(--borde);font-size:13.5px;color:var(--texto2);line-height:1.6;">
-              <i class="ti ti-info-circle" style="font-size:15px;flex-shrink:0;margin-top:2px;color:var(--t-acento);"></i>
-              <div>El asiento se arma con las <strong>liquidaciones generadas</strong> y los <strong>finiquitos</strong> del mes. Ajusta los nombres y códigos de cuenta en "Plan de cuentas" para que calcen con los de tu contador.</div>
-            </div>
+          </div>
+          <div class="kpi-grid" id="cent-kpis-wrap"></div>
+          <div style="display:flex;gap:8px;align-items:flex-start;margin:0 0 14px;font-size:13.5px;color:var(--texto2);line-height:1.6;">
+            <i class="ti ti-info-circle" style="font-size:15px;flex-shrink:0;margin-top:2px;color:var(--t-acento);"></i>
+            <div>El asiento se arma con las <strong>liquidaciones generadas</strong> y los <strong>finiquitos</strong> del mes. Ajusta los nombres y códigos de cuenta en "Plan de cuentas" para que calcen con los de tu contador.</div>
           </div>
           <div id="cent-contenido">
             <div class="card" style="text-align:center;padding:40px;color:var(--texto3);">
@@ -2658,8 +2650,8 @@
   <script src="js/gestion-laboral.js?v=4adb557b"></script>
   <script src="js/bonos.js?v=9d8dbbd1"></script>
   <script src="js/descuentos.js?v=341a55a8"></script>
-  <script src="js/previred.js?v=9f952508"></script>
-  <script src="js/centralizacion.js?v=a00ab4f2"></script>
+  <script src="js/previred.js?v=000ed9ff"></script>
+  <script src="js/centralizacion.js?v=fcf7cafc"></script>
   <script src="js/vacaciones.js?v=c30c7aae"></script>
   <script src="js/finiquitos.js?v=f094bdd2"></script>
   <script src="js/alertas.js?v=34000c12"></script>
