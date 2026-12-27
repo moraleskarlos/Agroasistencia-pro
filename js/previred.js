@@ -201,7 +201,7 @@ function exportarResumenPreviredExcel(){
   const lista = _getLiqConTrabajadorPrevired(periodo, empresaId);
   if(!lista.length){ toast('⚠️ Sin liquidaciones en el período', 'error'); return; }
   const wb = XLSX.utils.book_new();
-  if(typeof datosEmpresaExcel === 'function') XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(datosEmpresaExcel(empresaId, periodo)), 'Empresa');
+  if(typeof datosEmpresaExcel === 'function') XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([datosEmpresaExcel(empresaId, periodo)]), 'Empresa');
   const ws = XLSX.utils.aoa_to_sheet(_hojasResumenPrevired(lista, periodo, previred_cfg[empresaId] || {}));
   ws['!cols'] = [{wch:52},{wch:13},{wch:14},{wch:14},{wch:14},{wch:34}];
   XLSX.utils.book_append_sheet(wb, ws, 'Resumen por institución');
