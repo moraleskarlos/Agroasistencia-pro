@@ -1360,7 +1360,8 @@ function construirDocumentoContrato(t, emp, mandante, datos){
     horas por día y se pagarán con un recargo del 50% sobre el valor de la hora ordinaria,
     junto con la remuneración del respectivo período. Las partes podrán acordar por escrito que
     se compensen con días adicionales de feriado, conforme al artículo 32 del Código del Trabajo.
-    No se considerarán horas extraordinarias las trabajadas sin dicho acuerdo.</p>`});
+    Las horas trabajadas en exceso de la jornada pactada, con conocimiento del empleador, se
+    considerarán extraordinarias y se pagarán como tales.</p>`});
 
   if(tipo === 'plazo_fijo'){
     clausulas.push({tit:'Plazo y duración del contrato', body:`

@@ -453,6 +453,7 @@ const _TIPO_DOC_CARPETA = {
   correccion_contrato: { icono:'✏️', label:'Corrección de contrato' },
   rectificacion_contrato: { icono:'✏️', label:'Constancia de rectificación' },
   descuento:           { icono:'🧾', label:'Acuerdo o comprobante de descuento' },
+  pacto_he:            { icono:'⏱️', label:'Pacto de horas extras' },
   anexo:               { icono:'📎', label:'Anexo' },
   liquidacion:         { icono:'💰', label:'Liquidación' },
   finiquito:           { icono:'📝', label:'Finiquito' },
@@ -716,7 +717,7 @@ function _renderDatosPersonalesPerfil(t, contenedorId){
 
 function _filaDocCarpeta(d, idx){
   const tipoInfo = _TIPO_DOC_CARPETA[d.tipo] || _TIPO_DOC_CARPETA.otro;
-  const verSePuede = ['contrato','correccion_contrato','rectificacion_contrato','anexo','liquidacion','finiquito','descuento'].includes(d.tipo);
+  const verSePuede = ['contrato','correccion_contrato','rectificacion_contrato','anexo','liquidacion','finiquito','descuento','pacto_he'].includes(d.tipo);
   return `<tr>
     <td style="font-size:14.5px;white-space:nowrap;">${tipoInfo.icono} ${tipoInfo.label}</td>
     <td style="font-size:13.5px;color:var(--texto2);">${d.descripcion || '—'}</td>
@@ -870,6 +871,11 @@ function _verDocumentoCarpeta(indice){
 
   if(d.tipo === 'rectificacion_contrato'){
     if(typeof imprimirConstanciaRectificacionPorRef === 'function') imprimirConstanciaRectificacionPorRef(d.ref_id);
+    return;
+  }
+
+  if(d.tipo === 'pacto_he'){
+    if(typeof imprimirPactoHEPorRef === 'function') imprimirPactoHEPorRef(d.ref_id);
     return;
   }
 

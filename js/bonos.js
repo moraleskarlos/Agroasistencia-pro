@@ -25,7 +25,7 @@ const _BON_TIPOS = [
 ];
 const _BON_NO_IMPONIBLES = ['colacion', 'movilizacion', 'viatico'];
 const LOCAL_HE_DESCARTADAS = 'agro_he_descartadas';
-let _bonFiltro = { hab: '', jor: '' };
+let _bonFiltro = { hab: '', jor: '', pac: '' };
 let _bonSeleccion = new Set();   // RUTs marcados en la ventana de bonificación
 
 /* ── Mes y pestañas ────────────────────────────────────── */
@@ -48,19 +48,19 @@ function _bonMesLabel(){
 }
 function switchTabBonos(tab){
   _tabBonosActivo = tab;
-  ['gl-haberes', 'gl-jornada'].forEach(id => {
+  ['gl-haberes', 'gl-jornada', 'gl-pactos'].forEach(id => {
     document.getElementById('tab-' + id)?.classList.toggle('activo', id === tab);
     const panel = document.getElementById('panel-' + id);
     if(panel) panel.style.display = id === tab ? 'block' : 'none';
   });
   const btn = document.getElementById('bon-btn-registrar');
-  if(btn) btn.innerHTML = `<i class="ti ti-plus"></i> ${tab === 'gl-haberes' ? 'Registrar bonificación' : 'Registrar horas extra'}`;
+  if(btn) btn.innerHTML = `<i class="ti ti-plus"></i> ${tab === 'gl-haberes' ? 'Registrar bonificación' : tab === 'gl-pactos' ? 'Generar pacto' : 'Registrar horas extra'}`;
   _renderBonos();
 }
 function _renderBonos(){
   _bonMesLabel();
   _bonPoblarEmpresas();
-  if(_tabBonosActivo === 'gl-jornada') renderJornada(); else renderHaberes();
+  if(_tabBonosActivo === 'gl-jornada') renderJornada(); else if(_tabBonosActivo === 'gl-pactos') renderPactosHE(); else renderHaberes();
   _renderKPIsBonos();
 }
 function _bonPoblarEmpresas(){
@@ -69,10 +69,13 @@ function _bonPoblarEmpresas(){
     if(!sel || sel.options.length > 1) return;
     sel.innerHTML = '<option value="">Todas</option>' + (empresas_propias || []).map(e => `<option value="${e.id}">${e.nombre || e.razon_social}</option>`).join('');
   });
+  // Pactos: empresa obligatoria (por defecto la primera)
+  const sp = document.getElementById('pac-empresa');
+  if(sp && !sp.options.length) sp.innerHTML = (empresas_propias || []).map(e => `<option value="${e.id}">${e.nombre || e.razon_social}</option>`).join('');
 }
 function limpiarFiltrosBonos(){
-  ['hab-buscar', 'hab-empresa', 'hab-tipo', 'jor-buscar', 'jor-empresa'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
-  _bonFiltro = { hab: '', jor: '' };
+  ['hab-buscar', 'hab-empresa', 'hab-tipo', 'jor-buscar', 'jor-empresa', 'pac-buscar', 'pac-estado'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  _bonFiltro = { hab: '', jor: '', pac: '' };
   _renderBonos();
 }
 function _bonTarjeta(cual, k){ _bonFiltro[cual] = _bonFiltro[cual] === k ? '' : k; _renderBonos(); }
@@ -107,6 +110,14 @@ function _renderKPIsBonos(){
   if(!wrap) return;
   const fijo = (l, v, sub, c) => `<div class="kpi"><div class="kpi-label">${l}</div><div class="kpi-value" style="color:${c};">${v}</div><div class="kpi-sub">${sub}</div></div>`;
   const filtro = (cual, k, l, v, sub, c) => `<button type="button" class="kpi kpi-filtro${_bonFiltro[cual] === k ? ' on' : ''}" onclick="_bonTarjeta('${cual}','${k}')" title="${_bonFiltro[cual] === k ? 'Quitar filtro' : 'Ver solo estos'}"><div class="kpi-label">${l}</div><div class="kpi-value" style="color:${c};">${v}</div><div class="kpi-sub">${sub}</div></button>`;
+  if(_tabBonosActivo === 'gl-pactos'){
+    const c = _phConteo();
+    wrap.innerHTML = filtro('pac', 'vigente', 'Vigentes', c.vigente, 'pactos al día', 'var(--t-ok)')
+      + filtro('pac', 'por_vencer', 'Por vencer', c.por_vencer, 'vencen en 15 días o menos', 'var(--t-aviso)')
+      + filtro('pac', 'vencido', 'Vencidos', c.vencido, 'sin renovar', 'var(--t-peligro)')
+      + filtro('pac', 'sin', 'Horas extra sin pacto', c.sin, `trabajador${c.sin === 1 ? '' : 'es'} en ${_AUS_MESES[+_bonPeriodo().slice(5) - 1].toLowerCase()}`, 'var(--t-peligro)');
+    return;
+  }
   if(_tabBonosActivo === 'gl-jornada'){
     const lista = _heListaMes().filter(j => _bonPasaFiltro(j.trabajador_rut, 'jor'));
     const horas = lista.reduce((s, j) => s + (parseFloat(j.horas) || 0), 0);
@@ -164,7 +175,7 @@ function _badgeHaber(tipo){
   return `<span class="badge ${cls}">${lbl}</span>`;
 }
 
-function abrirRegistroBonos(){ if(_tabBonosActivo === 'gl-jornada') abrirModalHoraExtra(); else abrirModalBonificacion(); }
+function abrirRegistroBonos(){ if(_tabBonosActivo === 'gl-jornada') abrirModalHoraExtra(); else if(_tabBonosActivo === 'gl-pactos') abrirModalPactoHE(); else abrirModalBonificacion(); }
 function cerrarModalBonos(){ const m = document.getElementById('modal-bonos'); if(m) m.style.display = 'none'; }
 
 /* Fecha propuesta: hoy si cae en el mes elegido; si no, el último día del mes */
@@ -374,6 +385,7 @@ function _guardarHE(rut, fecha, horas, recargo, obs, origen, sobreTope){
   jornada_especial.push(j);
   guardarJornadaEspecial();
   if(typeof _avisoLiquidacionGenerada === 'function') _avisoLiquidacionGenerada(rut, j.periodo);
+  if(!_pactoVigenteHE(rut, fecha)) setTimeout(() => toast(`⚠️ ${_nombreTrab(rut)} no tiene pacto de horas extras vigente el ${_fmtFecha(fecha)}. Las horas se pagan igual; genera el pacto en la pestaña Pactos de horas extras.`, 'error'), 400);
   return j;
 }
 
@@ -632,7 +644,8 @@ function renderJornada(){
     const fer = typeof esFeriado === 'function' && esFeriado(j.fecha);
     const extra = fer ? ' · feriado' : (dow === 0 ? ' · domingo' : (dow === 6 && !_esDiaLaboral(j.trabajador_rut, j.fecha) ? ' · sábado' : ''));
     const origen = (j.sobre_tope ? `<span class="badge" style="background:var(--t-peligro-sua,#fde8e8);color:var(--t-peligro);">Sobre el tope · ${j.sobre_tope.causa === 'art29' ? 'Art. 29' : 'sin causa legal'}</span> ` : '')
-      + (j.origen === 'asistencia' ? '<span class="badge badge-verde">Asistencia</span>' : `<span class="badge badge-azul">Manual${extra}</span>`);
+      + (j.origen === 'asistencia' ? '<span class="badge badge-verde">Asistencia</span>' : `<span class="badge badge-azul">Manual${extra}</span>`)
+      + (_pactoVigenteHE(j.trabajador_rut, j.fecha) ? '' : ` <span class="badge badge-rojo" title="No tiene pacto de horas extras vigente ese día. Se pagan igual; genera el pacto en la pestaña Pactos.">Sin pacto</span>`);
     return `<tr>
       ${_bonCeldaTrab(j.trabajador_rut)}
       <td style="font-size:13.5px;">${_fmtFecha(j.fecha)} (${dn(j.fecha)})</td>
@@ -736,4 +749,285 @@ function _bonIrA(tab, periodo, rut){
   const el = document.getElementById('bon-mes'); if(el && periodo) el.value = periodo;
   const b = document.getElementById(tab === 'gl-jornada' ? 'jor-buscar' : 'hab-buscar'); if(b && rut) b.value = rut;
   _renderBonos();
+}
+
+/* ════════════════════════════════════════════════════════
+   PACTOS DE HORAS EXTRAS (dic 2026)
+   Art. 32: las horas extra se pactan por escrito, solo para necesidades
+   temporales, con vigencia no superior a 3 meses, renovable. Art. 31:
+   máximo 2 h por día. Sin pacto igual se pagan (Art. 32 inc. 2), pero se
+   avisa para regularizar.
+   ════════════════════════════════════════════════════════ */
+const LOCAL_PACTOS_HE = 'agro_pactos_he';
+let _phSeleccion = new Set();
+function _pactosHE(){ try{ return Datos.leer(LOCAL_PACTOS_HE, []) || []; }catch{ return []; } }
+function _guardarPactosHE(l){ Datos.guardar(LOCAL_PACTOS_HE, l); }
+function _pactoVigenteHE(rut, fecha){ return _pactosHE().find(p => p.trabajador_rut === rut && p.desde <= fecha && p.hasta >= fecha) || null; }
+function _phSumarDias(f, n){ const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
+/* Último día permitido: 3 meses menos un día (02-01 → 01-04) */
+function _phHastaMax(desde){
+  const [y, m, d] = desde.split('-').map(Number);
+  const ultimo = new Date(Date.UTC(y, m + 3, 0)).getUTCDate();
+  const f = new Date(Date.UTC(y, m + 2, Math.min(d, ultimo)));
+  f.setUTCDate(f.getUTCDate() - 1);
+  return f.toISOString().slice(0, 10);
+}
+function _phContrato(rut, fecha){
+  const t = trabajadores.find(x => x.rut === rut);
+  return t && typeof _contratoEnFechaAsist === 'function' ? _contratoEnFechaAsist(t, fecha) : null;
+}
+function _phTerminoContrato(rut, fecha){
+  const c = _phContrato(rut, fecha);
+  return c && c.tipo !== 'indefinido' && c.fecha_termino ? c.fecha_termino : null;
+}
+function _phRenovado(p){ return _pactosHE().some(o => o.id !== p.id && o.trabajador_rut === p.trabajador_rut && o.desde > p.hasta && o.desde <= _phSumarDias(p.hasta, 1)); }
+/* vigente · por_vencer (≤15 días) · vencido · futuro · renovado */
+function _phEstado(p){
+  const hoy = hoyISO();
+  if(p.desde > hoy) return 'futuro';
+  if(p.hasta < hoy) return _phRenovado(p) ? 'renovado' : 'vencido';
+  const dias = Math.round((new Date(p.hasta + 'T12:00:00') - new Date(hoy + 'T12:00:00')) / 864e5);
+  if(dias <= 15 && !_phRenovado(p) && p.hasta !== _phTerminoContrato(p.trabajador_rut, p.hasta)) return 'por_vencer';
+  return 'vigente';
+}
+/* Trabajadores con horas extra del mes sin pacto vigente ese día */
+function _phSinPactoMes(periodo){
+  const m = {};
+  (jornada_especial || []).filter(j => j.tipo === 'hora_extra' && j.periodo === periodo && !_pactoVigenteHE(j.trabajador_rut, j.fecha)).forEach(j => {
+    const x = m[j.trabajador_rut] = m[j.trabajador_rut] || { rut: j.trabajador_rut, fechas: [], horas: 0 };
+    x.fechas.push(j.fecha); x.horas += parseFloat(j.horas) || 0;
+  });
+  return Object.values(m).map(x => ({ ...x, fechas: x.fechas.sort() }));
+}
+function _phEmpresa(){ return document.getElementById('pac-empresa')?.value || (empresas_propias || [])[0]?.id || ''; }
+function _phDeEmpresa(rut, empId){
+  const t = trabajadores.find(x => x.rut === rut);
+  return !empId || t?.empresa_propia_id === empId;
+}
+function _phPasaBuscar(rut){
+  const t = trabajadores.find(x => x.rut === rut);
+  const q = _normBusqTrab(document.getElementById('pac-buscar')?.value || '');
+  if(!q) return true;
+  const qRut = q.replace(/[.\-\s]/g, '');
+  return _normBusqTrab(t?.nombre || '').includes(q) || (/^[0-9k]+$/.test(qRut) && String(rut).replace(/[.\-\s]/g, '').toLowerCase().includes(qRut));
+}
+function _phConteo(){
+  const emp = _phEmpresa();
+  const l = _pactosHE().filter(p => (p.empresa_propia_id || '') === emp || (!p.empresa_propia_id && _phDeEmpresa(p.trabajador_rut, emp)));
+  const c = { vigente: 0, por_vencer: 0, vencido: 0, sin: 0 };
+  l.forEach(p => { const e = _phEstado(p); if(e === 'vigente' || e === 'futuro') c.vigente++; else if(c[e] !== undefined) c[e]++; });
+  c.sin = _phSinPactoMes(_bonPeriodo()).filter(x => _phDeEmpresa(x.rut, emp)).length;
+  return c;
+}
+const _PH_BADGE = {
+  vigente: '<span class="badge badge-verde">Vigente</span>',
+  futuro: '<span class="badge badge-azul">Desde su inicio</span>',
+  renovado: '<span class="badge badge-gris">Renovado</span>',
+  vencido: '<span class="badge badge-rojo">Vencido</span>',
+};
+function renderPactosHE(){
+  const tbody = document.getElementById('tbody-pactos');
+  if(!tbody) return;
+  const emp = _phEmpresa();
+  const filtro = _bonFiltro.pac || document.getElementById('pac-estado')?.value || '';
+  _bonAviso('pac-aviso-tarjeta', { vigente: 'Vigentes', por_vencer: 'Por vencer', vencido: 'Vencidos', sin: 'Horas extra sin pacto' }[_bonFiltro.pac], 'pac');
+  const hoy = hoyISO();
+  const filas = [];
+  if(!filtro || filtro === 'sin'){
+    _phSinPactoMes(_bonPeriodo()).filter(x => _phDeEmpresa(x.rut, emp) && _phPasaBuscar(x.rut))
+      .sort((a, b) => _nombreTrab(a.rut).localeCompare(_nombreTrab(b.rut))).forEach(x => {
+        const fs = x.fechas.map(f => _fmtFecha(f).slice(0, 5));
+        filas.push(`<tr>${_bonCeldaTrab(x.rut)}
+          <td colspan="3" class="wrap-ok" style="font-size:13.5px;color:var(--t-peligro);">Sin pacto · ${_fmtHoras(x.horas)} extra en ${_AUS_MESES[+_bonPeriodo().slice(5) - 1].toLowerCase()} (${fs.slice(0, 5).join(', ')}${fs.length > 5 ? '…' : ''})</td>
+          <td><span class="badge badge-rojo">Sin pacto</span></td>
+          <td style="white-space:nowrap;"><button class="btn btn-primary btn-sm" onclick="abrirModalPactoHE(['${x.rut}'])"><i class="ti ti-plus"></i> Generar pacto</button></td></tr>`);
+      });
+  }
+  if(filtro !== 'sin'){
+    const orden = { por_vencer: 0, vencido: 1, vigente: 2, futuro: 3, renovado: 4 };
+    _pactosHE().filter(p => ((p.empresa_propia_id || '') === emp || (!p.empresa_propia_id && _phDeEmpresa(p.trabajador_rut, emp))) && _phPasaBuscar(p.trabajador_rut))
+      .map(p => ({ p, e: _phEstado(p) }))
+      .filter(({ e }) => !filtro || e === filtro || (filtro === 'vigente' && e === 'futuro'))
+      .sort((a, b) => orden[a.e] - orden[b.e] || _nombreTrab(a.p.trabajador_rut).localeCompare(_nombreTrab(b.p.trabajador_rut)) || b.p.desde.localeCompare(a.p.desde))
+      .forEach(({ p, e }) => {
+        const dias = Math.round((new Date(p.hasta + 'T12:00:00') - new Date(hoy + 'T12:00:00')) / 864e5);
+        const badge = e === 'futuro' ? `<span class="badge badge-azul">Comienza el ${_fmtFecha(p.desde).slice(0, 5)}</span>` : e === 'por_vencer' ? `<span class="badge badge-amarillo">${dias === 0 ? 'Vence hoy' : `Vence en ${dias} día${dias === 1 ? '' : 's'}`}</span>` : _PH_BADGE[e];
+        const renovar = (e === 'por_vencer' || e === 'vencido' || e === 'vigente') ? `<button class="btn btn-secondary btn-sm" onclick="renovarPactoHE('${p.id}')" title="Renovar"><i class="ti ti-refresh"></i> Renovar</button>` : '';
+        filas.push(`<tr>${_bonCeldaTrab(p.trabajador_rut)}
+          <td style="font-size:13.5px;">${_fmtFecha(p.desde)}</td>
+          <td style="font-size:13.5px;">${_fmtFecha(p.hasta)}</td>
+          <td class="wrap-ok" style="font-size:13.5px;color:var(--texto2);">${p.motivo || '—'}</td>
+          <td>${badge}</td>
+          <td style="white-space:nowrap;"><button class="btn btn-secondary btn-sm" onclick="imprimirPactoHE(['${p.id}'])" title="Ver / imprimir PDF"><i class="ti ti-file-type-pdf"></i> PDF</button>
+            ${renovar}
+            <button class="btn btn-danger btn-sm" onclick="eliminarPactoHE('${p.id}')" title="Eliminar"><i class="ti ti-trash"></i></button></td></tr>`);
+      });
+  }
+  tbody.innerHTML = filas.join('') || `<tr><td colspan="6" style="text-align:center;padding:28px;color:var(--texto3);">${_pactosHE().length ? 'Sin pactos para los filtros' : 'Aún no hay pactos. Usa <b>Generar pacto</b>.'}</td></tr>`;
+}
+
+/* ── Ventana Generar pacto ─────────────────────────────── */
+function abrirModalPactoHE(ruts, desde){
+  _phSeleccion = new Set(ruts || []);
+  const emp = (ruts && ruts[0] && trabajadores.find(t => t.rut === ruts[0])?.empresa_propia_id) || _phEmpresa();
+  const d0 = desde || hoyISO();
+  document.getElementById('bon-modal-titulo').textContent = 'Generar pacto de horas extras';
+  document.getElementById('bon-modal-cuerpo').innerHTML = `
+    <div class="form-grid"><div class="f-group"><label class="form-label">Empresa *</label>
+      <select class="f-input" id="ph-m-empresa" onchange="_phSeleccion.clear(); _phModalLista()">${(empresas_propias || []).map(e => `<option value="${e.id}" ${e.id === emp ? 'selected' : ''}>${e.nombre || e.razon_social}</option>`).join('')}</select></div></div>
+    <div class="f-group" style="margin-top:10px;"><label class="form-label">Trabajadores * <span class="tf-rut" style="display:inline;" id="ph-m-cuenta"></span></label>
+      <div class="tf-buscar" style="margin:0;"><i class="ti ti-search"></i><input class="f-input" id="ph-m-buscar" placeholder="Busca por nombre o RUT…" autocomplete="off" oninput="_phModalLista()"></div>
+      <div style="display:flex;gap:8px;margin:6px 0;">
+        <button type="button" class="ce-limpiar" onclick="_phModalMarcar(true)">Marcar los de la lista</button>
+        <button type="button" class="ce-limpiar" onclick="_phModalMarcar(false)">Quitar todos</button></div>
+      <div id="ph-m-lista" class="bon-m-lista"></div></div>
+    <div class="form-grid" style="margin-top:10px;">
+      <div class="f-group"><label class="form-label">Desde *</label><input class="f-input" type="date" id="ph-m-desde" value="${d0}" onchange="_phDesdeCambio()"></div>
+      <div class="f-group"><label class="form-label">Hasta * <span class="tf-rut" style="display:inline;">máx. 3 meses</span></label><input class="f-input" type="date" id="ph-m-hasta" value="${_phHastaMax(d0)}" max="${_phHastaMax(d0)}" onchange="_phModalNotas()"></div>
+    </div>
+    <div id="ph-m-notas" style="font-size:13px;color:var(--t-aviso);margin-top:4px;"></div>
+    <div class="f-group" style="margin-top:10px;"><label class="form-label">Motivo (necesidad temporal) *</label>
+      <input class="f-input" id="ph-m-motivo" maxlength="160" placeholder="Ej: peak de cosecha de arándanos"></div>
+    <div class="tf-rut" style="margin-top:8px;">Máximo 2 horas extra por día · recargo 50% · se pagan con la remuneración del mes.</div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+      <button class="btn btn-secondary" onclick="cerrarModalBonos()">Cancelar</button>
+      <button class="btn btn-primary" id="ph-m-guardar" onclick="guardarPactoHEModal()"><i class="ti ti-file-type-pdf"></i> Generar pacto</button></div>`;
+  document.getElementById('modal-bonos').style.display = 'flex';
+  _phModalLista();
+}
+function _phCandidatos(){
+  const emp = document.getElementById('ph-m-empresa')?.value || '';
+  const desde = document.getElementById('ph-m-desde')?.value || hoyISO();
+  return (trabajadores || []).filter(t => (!emp || t.empresa_propia_id === emp) && (_phContrato(t.rut, desde) || _phSeleccion.has(t.rut)))
+    .sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
+}
+function _phModalVisibles(){
+  const q = _normBusqTrab(document.getElementById('ph-m-buscar')?.value || ''), qRut = q.replace(/[.\-\s]/g, '');
+  return _phCandidatos().filter(t => !q || _normBusqTrab(t.nombre).includes(q) || (/^[0-9k]+$/.test(qRut) && String(t.rut).replace(/[.\-\s]/g, '').toLowerCase().includes(qRut)));
+}
+function _phModalLista(){
+  const el = document.getElementById('ph-m-lista');
+  if(!el) return;
+  const vis = _phModalVisibles();
+  el.innerHTML = vis.length ? vis.map(t => {
+    const ult = _pactosHE().filter(p => p.trabajador_rut === t.rut).sort((a, b) => b.hasta.localeCompare(a.hasta))[0];
+    return `<label class="bon-m-op"><input type="checkbox" ${_phSeleccion.has(t.rut) ? 'checked' : ''} onchange="_phModalToggle('${t.rut}', this.checked)"><span>${t.nombre}</span><span class="tf-rut">· ${t.rut}${ult ? ` (renovación, el anterior ${ult.hasta < hoyISO() ? 'venció' : 'vence'} el ${_fmtFecha(ult.hasta)})` : ''}</span></label>`;
+  }).join('') : '<div style="color:var(--texto3);padding:8px;">Sin trabajadores con contrato en esa fecha</div>';
+  const c = document.getElementById('ph-m-cuenta');
+  if(c) c.textContent = `· ${_phSeleccion.size} seleccionado${_phSeleccion.size === 1 ? '' : 's'}`;
+  const b = document.getElementById('ph-m-guardar');
+  if(b) b.innerHTML = `<i class="ti ti-file-type-pdf"></i> Generar ${_phSeleccion.size > 1 ? _phSeleccion.size + ' pactos' : 'pacto'} (PDF)`;
+  _phModalNotas();
+}
+function _phModalToggle(rut, on){ if(on) _phSeleccion.add(rut); else _phSeleccion.delete(rut); _phModalLista(); }
+function _phModalMarcar(on){ if(on) _phModalVisibles().forEach(t => _phSeleccion.add(t.rut)); else _phSeleccion.clear(); _phModalLista(); }
+function _phDesdeCambio(){
+  const d = document.getElementById('ph-m-desde')?.value, h = document.getElementById('ph-m-hasta');
+  if(d && h){ h.max = _phHastaMax(d); h.value = _phHastaMax(d); }
+  _phModalLista();
+}
+/* Notas por trabajador: contrato que termina antes, pacto que se cruza */
+function _phNotasTrab(rut, desde, hasta){
+  const n = [];
+  const term = _phTerminoContrato(rut, desde);
+  if(term && term < hasta) n.push({ tipo: 'recorta', txt: `${_nombreTrab(rut).split(' ').slice(0, 2).join(' ')} termina contrato el ${_fmtFecha(term)}: su pacto llega hasta esa fecha.`, hasta: term });
+  const cruce = _pactosHE().find(p => p.trabajador_rut === rut && p.desde <= hasta && p.hasta >= desde);
+  if(cruce) n.push({ tipo: 'cruce', txt: `${_nombreTrab(rut).split(' ').slice(0, 2).join(' ')} ya tiene un pacto del ${_fmtFecha(cruce.desde)} al ${_fmtFecha(cruce.hasta)}: el nuevo debe empezar el ${_fmtFecha(_phSumarDias(cruce.hasta, 1))} o después.` });
+  return n;
+}
+function _phModalNotas(){
+  const el = document.getElementById('ph-m-notas');
+  if(!el) return;
+  const desde = document.getElementById('ph-m-desde')?.value || '', hasta = document.getElementById('ph-m-hasta')?.value || '';
+  if(!desde || !hasta){ el.innerHTML = ''; return; }
+  const notas = [];
+  if(desde < hoyISO()) notas.push('La fecha de inicio es anterior a hoy: el pacto debe firmarse antes de trabajar las horas extra.');
+  [..._phSeleccion].forEach(r => _phNotasTrab(r, desde, hasta).forEach(x => notas.push(x.tipo === 'cruce' ? `<span style="color:var(--t-peligro);">${x.txt}</span>` : x.txt)));
+  el.innerHTML = notas.map(x => `<div>${x}</div>`).join('');
+}
+function guardarPactoHEModal(){
+  const ruts = [..._phSeleccion];
+  const emp = document.getElementById('ph-m-empresa')?.value || '';
+  const desde = document.getElementById('ph-m-desde')?.value || '';
+  const hasta = document.getElementById('ph-m-hasta')?.value || '';
+  const motivo = (document.getElementById('ph-m-motivo')?.value || '').trim();
+  if(!ruts.length){ toast('⚠️ Marca al menos un trabajador', 'error'); return; }
+  if(!desde || !hasta){ toast('⚠️ Indica desde y hasta cuándo rige el pacto', 'error'); return; }
+  if(hasta < desde){ toast('⚠️ La fecha "Hasta" es anterior a "Desde"', 'error'); return; }
+  if(hasta > _phHastaMax(desde)){ toast(`⚠️ El pacto no puede durar más de 3 meses: máximo hasta el ${_fmtFecha(_phHastaMax(desde))} (Art. 32)`, 'error'); return; }
+  if(motivo.length < 5){ toast('⚠️ Indica el motivo: la necesidad temporal que justifica las horas extra (Art. 32)', 'error'); return; }
+  const lista = _pactosHE(), ids = [], omitidos = [];
+  ruts.forEach((rut, k) => {
+    const notas = _phNotasTrab(rut, desde, hasta);
+    if(notas.some(x => x.tipo === 'cruce')){ omitidos.push(_nombreTrab(rut).split(' ').slice(0, 2).join(' ') + ' (ya tiene pacto en esas fechas)'); return; }
+    if(!_phContrato(rut, desde)){ omitidos.push(_nombreTrab(rut).split(' ').slice(0, 2).join(' ') + ' (sin contrato en esa fecha)'); return; }
+    const h = notas.find(x => x.tipo === 'recorta')?.hasta || hasta;
+    const id = Date.now().toString() + '-' + k;
+    const folio = 'PH-' + Math.abs([...(rut + id)].reduce((a, c) => ((a << 5) - a + c.charCodeAt(0)) | 0, 0)).toString(36).toUpperCase().slice(0, 6);
+    const empT = _phContrato(rut, desde)?.empresa_propia_id || trabajadores.find(t => t.rut === rut)?.empresa_propia_id || emp;
+    const p = { id, folio, trabajador_rut: rut, empresa_propia_id: empT, desde, hasta: h, motivo, max_dia: 2, recargo: 50,
+      fecha_firma: desde, creado_por: sesionActiva?.usuario || 'admin', creado_el: new Date().toISOString() };
+    lista.push(p); ids.push(id);
+    if(typeof registrarDocumentoCarpeta === 'function') registrarDocumentoCarpeta({ trabajador_rut: rut, empresa_propia_id: empT, tipo: 'pacto_he',
+      folio, fecha_firma: desde, ref_id: 'phe:' + id, descripcion: `Pacto de horas extras del ${_fmtFecha(desde)} al ${_fmtFecha(h)} — ${motivo}` });
+  });
+  if(!ids.length){ toast('⚠️ No se generó ningún pacto: ' + omitidos.join(' · '), 'error'); return; }
+  _guardarPactosHE(lista);
+  toast(`✅ ${ids.length === 1 ? 'Pacto generado' : ids.length + ' pactos generados'}` + (omitidos.length ? ` · No se generó a: ${omitidos.join(' · ')}` : ''), omitidos.length ? 'error' : 'exito');
+  cerrarModalBonos();
+  const se = document.getElementById('pac-empresa'); if(se) se.value = emp;
+  _renderBonos();
+  imprimirPactoHE(ids);
+}
+function renovarPactoHE(id){
+  const p = _pactosHE().find(x => x.id === id);
+  if(!p) return;
+  const d = p.hasta < hoyISO() ? hoyISO() : _phSumarDias(p.hasta, 1);
+  abrirModalPactoHE([p.trabajador_rut], d);
+  const m = document.getElementById('ph-m-motivo'); if(m) m.value = p.motivo || '';
+}
+function eliminarPactoHE(id){
+  const p = _pactosHE().find(x => x.id === id);
+  if(!p) return;
+  if(!confirm(`¿Eliminar el pacto de horas extras de ${_nombreTrab(p.trabajador_rut)} (${_fmtFecha(p.desde)} al ${_fmtFecha(p.hasta)})? También se quita de su carpeta.`)) return;
+  _guardarPactosHE(_pactosHE().filter(x => x.id !== id));
+  if(typeof carpeta !== 'undefined'){ carpeta = carpeta.filter(d => !(d.tipo === 'pacto_he' && d.ref_id === 'phe:' + id)); if(typeof guardarCarpeta === 'function') guardarCarpeta(); }
+  toast('Pacto eliminado', 'exito');
+  _renderBonos();
+}
+
+/* ── Documento ─────────────────────────────────────────── */
+function _docPactoHEHTML(id){
+  const p = _pactosHE().find(x => x.id === id);
+  if(!p) return '';
+  const { t, emp } = _desPartes(p.trabajador_rut, p.desde.slice(0, 7));
+  const c = _phContrato(p.trabajador_rut, p.desde);
+  const hs = c ? parseFloat(String(c.horas_semanales || '').replace(',', '.')) : NaN;
+  const jornada = isFinite(hs) && hs > 0 ? `de ${String(hs).replace('.', ',')} horas semanales` : 'pactada en su contrato de trabajo';
+  const contTxt = c ? `contrato de trabajo de fecha ${_fmtFecha(c.fecha_firma || c.fecha_inicio)}` : 'contrato de trabajo vigente';
+  const cl = [
+    ['Antecedentes', `El Trabajador presta servicios al Empleador en virtud de su ${contTxt}, con una jornada ordinaria ${jornada}.`],
+    ['Necesidad temporal', `Las partes acuerdan que el Trabajador podrá laborar horas extraordinarias para atender la siguiente necesidad o situación temporal de la empresa: <b>${p.motivo}</b>.`],
+    ['Vigencia', `El presente pacto rige desde el <b>${_desFechaLarga(p.desde)}</b> hasta el <b>${_desFechaLarga(p.hasta)}</b>, ambas fechas inclusive, plazo que no excede de tres meses. Podrá renovarse por acuerdo escrito de las partes, conforme al artículo 32 del Código del Trabajo.`],
+    ['Límite diario', 'Las horas extraordinarias no podrán exceder de dos horas por día, conforme al artículo 31 del Código del Trabajo, salvo los casos del artículo 29 del mismo Código.'],
+    ['Remuneración', 'Las horas extraordinarias se pagarán con un recargo del 50% sobre el sueldo convenido para la jornada ordinaria, y se liquidarán y pagarán conjuntamente con las remuneraciones ordinarias del respectivo período.'],
+    ['Registro', 'Las horas extraordinarias trabajadas quedarán consignadas en el sistema de registro y control de asistencia del Empleador.'],
+    ['Ejemplares', 'El presente pacto se firma en dos ejemplares de igual tenor, quedando uno en poder de cada parte.'],
+  ];
+  return `<div class="pag">
+<div class="doc">DOC. N° ${p.folio || '—'} · ${(t.nombre || '').toUpperCase()} · RUT ${p.trabajador_rut} · EMITIDO EL ${_fmtFecha(p.fecha_firma || p.desde)}</div>
+<h1>PACTO DE HORAS EXTRAORDINARIAS</h1><div class="sub">Artículos 31 y 32 del Código del Trabajo</div>
+<p>En la ciudad de ${emp.ciudad || '______________'}, a ${_desFechaLarga(p.fecha_firma || p.desde)}, entre la empresa <b>${emp.razon_social || '______________'}</b>, RUT ${emp.rut || '___________'}, representada legalmente por don(ña) ${emp.representante || '______________'}, cédula de identidad ${emp.rut_representante || '___________'}, ambos domiciliados en ${emp.direccion || '______________'}, en adelante "el Empleador"; y don(ña) <b>${t.nombre || '______________'}</b>, RUT ${p.trabajador_rut}${t.domicilio ? `, con domicilio en ${t.domicilio}` : ''}, en adelante "el Trabajador", se acuerda lo siguiente:</p>
+${cl.map(([tit, txt], i) => `<h2>${_DES_ORD[i]} — ${tit}</h2><p>${txt}</p>`).join('\n')}
+<div class="firmas"><div>${emp.representante || '______________'}<br>RUT ${emp.rut_representante || '___________'}<br>p.p. ${emp.razon_social || ''}<br><b>EMPLEADOR</b></div><div>${t.nombre || ''}<br>RUT ${p.trabajador_rut}<br><b>TRABAJADOR</b></div></div>
+</div>`;
+}
+function imprimirPactoHE(ids){
+  const h = (ids || []).map(_docPactoHEHTML).join('');
+  if(h) _desAbrirVentana('Pacto de horas extraordinarias', h);
+}
+function imprimirPactoHEPorRef(ref){
+  const id = String(ref || '').replace(/^phe:/, '');
+  if(!_pactosHE().some(x => x.id === id)){ toast('⚠️ El pacto de este documento ya no existe', 'error'); return; }
+  imprimirPactoHE([id]);
 }

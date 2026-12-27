@@ -483,6 +483,29 @@ function calcularAlertas(){
     });
   }
 
+  // ✅ dic 2026 — Pactos de horas extras (Art. 32): horas extra del mes sin
+  // pacto vigente (roja) y pactos que vencen en 7 días o menos (naranja).
+  if(typeof _phSinPactoMes === 'function'){
+    const irPactos = (filtro) => () => { irA('bonos'); setTimeout(() => { if(typeof switchTabBonos === 'function') switchTabBonos('gl-pactos'); if(filtro && typeof _bonTarjeta === 'function'){ _bonFiltro.pac = ''; _bonTarjeta('pac', filtro); } }, 150); };
+    let sp = [];
+    try{ sp = _phSinPactoMes(hoyISO().slice(0, 7)); }catch(e){ sp = []; }
+    if(sp.length){
+      const nom = sp.slice(0, 5).map(x => (trabajadores.find(t => t.rut === x.rut)?.nombre || x.rut).split(' ').slice(0, 2).join(' ')).join(', ') + (sp.length > 5 ? ` y ${sp.length - 5} más` : '');
+      alertas.push(_alerta('critico', 'Bonos y Horas Extras', `he_sin_pacto_${hoyISO().slice(0, 7)}_${sp.length}`,
+        `Horas extra sin pacto vigente (${sp.length})`,
+        `${nom}. Las horas se pagan igual, pero el pacto debe constar por escrito (Art. 32). Genéralo en Pactos de horas extras.`,
+        [{ texto:'Generar pactos', icono:'ti-file-text', fn: irPactos('sin') }]));
+    }
+    let pv = [];
+    try{ pv = _pactosHE().filter(p => _phEstado(p) === 'por_vencer' && Math.round((new Date(p.hasta + 'T12:00:00') - new Date(hoyISO() + 'T12:00:00')) / 864e5) <= 7); }catch(e){ pv = []; }
+    if(pv.length){
+      alertas.push(_alerta('importante', 'Bonos y Horas Extras', `pacto_he_vence_${pv.map(p => p.id).join('_').slice(0, 60)}`,
+        `Pactos de horas extras por vencer (${pv.length})`,
+        pv.slice(0, 5).map(p => `${(trabajadores.find(t => t.rut === p.trabajador_rut)?.nombre || p.trabajador_rut).split(' ').slice(0, 2).join(' ')} ${fmtFecha(p.hasta).slice(0, 5)}`).join(', ') + (pv.length > 5 ? ` y ${pv.length - 5} más` : '') + '. Si siguen las horas extra, renuévalos por escrito.',
+        [{ texto:'Renovar', icono:'ti-refresh', fn: irPactos('por_vencer') }]));
+    }
+  }
+
   // ✅ dic 2026 — vencimientos agrupados por fecha: 3 días antes en amarillo,
   // 1 día antes o el mismo día en rojo (el id cambia de nivel: si se marcó
   // leída en amarillo, vuelve a aparecer en rojo).

@@ -1400,6 +1400,7 @@
         <div class="tabs">
           <button id="tab-gl-haberes" class="tab activo" onclick="switchTabBonos('gl-haberes')">💰 Bonificaciones</button>
           <button id="tab-gl-jornada" class="tab" onclick="switchTabBonos('gl-jornada')">⏱️ Horas Extras</button>
+          <button id="tab-gl-pactos" class="tab" onclick="switchTabBonos('gl-pactos')">📝 Pactos de horas extras</button>
         </div>
 
         <div class="aus-barra">
@@ -1447,6 +1448,26 @@
               <table class="tabla tabla-trab">
                 <thead><tr><th>Trabajador</th><th>Fecha</th><th style="text-align:center;">Horas</th><th style="text-align:center;">Recargo</th><th style="text-align:right;">Monto</th><th>Origen</th><th>Observación</th><th></th></tr></thead>
                 <tbody id="tbody-jornada"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div id="panel-gl-pactos" style="display:none;">
+          <div class="card">
+            <div class="tf-rut" style="margin-bottom:10px;font-size:13.5px;">Las horas extra se pactan por escrito, solo para necesidades temporales, por hasta 3 meses renovables (Art. 32). Máximo 2 horas por día (Art. 31).</div>
+            <div class="tf-filtros">
+              <div class="tf-buscar"><i class="ti ti-search"></i><input type="text" class="f-input" id="pac-buscar" placeholder="Busca por nombre o RUT (con o sin puntos y guion)…" oninput="renderPactosHE()" autocomplete="off"></div>
+              <div class="tf-fila">
+                <label class="tf-chip">Empresa: <select id="pac-empresa" onchange="_renderBonos()"></select></label>
+                <label class="tf-chip">Estado: <select id="pac-estado" onchange="renderPactosHE()"><option value="">Todos</option><option value="vigente">Vigentes</option><option value="por_vencer">Por vencer</option><option value="vencido">Vencidos</option><option value="sin">Sin pacto</option></select></label>
+                <button type="button" class="ce-limpiar tf-limpiar" onclick="limpiarFiltrosBonos()">Limpiar filtros</button>
+              </div>
+            </div>
+            <div class="tf-seleccion" id="pac-aviso-tarjeta" style="display:none;"></div>
+            <div class="tabla-wrap">
+              <table class="tabla tabla-trab">
+                <thead><tr><th>Trabajador</th><th>Desde</th><th>Hasta</th><th>Motivo</th><th>Estado</th><th></th></tr></thead>
+                <tbody id="tbody-pactos"></tbody>
               </table>
             </div>
           </div>
@@ -2642,10 +2663,10 @@
   <script src="js/registro-personal.js?v=e259d789"></script>
   <script src="js/fichas-envio.js?v=1e61606f"></script>
   <script src="js/fichas-recibidas.js?v=b422e0d7"></script>
-  <script src="js/trabajadores.js?v=86036e62"></script>
+  <script src="js/trabajadores.js?v=4a74058c"></script>
   <script src="js/vendor/qrcode.js?v=6e6189e2"></script>
   <script src="js/qr.js?v=82004eb9"></script>
-  <script src="js/contratos.js?v=341be528"></script>
+  <script src="js/contratos.js?v=13863ef6"></script>
   <script src="js/anexos.js?v=86a648cd"></script>
   <script src="js/asistencia.js?v=75a60eb9"></script>
   <script src="js/planilla-asistencia.js?v=573fd7e5"></script>
@@ -2657,15 +2678,15 @@
   <script src="js/lre.js?v=bfb91957"></script>
   <script src="js/indicadores.js?v=f1918a81"></script>
   <script src="js/gestion-laboral.js?v=c8b967c6"></script>
-  <script src="js/bonos.js?v=2046760e"></script>
+  <script src="js/bonos.js?v=c4ec4257"></script>
   <script src="js/descuentos.js?v=341a55a8"></script>
   <script src="js/previred.js?v=000ed9ff"></script>
   <script src="js/centralizacion.js?v=fcf7cafc"></script>
   <script src="js/vacaciones.js?v=c30c7aae"></script>
   <script src="js/finiquitos.js?v=3d9ee3d0"></script>
-  <script src="js/alertas.js?v=31b927f8"></script>
+  <script src="js/alertas.js?v=f6403f91"></script>
   <script src="js/exportar.js?v=36eb3fcb"></script>
-  <script src="js/ayuda.js?v=cee77059"></script>
+  <script src="js/ayuda.js?v=7fb28cfa"></script>
   <script src="js/init.js?v=80c2a00b"></script>
   <script>
     // Inicializar módulo de ayuda una vez el DOM está listo
