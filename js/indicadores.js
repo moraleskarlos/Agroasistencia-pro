@@ -11,16 +11,12 @@
    explícita (no un query por prefijo "panel-rem-") porque ese prefijo
    ahora también lo comparten Libro/Centralización/Finiquitos/Remuneraciones
    — que ya viven en páginas separadas y no deben verse afectados. */
+/* ✅ dic 2026 — ya no hay pestañas: Indicadores y PreviRed son páginas
+   propias. Se deja la función para enlaces antiguos. */
 function switchTabPrevision(tab){
-  ['rem-indicadores','rem-previred'].forEach(id => {
-    const btn   = document.getElementById('tab-' + id);
-    const panel = document.getElementById('panel-' + id);
-    const activo = id === tab;
-    if(btn){
-      btn.classList.toggle('activo', activo);
-    }
-    if(panel) panel.style.display = activo ? 'block' : 'none';
-  });
+  const destino = tab === 'rem-previred' ? 'previred' : 'indicadores';
+  const actual = document.querySelector('.pagina.activa')?.id;
+  if(actual !== 'p-' + destino) irA(destino);
 }
 
 /* ── CONSTANTES ─────────────────────────────────────────── */
@@ -92,7 +88,7 @@ function verificarAlertaIndicadores(){
             Es el mes a liquidar — sin estos valores no se pueden calcular sus liquidaciones.
           </div>
         </div>
-        <button onclick="irA('prevision',null)" class="btn btn-secondary btn-sm" style="flex-shrink:0;">
+        <button onclick="irA('indicadores',null)" class="btn btn-secondary btn-sm" style="flex-shrink:0;">
           <i class="ti ti-arrow-right"></i> Ir ahora
         </button>`;
       elDash.className = 'aviso-alerta';
@@ -187,7 +183,6 @@ function parsearDecimal(str){
 /* ── INIT DEL MÓDULO ────────────────────────────────────── */
 function initIndicadores(){
   cargarIndicadores();
-  switchTabPrevision('rem-indicadores');
   verificarAlertaIndicadores();
 
   // Período por defecto: el mes a liquidar (I1)
@@ -195,7 +190,6 @@ function initIndicadores(){
   if(sel && !sel.value) sel.value = getPeriodoCerrado();
 
   renderListaIndicadores();
-  renderFeriados(); // ✅ Paso 2b
   const periodo = document.getElementById('ind-periodo-selector')?.value || getPeriodoCerrado();
   renderDetalleIndicador(periodo);
 
@@ -739,6 +733,28 @@ const FERIADOS_PRECARGA = {
     ['2026-12-08','Inmaculada Concepción'],
     ['2026-12-25','Navidad'],
   ],
+  // ✅ dic 2026 — verificado con varias fuentes (17 feriados; San Pedro y
+  // San Pablo se traslada al lunes 28-06, Encuentro de Dos Mundos al lunes
+  // 11-10, feriado adicional de Fiestas Patrias el viernes 17-09).
+  '2027': [
+    ['2027-01-01','Año Nuevo'],
+    ['2027-03-26','Viernes Santo'],
+    ['2027-03-27','Sábado Santo'],
+    ['2027-05-01','Día Nacional del Trabajo'],
+    ['2027-05-21','Día de las Glorias Navales'],
+    ['2027-06-21','Día Nacional de los Pueblos Indígenas'],
+    ['2027-06-28','San Pedro y San Pablo'],
+    ['2027-07-16','Día de la Virgen del Carmen'],
+    ['2027-08-15','Asunción de la Virgen'],
+    ['2027-09-17','Feriado adicional de Fiestas Patrias'],
+    ['2027-09-18','Independencia Nacional'],
+    ['2027-09-19','Día de las Glorias del Ejército'],
+    ['2027-10-11','Encuentro de Dos Mundos'],
+    ['2027-10-31','Día de las Iglesias Evangélicas y Protestantes'],
+    ['2027-11-01','Día de Todos los Santos'],
+    ['2027-12-08','Inmaculada Concepción'],
+    ['2027-12-25','Navidad'],
+  ],
 };
 
 function cargarFeriados(){
@@ -783,7 +799,7 @@ function _nombreDiaFeriado(fechaISO){
 
 /* Desde una alerta: abre Previsión con el año pedido y baja a Feriados. */
 function irAFeriados(anio){
-  irA('prevision');
+  irA('feriados');
   setTimeout(() => {
     const sel = document.getElementById('fer-anio');
     if(sel && anio){

@@ -131,7 +131,7 @@ function calcularLiquidacion(vars, periodo){
 
   // ✅ L1 (auditoría Libro, 23-11-2026) — Seguro de accidentes del
   // trabajo (Ley 16.744): tasa de la Mutual/ISL configurada por empresa
-  // en Previsión (la misma que usa el archivo PreviRed, campo 97, sobre
+  // en PreviRed (la misma que usa el archivo PreviRed, campo 97, sobre
   // la base imponible). Sin tasa configurada se usa la cotización básica
   // 0,93% y se marca para revisar.
   const mut = _tasaMutualEmpresa(vars.empresa_propia_id);
@@ -323,7 +323,7 @@ function _normalizarAfpKey(afp){
 
 
 /* ✅ L1 — Tasa de cotización de accidentes del trabajo (Mutual / ISL)
-   de la empresa empleadora, desde la configuración de Previsión. */
+   de la empresa empleadora, desde la configuración de PreviRed. */
 const TASA_MUTUAL_BASICA = 0.93;
 function _tasaMutualEmpresa(empresaId){
   let cfg = (typeof previred_cfg !== 'undefined' && previred_cfg && Object.keys(previred_cfg).length) ? previred_cfg : null;

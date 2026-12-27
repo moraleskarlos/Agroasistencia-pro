@@ -171,7 +171,7 @@ function _renderLibroCompacto(lista, periodo, filaLRE){
     <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--borde);font-size:13.5px;display:flex;gap:18px;flex-wrap:wrap;align-items:center;">
       <span style="font-weight:700;color:var(--texto3);">Cargo empleador:</span>
       <span>AFP empleador <strong>${fmtM(emp.afp)}</strong></span><span>SIS <strong>${fmtM(emp.sis)}</strong></span><span>Cesantía <strong>${fmtM(emp.afc)}</strong></span>
-      <span>Reforma de pensiones <strong>${fmtM(emp.ref)}</strong></span><span>Mutual <strong>${fmtM(emp.mut)}</strong>${sinTasaMutual ? ' <span style="color:#b45309;" title="Configura la tasa de tu Mutual en Previsión">(tasa básica 0,93%)</span>' : ''}</span>
+      <span>Reforma de pensiones <strong>${fmtM(emp.ref)}</strong></span><span>Mutual <strong>${fmtM(emp.mut)}</strong>${sinTasaMutual ? ' <span style="color:#b45309;" title="Configura la tasa de tu Mutual en PreviRed">(tasa básica 0,93%)</span>' : ''}</span>
       <span style="background:#f1f2f4;border:1px solid #c9ced4;padding:3px 10px;border-radius:6px;font-weight:700;">Costo total empresa: ${fmtM(emp.costo)}</span>
     </div>
     <div style="font-size:12.5px;color:var(--texto3);margin-top:6px;">Haz clic en un trabajador para ver el desglose completo. El Excel y la impresión traen todas las columnas.</div>`;
@@ -415,7 +415,7 @@ function _renderLibroDT(lista, periodo, opciones = {}){
         <span>SIS: <strong>${fmtM(tot.sis)}</strong></span>
         <span>AFC empleador: <strong>${fmtM(tot.afc_emp)}</strong></span>
         <span>Reforma de pensiones: <strong>${fmtM(tot.reforma)}</strong></span>
-        <span>Mutual / ISL: <strong>${fmtM(tot.mutual)}</strong>${sinTasaMutual2 && !opciones.imprimir ? ' <span style="color:#b45309;" title="Configura la tasa de tu Mutual en Previsión → Configuración de la empresa">(tasa básica 0,93% — configúrala en Previsión)</span>' : ''}</span>
+        <span>Mutual / ISL: <strong>${fmtM(tot.mutual)}</strong>${sinTasaMutual2 && !opciones.imprimir ? ' <span style="color:#b45309;" title="Configura la tasa de tu Mutual en PreviRed → Configuración de la empresa">(tasa básica 0,93% — configúrala en PreviRed)</span>' : ''}</span>
         <span style="background:#f1f2f4;color:#111;border:1px solid #c9ced4;padding:4px 12px;border-radius:6px;font-weight:700;">
           Costo total empresa: ${fmtM(tot.costo_empresa)}
         </span>

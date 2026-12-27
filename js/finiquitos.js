@@ -124,7 +124,7 @@ function _finInfoCorte(){
     const plazo = _sumarDiasHabiles177(fecha, 10);
     lin.push(`Plazo para el finiquito y su pago: <strong>hasta el ${fmtFecha(plazo)}</strong> (10 días hábiles, lunes a sábado)`);
     if(typeof tieneFeriadosCargados === 'function' && plazo.slice(0,4) !== fecha.slice(0,4) && !tieneFeriadosCargados(+plazo.slice(0,4)))
-      lin.push(`<span style="color:var(--t-aviso);">⚠️ No hay feriados cargados para ${plazo.slice(0,4)}: el plazo podría estar corrido (por ejemplo, el 1 de enero). Cárgalos en Previsión → Feriados.</span>`);
+      lin.push(`<span style="color:var(--t-aviso);">⚠️ No hay feriados cargados para ${plazo.slice(0,4)}: el plazo podría estar corrido (por ejemplo, el 1 de enero). Cárgalos en el menú Feriados.</span>`);
     if((CAUSALES_FINIQUITO[causal] || {}).carta) lin.push(`Carta de aviso: entregar <strong>hasta el ${fmtFecha(_sumarDiasHabiles177(fecha, causal === 'caso_fortuito' ? 6 : 3))}</strong> y enviar copia a la Inspección del Trabajo`);
     const elFF = document.getElementById('fin-firma-fecha');
     if(elFF && (!elFF.value || elFF.dataset.auto === '1')){ elFF.value = plazo; elFF.dataset.auto = '1'; }

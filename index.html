@@ -7,7 +7,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="console.warn('Supabase CDN no disponible')"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" onerror="console.warn('XLSX CDN no disponible'); window.XLSX={utils:{json_to_sheet:()=>({}),book_new:()=>({}),book_append_sheet:()=>{},sheet_to_json:()=>[]},read:()=>({}),writeFile:()=>{}};"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css" onerror="console.warn('Tabler icons no disponible')">
-  <link rel="stylesheet" href="css/estilos.css?v=00345026">
+  <link rel="stylesheet" href="css/estilos.css?v=69c409ae">
 </head>
 <body>
 <div class="app">
@@ -41,13 +41,15 @@
       <button class="sb-item" onclick="irA('bonos',this)"><i class="ti ti-cash"></i><span>Bonos y Horas Extras</span></button>
       <button class="sb-item" onclick="irA('descuentos',this)"><i class="ti ti-minus"></i><span>Descuentos</span></button>
       <div class="sb-section">Remuneraciones</div>
+      <button class="sb-item" onclick="irA('indicadores',this)"><i class="ti ti-chart-line"></i><span>Indicadores del mes</span></button>
       <button class="sb-item" onclick="irA('remuneraciones',this)"><i class="ti ti-calculator"></i><span>Remuneraciones</span></button>
       <button class="sb-item" onclick="irA('libro',this)"><i class="ti ti-book"></i><span>Libro de Remuneraciones</span></button>
-      <button class="sb-item" onclick="irA('prevision',this)"><i class="ti ti-building-bank"></i><span>Previsión</span></button>
+      <button class="sb-item" onclick="irA('previred',this)"><i class="ti ti-building-bank"></i><span>PreviRed</span></button>
       <button class="sb-item" onclick="irA('centralizacion',this)"><i class="ti ti-report-money"></i><span>Centralización</span></button>
       <div class="sb-section">Término de Relación</div>
       <button class="sb-item" onclick="irA('finiquitos',this)"><i class="ti ti-file-x"></i><span>Finiquitos</span></button>
       <div class="sb-section">Sistema</div>
+      <button class="sb-item" onclick="irA('feriados',this)"><i class="ti ti-calendar-event"></i><span>Feriados</span></button>
       <button class="sb-item" onclick="irA('config',this)"><i class="ti ti-settings"></i><span>Seguridad</span></button>
     </nav>
     <div class="sb-footer">
@@ -1683,24 +1685,15 @@
       </div><!-- /p-libro -->
 
       <!-- PREVISIÓN -->
-      <div id="p-prevision" class="pagina">
+      <!-- Dic 2026 — "Previsión" se separó en 3 páginas: Indicadores del mes,
+           PreviRed y Feriados (cada una con su propio lugar en el menú). -->
+      <div id="p-indicadores" class="pagina">
         <div class="sec-header">
           <div>
-            <div class="sec-title">Previsión</div>
-            <div class="sec-sub">Indicadores previsionales y documentos Previred</div>
+            <div class="sec-title">Indicadores del mes</div>
+            <div class="sec-sub">UF, UTM, sueldo mínimo, topes y tasas que se usan para liquidar</div>
           </div>
         </div>
-
-        <!-- Tabs internos: Indicadores y Previred comparten página porque
-             ambos son "valores/documentos previsionales del período" —
-             el usuario los busca juntos, pero son pantallas distintas. -->
-        <div class="tabs">
-          <button id="tab-rem-indicadores" class="tab activo" onclick="switchTabPrevision('rem-indicadores')">
-            📊 Indicadores Previsionales</button>
-          <button id="tab-rem-previred" class="tab" onclick="switchTabPrevision('rem-previred')">
-            🏛️ Previred</button>
-        </div>
-
         <div id="panel-rem-indicadores">
 
           <!-- Alerta de período pendiente -->
@@ -1791,6 +1784,50 @@
             </div>
           </div>
 
+        </div>
+      </div><!-- /p-indicadores -->
+
+      <div id="p-previred" class="pagina">
+        <div class="sec-header">
+          <div>
+            <div class="sec-title">PreviRed</div>
+            <div class="sec-sub">Archivo de cotizaciones del mes para pagar en PreviRed</div>
+          </div>
+        </div>
+        <div id="panel-rem-previred">
+          <!-- Encabezado con el mismo estilo que Indicadores (rediseño 23-11-2026) -->
+          <!-- Dic 2026 — opción B: mes con flechas, empresa obligatoria y tarjetas -->
+          <div class="aus-barra">
+            <div class="plan-mes">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="moverMesPrevired(-1)" aria-label="Mes anterior">‹</button>
+              <b id="prev-mes-label">—</b>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="moverMesPrevired(1)" aria-label="Mes siguiente">›</button>
+              <input type="month" id="prev-periodo-selector" style="display:none;" onchange="renderPrevired()">
+              <select id="prev-empresa-selector" onchange="renderPrevired()" style="margin-left:10px;padding:7px 10px;font-size:14.5px;max-width:360px;" aria-label="Empresa empleadora"></select>
+            </div>
+            <a href="https://www.previred.com" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="text-decoration:none;"><i class="ti ti-external-link"></i> Ir a Previred</a>
+          </div>
+          <div class="kpi-grid" id="prev-kpis-wrap"></div>
+          <div style="display:flex;gap:8px;align-items:flex-start;margin:0 0 14px;font-size:13.5px;color:var(--texto2);line-height:1.6;">
+            <i class="ti ti-info-circle" style="font-size:15px;flex-shrink:0;margin-top:2px;color:var(--t-acento);"></i>
+            <div>El archivo se arma con las <strong>liquidaciones generadas</strong> del período. Las cotizaciones se pagan hasta el día 13 del mes siguiente (o el día 10 si pagas en papel).</div>
+          </div>
+          <div id="prev-contenido">
+            <div class="card" style="text-align:center;padding:40px;color:var(--texto3);">
+              Selecciona empresa y período
+            </div>
+          </div>
+        </div>
+      </div><!-- /p-previred -->
+
+      <div id="p-feriados" class="pagina">
+        <div class="sec-header">
+          <div>
+            <div class="sec-title">Feriados</div>
+            <div class="sec-sub">Feriados legales: los usan Asistencia, Vacaciones, Horas Extras y Finiquitos</div>
+          </div>
+        </div>
+        <div id="panel-feriados">
           <!-- ✅ Paso 2b — Feriados legales (editable por año) -->
           <div class="card" style="margin-top:14px;">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:10px;">
@@ -1823,46 +1860,8 @@
           </div>
 
         </div>
+      </div><!-- /p-feriados -->
 
-        <div id="panel-rem-previred" style="display:none;">
-          <!-- Encabezado con el mismo estilo que Indicadores (rediseño 23-11-2026) -->
-          <div class="card" style="margin-bottom:14px;">
-            <div class="card-title card-title-oscuro"><i class="ti ti-file-type-txt"></i> Archivo de cotizaciones Previred</div>
-            <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:16px;">
-              <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
-                <div class="form-group" style="margin:0;min-width:190px;">
-                  <label>Período a pagar</label>
-                  <input type="month" id="prev-periodo-selector" onchange="renderPrevired()">
-                </div>
-                <div class="form-group" style="margin:0;min-width:240px;">
-                  <label>Empresa empleadora</label>
-                  <select id="prev-empresa-selector" onchange="renderPrevired()">
-                    <option value="">— Selecciona empresa propia —</option>
-                  </select>
-                </div>
-                <button class="btn btn-secondary" onclick="renderPrevired()">
-                  <i class="ti ti-refresh"></i> Actualizar
-                </button>
-              </div>
-              <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
-                <span style="font-size:13px;font-weight:700;color:var(--texto3);">Portal de pago</span>
-                <a href="https://www.previred.com" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="text-decoration:none;">
-                  <i class="ti ti-external-link"></i> Previred
-                </a>
-              </div>
-            </div>
-            <div style="display:flex;gap:8px;align-items:flex-start;margin-top:14px;padding-top:12px;border-top:1px solid var(--borde);font-size:13.5px;color:var(--texto2);line-height:1.6;">
-              <i class="ti ti-info-circle" style="font-size:15px;flex-shrink:0;margin-top:2px;color:var(--t-acento);"></i>
-              <div>El archivo se arma con las <strong>liquidaciones generadas</strong> del período. Las cotizaciones se pagan hasta el día 13 del mes siguiente (o el día 10 si pagas en papel).</div>
-            </div>
-          </div>
-          <div id="prev-contenido">
-            <div class="card" style="text-align:center;padding:40px;color:var(--texto3);">
-              Selecciona empresa y período
-            </div>
-          </div>
-        </div>
-      </div><!-- /p-prevision -->
 
       <!-- CENTRALIZACIÓN -->
       <div id="p-centralizacion" class="pagina">
@@ -2636,7 +2635,7 @@
 
   <!-- ══ MÓDULOS JS ══ -->
   <script src="js/datos.js?v=d9bc851f"></script>
-  <script src="js/core.js?v=b90307dc"></script>
+  <script src="js/core.js?v=9e101a7b"></script>
   <script src="js/auth.js?v=eaac7634"></script>
   <script src="js/empresas.js?v=6cdec966"></script>
   <script src="js/registro-personal.js?v=6bb2dd3e"></script>
@@ -2651,21 +2650,21 @@
   <script src="js/planilla-asistencia.js?v=573fd7e5"></script>
   <script src="js/configuracion.js?v=a0a358f6"></script>
   <script src="js/variables.js?v=c64a38c9"></script>
-  <script src="js/calculo.js?v=1a2db843"></script>
-  <script src="js/liquidaciones.js?v=2c262a2c"></script>
-  <script src="js/libro.js?v=5340ab51"></script>
+  <script src="js/calculo.js?v=2bf8c3c4"></script>
+  <script src="js/liquidaciones.js?v=96f5605a"></script>
+  <script src="js/libro.js?v=54b2741d"></script>
   <script src="js/lre.js?v=bfb91957"></script>
-  <script src="js/indicadores.js?v=6f14477c"></script>
+  <script src="js/indicadores.js?v=f1918a81"></script>
   <script src="js/gestion-laboral.js?v=4adb557b"></script>
   <script src="js/bonos.js?v=9d8dbbd1"></script>
   <script src="js/descuentos.js?v=341a55a8"></script>
-  <script src="js/previred.js?v=bb07c35e"></script>
+  <script src="js/previred.js?v=6f1fd2f4"></script>
   <script src="js/centralizacion.js?v=a00ab4f2"></script>
   <script src="js/vacaciones.js?v=c30c7aae"></script>
-  <script src="js/finiquitos.js?v=fd41e69b"></script>
-  <script src="js/alertas.js?v=ddf2350b"></script>
+  <script src="js/finiquitos.js?v=8421ef2c"></script>
+  <script src="js/alertas.js?v=34000c12"></script>
   <script src="js/exportar.js?v=5d503aa5"></script>
-  <script src="js/ayuda.js?v=bc535eae"></script>
+  <script src="js/ayuda.js?v=84e5def7"></script>
   <script src="js/init.js?v=80c2a00b"></script>
   <script>
     // Inicializar módulo de ayuda una vez el DOM está listo

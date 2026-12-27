@@ -408,7 +408,7 @@ function renderReporteLiquidaciones(){
 
   const ind = getIndicadoresPorPeriodo(periodo);
   if(!ind){
-    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:28px;color:var(--texto3);">⚠️ No hay indicadores previsionales para ${getNombreMes(periodo)} — regístralos primero en Previsión</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:28px;color:var(--texto3);">⚠️ No hay indicadores previsionales para ${getNombreMes(periodo)} — regístralos primero en Indicadores del mes</td></tr>`;
     return;
   }
 

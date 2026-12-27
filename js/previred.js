@@ -25,7 +25,6 @@ function initPrevired(){
   cargarLiquidaciones();
   cargarIndicadores();
   cargarPreviredCfg();
-  switchTabPrevision('rem-previred');
 
   const hoy    = new Date();
   const mesAnt = new Date(hoy.getFullYear(), hoy.getMonth()-1, 1);
@@ -39,12 +38,41 @@ function initPrevired(){
 }
 
 function _poblarFiltroEmpresaPrevired(){
+  // ✅ dic 2026 — empresa obligatoria (la primera por defecto)
   const sel = document.getElementById('prev-empresa-selector');
   if(!sel) return;
   const val = sel.value;
-  sel.innerHTML = '<option value="">— Selecciona empresa propia —</option>'
-    + (empresas_propias||[]).map(e => `<option value="${e.id}">${e.nombre||e.razon_social}</option>`).join('');
-  if(val) sel.value = val;
+  const emps = empresas_propias || [];
+  sel.innerHTML = emps.length
+    ? emps.map(e => `<option value="${e.id}">${e.razon_social || e.nombre}${e.rut ? ' · ' + e.rut : ''}</option>`).join('')
+    : '<option value="">Sin empresas registradas</option>';
+  if(val && emps.some(e => e.id === val)) sel.value = val;
+  else if(emps.length) sel.value = emps[0].id;
+}
+
+function moverMesPrevired(n){
+  const el = document.getElementById('prev-periodo-selector');
+  const [y, m] = (el.value || hoyISO().slice(0,7)).split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  el.value = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+  renderPrevired();
+}
+
+/* Tarjetas: trabajadores, cotizaciones, aportes y total a pagar */
+function _renderKPIsPrevired(lista, periodo){
+  const el = document.getElementById('prev-kpis-wrap');
+  if(!el) return;
+  const fmtM = v => '$' + Math.round(v || 0).toLocaleString('es-CL');
+  const liqs = lista.map(x => x.liq);
+  const trab = liqs.reduce((s, l) => s + (l.total_prev_trab || 0), 0);
+  const emp  = liqs.reduce((s, l) => s + (typeof _aportePatronal === 'function' ? _aportePatronal(l) : 0), 0);
+  const [y, m] = (periodo || '').split('-').map(Number);
+  const vence = y ? new Date(y, m, 13).toLocaleDateString('es-CL', { day:'numeric', month:'long' }) : '—';
+  const k = (l, v, sub, c) => `<div class="kpi"><div class="kpi-label">${l}</div><div class="kpi-value" style="color:${c};font-size:22px;">${v}</div><div class="kpi-sub">${sub}</div></div>`;
+  el.innerHTML = k('Trabajadores', lista.length, 'con liquidación generada', 'var(--t-acento)')
+    + k('Cotizaciones trabajadores', fmtM(trab), 'AFP, salud y cesantía', 'var(--t-acento)')
+    + k('Aportes empleador', fmtM(emp), 'SIS, cesantía, reforma y Mutual', 'var(--t-acento)')
+    + k('Total a pagar', fmtM(trab + emp), `vence el ${vence}`, 'var(--t-exito)');
 }
 
 /* ── OBTENER LIQUIDACIONES + TRABAJADOR DE LA EMPRESA PROPIA SELECCIONADA ── */
@@ -64,6 +92,13 @@ function _getLiqConTrabajadorPrevired(periodo, empresaId){
 
 /* ── RENDER PRINCIPAL ───────────────────────────────────── */
 function renderPrevired(){
+  _poblarFiltroEmpresaPrevired();
+  const _elP = document.getElementById('prev-periodo-selector');
+  if(_elP && !_elP.value){ const h = new Date(); const a = new Date(h.getFullYear(), h.getMonth() - 1, 1); _elP.value = `${a.getFullYear()}-${String(a.getMonth() + 1).padStart(2, '0')}`; }
+  const _per = _elP?.value || '';
+  const _lbl = document.getElementById('prev-mes-label');
+  if(_lbl && _per){ const [yy, mm] = _per.split('-').map(Number); _lbl.textContent = _capitalizar(new Date(yy, mm - 1, 1).toLocaleDateString('es-CL', { month:'long', year:'numeric' })); }
+  _renderKPIsPrevired(_per && document.getElementById('prev-empresa-selector')?.value ? _getLiqConTrabajadorPrevired(_per, document.getElementById('prev-empresa-selector').value) : [], _per);
   const periodo   = document.getElementById('prev-periodo-selector')?.value || '';
   const empresaId = document.getElementById('prev-empresa-selector')?.value || '';
   const cont      = document.getElementById('prev-contenido');
@@ -598,7 +633,7 @@ function exportarPreviredTXT(){
   const a    = document.createElement('a');
   const rutEmpresa = (ep?.rut||'empresa').replace(/[.\-]/g,'');
   a.href = url;
-  a.download = `previred_${rutEmpresa}_${periodo}.txt`;
+  a.download = `previred_${periodo}_${nombreArchivoEmpresa(empresaId)}.txt`;  // ✅ dic 2026 — nombre con empresa
   document.body.appendChild(a); a.click(); a.remove();
   URL.revokeObjectURL(url);
 
@@ -657,6 +692,6 @@ function exportarPreviredExcel(){
   ws['!cols'] = Object.keys(rows[0]).map(k => ({ wch: Math.min(Math.max(k.length+2, 10), 26) }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Previred detallado');
-  XLSX.writeFile(wb, `Previred_Detallado_${(ep?.rut||'empresa').replace(/[.\-]/g,'')}_${periodo}.xlsx`);
+  XLSX.writeFile(wb, `Previred_Detallado_${periodo}_${nombreArchivoEmpresa(empresaId)}.xlsx`);
   toast('⬇️ Excel detallado exportado', 'exito');
 }

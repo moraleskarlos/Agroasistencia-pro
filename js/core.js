@@ -136,6 +136,8 @@ function irA(idPagina, botonEl) {
     pag.style.display = 'none';
   });
 
+  // ✅ dic 2026 — "Previsión" se separó en Indicadores del mes, PreviRed y Feriados
+  if(idPagina === 'prevision' || idPagina === 'p-prevision'){ idPagina = 'indicadores'; botonEl = null; }
   let idDestino = idPagina.startsWith('p-') ? idPagina : 'p-' + idPagina;
   const paginaActiva = document.getElementById(idDestino);
   
@@ -169,7 +171,9 @@ function irA(idPagina, botonEl) {
       if(idPagina === 'descuentos' || idPagina === 'p-descuentos'){ initDescuentos(); }
       if(idPagina === 'remuneraciones'  || idPagina === 'p-remuneraciones'){  initLiquidaciones(); }
       if(idPagina === 'libro'           || idPagina === 'p-libro'){           initLibro(); }
-      if(idPagina === 'prevision'       || idPagina === 'p-prevision'){       initIndicadores(); initPrevired(); switchTabPrevision('rem-indicadores'); }
+      if(idPagina === 'indicadores'     || idPagina === 'p-indicadores'){     initIndicadores(); }
+      if(idPagina === 'previred'        || idPagina === 'p-previred'){        initPrevired(); }
+      if(idPagina === 'feriados'        || idPagina === 'p-feriados'){        cargarFeriados(); renderFeriados(); }
       if(idPagina === 'centralizacion'  || idPagina === 'p-centralizacion'){  initCentralizacion(); }
       if(idPagina === 'finiquitos'      || idPagina === 'p-finiquitos'){      initFiniquitos(); }
       if(idPagina === 'trabajadores' || idPagina === 'p-trabajadores'){ poblarSelects(); poblarSelectsEmpresaPropia(); cargarTrabajadores(); actualizarBadgeExtranjeros(trabajadores.filter(t=>esNacionalidadExtranjera(t.nacionalidad)&&t.estado==='activo')); }

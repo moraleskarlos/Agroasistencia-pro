@@ -570,7 +570,7 @@ button.kpi-filtro.on{border-color:var(--t-acento);box-shadow:inset 0 0 0 2px var
 /* Descuentos (rediseño dic 2026) */
 #descuentos-kpis-wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))} #descuentos-kpis-wrap .kpi{min-width:0;max-width:none}
 #fin-kpis-wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))} #fin-kpis-wrap .kpi{min-width:0;max-width:none}
-#libro-kpis-wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))} #libro-kpis-wrap .kpi{min-width:0;max-width:none}
+#prev-kpis-wrap,#libro-kpis-wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))} #prev-kpis-wrap .kpi,#libro-kpis-wrap .kpi{min-width:0;max-width:none}
 .libro-fila{cursor:pointer} .libro-fila:hover td{background:var(--t-acento-sua,#eef6f8)}
 .libro-det td{background:#f8fafc;padding:12px 14px}
 .libro-det-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;font-size:13.5px}

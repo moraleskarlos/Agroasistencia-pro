@@ -23,12 +23,12 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "💡",
         "titulo": "Consejo",
-        "contenido": "Empieza el día aquí. Si el aviso de indicadores aparece en ámbar, ingrésalos en Previsión antes de liquidar."
+        "contenido": "Empieza el día aquí. Si el aviso de indicadores aparece en ámbar, ingrésalos en Indicadores del mes antes de liquidar."
       },
       {
         "icono": "🔗",
         "titulo": "Se conecta con",
-        "contenido": "App de asistencia y Asistencia (de ahí salen las marcaciones) · Previsión (indicadores) · Alertas."
+        "contenido": "App de asistencia y Asistencia (de ahí salen las marcaciones) · Indicadores del mes · Alertas."
       }
     ],
     "faq": [
@@ -481,13 +481,13 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "🔗",
         "titulo": "Se conecta con",
-        "contenido": "Previsión (indicadores del mes) · Asistencia y Ausencias · Bonos · Descuentos → Libro de Remuneraciones → Previred y Centralización."
+        "contenido": "Indicadores del mes · Asistencia y Ausencias · Bonos · Descuentos → Libro de Remuneraciones → PreviRed y Centralización."
       }
     ],
     "faq": [
       {
         "p": "¿Por qué no puedo generar?",
-        "r": "Lo más común: faltan los indicadores previsionales del mes (ingrésalos en Previsión) o el trabajador no tiene contrato vigente en ese período."
+        "r": "Lo más común: faltan los indicadores previsionales del mes (ingrésalos en Indicadores del mes) o el trabajador no tiene contrato vigente en ese período."
       },
       {
         "p": "¿Cómo corrijo una liquidación de un mes cerrado?",
@@ -517,7 +517,7 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "🔗",
         "titulo": "Se conecta con",
-        "contenido": "Remuneraciones · Previsión (Previred) · Centralización."
+        "contenido": "Remuneraciones · PreviRed · Centralización."
       }
     ],
     "faq": [
@@ -527,45 +527,47 @@ const AYUDA_CONTENIDO = {
       },
       {
         "p": "¿Qué es la nota de \"tasa básica Mutual\"?",
-        "r": "Que la empresa no tiene configurada su tasa de Mutual o ISL y se usa la básica (0,93%). Configúrala en Previsión. La nota solo se ve en pantalla; no sale impresa."
+        "r": "Que la empresa no tiene configurada su tasa de Mutual o ISL y se usa la básica (0,93%). Configúrala en PreviRed (datos de la empresa). La nota solo se ve en pantalla; no sale impresa."
       }
     ]
   },
 
-  "prevision": {
-    "titulo": "🏛️ Previsión",
+  "indicadores": {
+    "titulo": "📈 Indicadores del mes",
     "secciones": [
-      {
-        "icono": "🎯",
-        "titulo": "Para qué sirve",
-        "contenido": "Mantener los valores que cambian cada mes (UF, UTM, sueldo mínimo, topes y tasas de AFP), los feriados legales y generar el archivo de cotizaciones para Previred."
-      },
-      {
-        "icono": "📋",
-        "titulo": "Paso a paso",
-        "contenido": "<ul><li><strong>Indicadores Previsionales:</strong> elige el período y usa <strong>Ingresar / editar valores</strong>. Cópialos del PDF que Previred publica entre el 1 y el 5 de cada mes. <strong>Copiar mes anterior</strong> ahorra tiempo en lo que no cambió.</li><li><strong>Feriados legales:</strong> revisa que el año esté cargado; sin feriados, un feriado se contaría como falta.</li><li><strong>Previred:</strong> elige el período y la empresa, completa los datos que falten y descarga el archivo para subirlo a Previred.</li></ul>"
-      },
-      {
-        "icono": "💡",
-        "titulo": "Consejo",
-        "contenido": "Ingresa los indicadores apenas Previred los publique: sin ellos no se pueden generar las liquidaciones del mes."
-      },
-      {
-        "icono": "🔗",
-        "titulo": "Se conecta con",
-        "contenido": "Remuneraciones · Libro · Asistencia y Ausencias (feriados)."
-      }
+      { "icono": "🎯", "titulo": "Para qué sirve", "contenido": "Mantener los valores que cambian cada mes (UF, UTM, sueldo mínimo, topes, tasas de AFP, SIS, reforma de pensiones y asignación familiar). Sin ellos no se pueden generar las liquidaciones." },
+      { "icono": "📋", "titulo": "Paso a paso", "contenido": "<ul><li>Elige el período y usa <strong>Ingresar / editar valores</strong>.</li><li>Cópialos del PDF que Previred publica entre el 1 y el 5 de cada mes.</li><li><strong>Copiar mes anterior</strong> ahorra tiempo en lo que no cambió.</li></ul>" },
+      { "icono": "💡", "titulo": "Consejo", "contenido": "Ingrésalos apenas Previred los publique y revisa la UF, el SIS y la asignación familiar contra el PDF." },
+      { "icono": "🔗", "titulo": "Se conecta con", "contenido": "Remuneraciones · Libro · PreviRed · Finiquitos." }
     ],
     "faq": [
-      {
-        "p": "¿Hasta cuándo se pagan las cotizaciones?",
-        "r": "Hasta el día 13 del mes siguiente si se pagan por internet (el 10 si es en papel)."
-      },
-      {
-        "p": "¿El archivo de Previred toma las liquidaciones no generadas?",
-        "r": "No. Solo las liquidaciones generadas del período."
-      }
+      { "p": "¿De dónde saco los valores?", "r": "Del PDF de indicadores previsionales que publica Previred cada mes." }
     ]
+  },
+
+  "previred": {
+    "titulo": "🏛️ PreviRed",
+    "secciones": [
+      { "icono": "🎯", "titulo": "Para qué sirve", "contenido": "Generar el archivo de cotizaciones del mes para subirlo y pagarlo en Previred." },
+      { "icono": "📋", "titulo": "Paso a paso", "contenido": "<ul><li>Elige el período y la empresa.</li><li>Completa los datos de la empresa que falten (Mutual o ISL, CCAF).</li><li>Descarga el archivo y súbelo a Previred.</li></ul>" },
+      { "icono": "💡", "titulo": "Consejo", "contenido": "Genera el archivo después de recalcular las liquidaciones que cambiaron: toma solo las liquidaciones generadas." },
+      { "icono": "🔗", "titulo": "Se conecta con", "contenido": "Remuneraciones · Libro de Remuneraciones · Centralización." }
+    ],
+    "faq": [
+      { "p": "¿Hasta cuándo se pagan las cotizaciones?", "r": "Hasta el día 13 del mes siguiente si se pagan por internet (el 10 si es en papel)." },
+      { "p": "¿El archivo de Previred toma las liquidaciones no generadas?", "r": "No. Solo las liquidaciones generadas del período." }
+    ]
+  },
+
+  "feriados": {
+    "titulo": "📅 Feriados",
+    "secciones": [
+      { "icono": "🎯", "titulo": "Para qué sirve", "contenido": "Mantener los feriados legales de cada año. Un feriado no se cuenta como falta ni como día de vacaciones, y no cuenta como día hábil en los plazos de finiquito." },
+      { "icono": "📋", "titulo": "Paso a paso", "contenido": "<ul><li>Elige el año. Si está vacío, usa <strong>Cargar los feriados nacionales</strong> (2026 y 2027 vienen verificados).</li><li>Agrega a mano los regionales solo si tus faenas están en esa zona.</li></ul>" },
+      { "icono": "💡", "titulo": "Consejo", "contenido": "Carga el año siguiente antes de diciembre: los plazos de finiquito y las vacaciones de fin de año lo necesitan." },
+      { "icono": "🔗", "titulo": "Se conecta con", "contenido": "Asistencia · Ausencias · Vacaciones · Horas Extras · Finiquitos." }
+    ],
+    "faq": []
   },
 
   "centralizacion": {

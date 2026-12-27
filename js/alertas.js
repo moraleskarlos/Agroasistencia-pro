@@ -165,10 +165,10 @@ function calcularAlertas(){
 
   // Indicadores previsionales del período
   if(typeof getIndicadoresPorPeriodo === 'function' && !getIndicadoresPorPeriodo(periodoActual)){
-    alertas.push(_alerta('critico','Previsión','indicadores_faltantes',
+    alertas.push(_alerta('critico','Indicadores del mes','indicadores_faltantes',
       'Indicadores previsionales no cargados',
       `Faltan los indicadores de ${typeof getNombreMes==='function' ? getNombreMes(periodoActual) : periodoActual}`,
-      () => irA('prevision')));
+      () => irA('indicadores')));
   }
 
   // ✅ 20-12-2026 — fichas con apellidos sin confirmar (nombre en un solo
@@ -209,7 +209,7 @@ function calcularAlertas(){
     const anioAct = Number(periodoActual.slice(0,4));
     const aniosRev = periodoActual.slice(5,7) === '12' ? [anioAct, anioAct + 1] : [anioAct];
     aniosRev.filter(a => !tieneFeriadosCargados(a)).forEach(a => {
-      alertas.push(_alerta('importante','Previsión',`feriados_faltantes_${a}`,
+      alertas.push(_alerta('importante','Feriados',`feriados_faltantes_${a}`,
         `Feriados ${a} no cargados`,
         (typeof FERIADOS_PRECARGA !== 'undefined' && FERIADOS_PRECARGA[a])
           ? `Sin ellos, un feriado se cuenta como falta. Entra aquí y presiona "Cargar los feriados nacionales ${a}" (un clic).`
