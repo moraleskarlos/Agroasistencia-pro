@@ -691,7 +691,8 @@ function exportarLibroExcel(){
   ws['!cols'] = Object.keys(rows[0]).map(k => ({ wch: Math.min(Math.max(k.length+2, 10), 22) }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Libro DT');
-  XLSX.writeFile(wb, `Libro_Remuneraciones_${periodo}.xlsx`);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([datosEmpresaExcel(empresa, periodo)]), 'Empresa');
+  XLSX.writeFile(wb, `Libro_Remuneraciones_${periodo}_${nombreArchivoEmpresa(empresa)}.xlsx`);
   toast('⬇️ Libro exportado a Excel','exito');
 }
 
@@ -761,7 +762,10 @@ function exportarResumenExcel(){
   }))), 'Finiquitos');
 
   // Hoja 2: Resumen global
+  const _de = datosEmpresaExcel(document.getElementById('libro-filtro-empresa')?.value || '', periodo);
   const wsRes = XLSX.utils.json_to_sheet([{
+    'Empresa':              _de['Empresa'],
+    'RUT empresa':          _de['RUT empresa'],
     'Período':              periodo,
     'Trabajadores':         lista.length,
     'Total haberes':        lista.reduce((s,l)=>s+(l.total_haberes||0),0),
@@ -775,7 +779,7 @@ function exportarResumenExcel(){
   }]);
   XLSX.utils.book_append_sheet(wb, wsRes, 'Resumen');
 
-  XLSX.writeFile(wb, `Resumen_Contador_${periodo}.xlsx`);
+  XLSX.writeFile(wb, `Resumen_Contador_${periodo}_${nombreArchivoEmpresa(document.getElementById('libro-filtro-empresa')?.value || '')}.xlsx`);
   toast('⬇️ Resumen exportado a Excel','exito');
 }
 

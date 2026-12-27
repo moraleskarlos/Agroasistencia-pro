@@ -616,7 +616,7 @@ function exportarReporteLiquidacionesExcel(){
   for(let r = 1; r <= rows.length; r++) [5,10,11,12,13,14,15,16,17,18,19].forEach(c => { const cell = ws[XLSX.utils.encode_cell({ r, c })]; if(cell && typeof cell.v === 'number') cell.z = fmt; });
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Liquidaciones');
-  XLSX.writeFile(wb, `Liquidaciones_${periodo}.xlsx`);
+  XLSX.writeFile(wb, `Liquidaciones_${periodo}_${nombreArchivoEmpresa(document.getElementById('rep-liq-empresa')?.value || '')}.xlsx`);
 }
 
 /* ── Recalcular SOLO las generadas cuyos datos cambiaron ── */

@@ -779,6 +779,23 @@ function nombreAfp(valor){
   return k ? AFP_NOMBRES[k] : String(valor).trim();
 }
 
+/* ✅ dic 2026 — Parte del nombre de archivo que identifica a la empresa:
+   "Servicios_Agricolas_Valle_Sur_76845210-5". Sin empresa: "todas_las_empresas". */
+function nombreArchivoEmpresa(empId){
+  const e = (typeof empresas_propias !== 'undefined' ? empresas_propias : []).find(x => x.id === empId);
+  if(!e) return 'todas_las_empresas';
+  const nom = String(e.nombre || e.razon_social || 'empresa')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/\b(spa|ltda|limitada|s\.?\s?a\.?|eirl|e\.i\.r\.l\.?)\b\.?/gi, '')
+    .replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'empresa';
+  const rut = String(e.rut || '').replace(/\./g, '');
+  return rut ? `${nom}_${rut}` : nom;
+}
+function datosEmpresaExcel(empId, periodo){
+  const e = (typeof empresas_propias !== 'undefined' ? empresas_propias : []).find(x => x.id === empId) || {};
+  return { 'Empresa': e.razon_social || e.nombre || 'Todas las empresas', 'RUT empresa': e.rut || '', 'Período': periodo };
+}
+
 function migrarIDs(){
   // Asignar id a empresas que no lo tienen (datos legacy)
   let cambios = false;
