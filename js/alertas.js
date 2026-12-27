@@ -23,7 +23,47 @@ function _guardarAlertasLeidas(){
 }
 
 function _alerta(severidad, modulo, id, titulo, detalle, accion){
+  // ✅ dic 2026 — accion puede ser una función (botón "Revisar") o una
+  // lista de botones: [{ texto, icono, fn }]
   return { id, severidad, modulo, titulo, detalle, accion, leida: _alertasLeidas.includes(id) };
+}
+
+/* ✅ dic 2026 — acciones directas desde las alertas de contrato */
+function irAFiniquitarDesdeAlerta(rut, fecha){
+  irA('finiquitos');
+  setTimeout(() => { if(typeof abrirModalFiniquito === 'function') abrirModalFiniquito(rut, fecha || ''); }, 200);
+}
+function irAProrrogaDesdeAlerta(rut){
+  const t = (trabajadores || []).find(x => x.rut === rut);
+  irA('contratos');
+  setTimeout(() => {
+    if(typeof switchTabContratos === 'function') switchTabContratos('anexos');
+    if(typeof cambiarModoAnexo === 'function') cambiarModoAnexo('individual');
+    const emp = document.getElementById('anexo-empresa-propia');
+    if(emp && emp.value && t && emp.value !== t.empresa_propia_id){ emp.value = ''; if(typeof onCambioEmpresaFiltroAnexo === 'function') onCambioEmpresaFiltroAnexo(); }
+    const tipo = document.getElementById('anexo-tipo');
+    if(tipo){ tipo.value = 'prorroga'; if(typeof onCambioTipoAnexo === 'function') onCambioTipoAnexo(); }
+    if(t && typeof _seleccionarTrabajadorAnexoVisual === 'function') _seleccionarTrabajadorAnexoVisual(t.id);
+  }, 200);
+}
+/* Contrato más reciente del trabajador (no el primero que aparezca) */
+function _contratoActualAlerta(t){
+  const lista = (typeof contratos !== 'undefined' ? contratos : [])
+    .filter(c => c.trabajador_rut === t.rut || (c.trabajador_id && _mismoTrabajador(c.trabajador_id, t.id)));
+  return lista.sort((a, b) => String(b.fecha_inicio || '').localeCompare(String(a.fecha_inicio || '')))[0] || null;
+}
+/* Días con marca de asistencia después de una fecha (hasta ayer) */
+function _marcasDespuesDe(rut, fecha){
+  const hoyStr = hoyISO(), dias = [];
+  let f = fecha;
+  for(let i = 0; i < 120; i++){
+    const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + 1);
+    f = d.toISOString().slice(0, 10);
+    if(f > hoyStr) break;
+    const m = (Datos.leer('asistencia_' + f, []) || []);
+    if(m.some(x => x.rut === rut)) dias.push(f);
+  }
+  return dias;
 }
 
 /* ════════════════════════════════════════════════════════
@@ -137,7 +177,7 @@ function calcularAlertas(){
 
   // Contrato: sin contrato / vencido / por vencer
   activos.forEach(t => {
-    const contrato = (typeof contratos !== 'undefined' ? contratos : []).find(c => _mismoTrabajador(c.trabajador_id, t.id));
+    const contrato = _contratoActualAlerta(t);
     if(!contrato){
       alertas.push(_alerta('critico','Contratos',`sin_contrato_${t.rut}`,
         'Sin contrato registrado', `${t.nombre} no tiene contrato registrado en el sistema`,
@@ -150,15 +190,32 @@ function calcularAlertas(){
       // (mismo criterio que _calcularSemaforo en trabajadores.js). Un
       // contrato que vencía "mañana" podía aparecer como "vencido" a
       // partir de las 20:00 hora de Chile en adelante.
-      const dias = Math.floor((new Date(contrato.fecha_termino+'T12:00:00') - hoy) / (1000*60*60*24));
-      if(dias < 0){
-        alertas.push(_alerta('critico','Contratos',`contrato_vencido_${t.rut}`,
-          'Contrato vencido', `El contrato de ${t.nombre} venció hace ${Math.abs(dias)} día(s)`,
-          () => { _rutPrecontratoTemp = t.rut; irA('contratos'); }));
+      const dias = Math.round((new Date(contrato.fecha_termino+'T12:00:00') - new Date(hoyISO()+'T12:00:00')) / (1000*60*60*24)); // ✅ dic 2026 — días enteros de calendario (antes de noche contaba uno de más)
+      // ✅ dic 2026 — si ya tiene finiquito de este contrato, no alerta
+      const finiquitado = (typeof finiquitos_guardados !== 'undefined' ? finiquitos_guardados : [])
+        .some(f => f.rut === t.rut && (f.fecha_termino || '') >= (contrato.fecha_inicio || ''));
+      const fTer = typeof fmtFecha === 'function' ? fmtFecha(contrato.fecha_termino) : contrato.fecha_termino;
+      if(finiquitado){
+        // nada que hacer
+      } else if(dias < 0){
+        const despues = _marcasDespuesDe(t.rut, contrato.fecha_termino);
+        if(despues.length){
+          // Siguió trabajando: por ley el contrato pasó a indefinido (Art. 159 N°4)
+          alertas.push(_alerta('critico','Contratos',`contrato_vencido_trabajando_${t.rut}`,
+            'Sigue trabajando con el contrato vencido',
+            `El contrato de ${t.nombre} venció el ${fTer} y tiene ${despues.length} día(s) con marca después. Por ley (Art. 159 N°4), si sigue trabajando con conocimiento del empleador, el contrato pasa a indefinido. Regularízalo con tu contador.`,
+            [{ texto:'Ver asistencia', icono:'ti-clock', fn: () => irA('asistencia') },
+             { texto:'Contratos', icono:'ti-file-text', fn: () => { _rutPrecontratoTemp = t.rut; irA('contratos'); } }]));
+        } else {
+          alertas.push(_alerta('critico','Contratos',`contrato_vencido_${t.rut}`,
+            'Contrato vencido: falta el finiquito', `El contrato de ${t.nombre} venció hace ${Math.abs(dias)} día(s) (${fTer}) y no tiene finiquito`,
+            [{ texto:'Finiquitar', icono:'ti-file-check', fn: () => irAFiniquitarDesdeAlerta(t.rut) }]));
+        }
       } else if(dias <= 15){
         alertas.push(_alerta('importante','Contratos',`contrato_por_vencer_${t.rut}`,
-          'Contrato vence pronto', `El contrato de ${t.nombre} vence en ${dias} día(s)`,
-          () => { _rutPrecontratoTemp = t.rut; irA('contratos'); }));
+          'Contrato vence pronto', `El contrato de ${t.nombre} vence en ${dias} día(s) (${fTer}). La prórroga se firma antes de esa fecha.`,
+          [{ texto:'Prorrogar (anexo)', icono:'ti-paperclip', fn: () => irAProrrogaDesdeAlerta(t.rut) },
+           { texto:'Finiquitar', icono:'ti-file-check', fn: () => irAFiniquitarDesdeAlerta(t.rut) }]));
       }
     }
   });
@@ -568,7 +625,9 @@ function renderAlertas(){
           <div class="alerta-detalle">${a.detalle}</div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;">
-          <button class="btn btn-primary btn-sm" onclick='_ejecutarAccionAlerta("${a.id}")'><i class="ti ti-arrow-right"></i> Revisar</button>
+          ${Array.isArray(a.accion)
+            ? a.accion.map((b, i) => `<button class="btn ${i === 0 ? 'btn-primary' : 'btn-secondary'} btn-sm" onclick='_ejecutarAccionAlerta("${a.id}", ${i})'><i class="ti ${b.icono || 'ti-arrow-right'}"></i> ${b.texto}</button>`).join('')
+            : `<button class="btn btn-primary btn-sm" onclick='_ejecutarAccionAlerta("${a.id}")'><i class="ti ti-arrow-right"></i> Revisar</button>`}
           ${a.leida
             ? `<button class="btn btn-secondary btn-sm" onclick="marcarAlertaNoLeida('${a.id}')">Marcar como no leído</button>`
             : `<button class="btn btn-secondary btn-sm" onclick="marcarAlertaLeida('${a.id}')">Marcar como leído</button>`}
@@ -577,9 +636,11 @@ function renderAlertas(){
     </div>`).join('');
 }
 
-function _ejecutarAccionAlerta(id){
+function _ejecutarAccionAlerta(id, i){
   const a = _ultimasAlertas.find(x => x.id === id);
-  if(a && typeof a.accion === 'function') a.accion();
+  if(!a) return;
+  if(Array.isArray(a.accion)){ const b = a.accion[i || 0]; if(b && typeof b.fn === 'function') b.fn(); }
+  else if(typeof a.accion === 'function') a.accion();
 }
 
 function marcarAlertaLeida(id){
