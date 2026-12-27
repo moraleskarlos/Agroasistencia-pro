@@ -171,6 +171,7 @@ function _desFechaPropuesta(){
 }
 function abrirModalDescuento(ruts){
   _desSel = new Set(ruts || []);
+  if(typeof _selEnfoque !== 'undefined') _selEnfoque['des-m'] = !!(ruts && ruts.length);
   document.getElementById('bon-modal-titulo').textContent = 'Registrar descuento';
   document.getElementById('bon-modal-cuerpo').innerHTML = `
     <div class="f-group"><label class="form-label">Trabajador * <span class="tf-rut" style="display:inline;" id="des-m-cuenta"></span></label>
@@ -212,13 +213,14 @@ function abrirModalDescuento(ruts){
   document.getElementById('modal-bonos').style.display = 'flex';
   _desModalMeses();
   _desModalCampos();
-  setTimeout(() => document.getElementById('des-m-buscar')?.focus(), 50);
+  if(!_selEnfoque['des-m']) setTimeout(() => document.getElementById('des-m-buscar')?.focus(), 50);
 }
 function _desModalVisibles(){
   const q = _normBusqTrab(document.getElementById('des-m-buscar')?.value || ''), qRut = q.replace(/[.\-\s]/g, '');
   const ruts = new Set(_rutsConContratoEnMes(_desPeriodo(), ''));
-  return (trabajadores || []).filter(t => ruts.has(t.rut)).sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''))
+  const l = (trabajadores || []).filter(t => ruts.has(t.rut)).sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''))
     .filter(t => !q || _normBusqTrab(t.nombre).includes(q) || (/^[0-9k]+$/.test(qRut) && String(t.rut).replace(/[.\-\s]/g, '').toLowerCase().includes(qRut)));
+  return typeof _selVisibles === 'function' ? _selVisibles('des-m', l, _desSel) : l;
 }
 function _desModalLista(){
   const el = document.getElementById('des-m-lista');
@@ -228,6 +230,7 @@ function _desModalLista(){
     : '<div style="color:var(--texto3);padding:8px;">Sin trabajadores con contrato en el mes</div>';
   const c = document.getElementById('des-m-cuenta');
   if(c) c.textContent = `· ${_desSel.size} seleccionado${_desSel.size === 1 ? '' : 's'}`;
+  if(typeof _selAplicarEnfoque === 'function') _selAplicarEnfoque('des-m', _desSel, _desModalLista);
 }
 function _desModalToggle(rut, on){
   const varios = document.getElementById('des-m-tipo')?.value === 'anticipo';

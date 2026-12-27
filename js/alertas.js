@@ -501,7 +501,7 @@ function calcularAlertas(){
       alertas.push(_alerta('critico', 'Bonos y Horas Extras', `he_sin_pacto_${hoyISO().slice(0, 7)}_${sp.length}`,
         `Horas extra sin pacto vigente (${sp.length})`,
         `${nom}. Las horas se pagan igual, pero el pacto debe constar por escrito (Art. 32). Genéralo en Pactos de horas extras.`,
-        [{ texto:'Generar pactos', icono:'ti-file-text', fn: irPactos('sin') }]));
+        [{ texto: sp.length === 1 ? 'Generar pacto' : 'Generar pactos', icono:'ti-file-text', fn: () => { irPactos('sin')(); setTimeout(() => abrirModalPactoHE(sp.map(x => x.rut)), 300); } }]));
     }
     let pv = [];
     try{ pv = _pactosHE().filter(p => _phEstado(p) === 'por_vencer' && Math.round((new Date(p.hasta + 'T12:00:00') - new Date(hoyISO() + 'T12:00:00')) / 864e5) <= 7); }catch(e){ pv = []; }
@@ -509,7 +509,7 @@ function calcularAlertas(){
       alertas.push(_alerta('importante', 'Bonos y Horas Extras', `pacto_he_vence_${pv.map(p => p.id).join('_').slice(0, 60)}`,
         `Pactos de horas extras por vencer (${pv.length})`,
         pv.slice(0, 5).map(p => `${(trabajadores.find(t => t.rut === p.trabajador_rut)?.nombre || p.trabajador_rut).split(' ').slice(0, 2).join(' ')} ${fmtFecha(p.hasta).slice(0, 5)}`).join(', ') + (pv.length > 5 ? ` y ${pv.length - 5} más` : '') + '. Si siguen las horas extra, renuévalos por escrito.',
-        [{ texto:'Renovar', icono:'ti-refresh', fn: irPactos('por_vencer') }]));
+        [{ texto:'Renovar', icono:'ti-refresh', fn: pv.length === 1 ? () => { irPactos('por_vencer')(); setTimeout(() => renovarPactoHE(pv[0].id), 300); } : irPactos('por_vencer') }]));
     }
   }
 

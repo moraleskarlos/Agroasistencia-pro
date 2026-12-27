@@ -28,6 +28,36 @@ const LOCAL_HE_DESCARTADAS = 'agro_he_descartadas';
 let _bonFiltro = { hab: '', jor: '', pac: '' };
 let _bonSeleccion = new Set();   // RUTs marcados en la ventana de bonificación
 
+
+/* ✅ dic 2026 — listas de trabajadores en las ventanas: si la ventana viene
+   con trabajadores elegidos (desde una alerta, una fila o Renovar) se
+   muestran solo esos, con "+ Agregar otros trabajadores"; en la lista
+   completa, los marcados van primero. pref: 'bon-m' | 'ph-m' | 'des-m'. */
+const _selEnfoque = {};
+function _selOrdenar(lista, sel){ return [...lista.filter(t => sel.has(t.rut)), ...lista.filter(t => !sel.has(t.rut))]; }
+function _selVisibles(pref, candidatos, sel){
+  if(_selEnfoque[pref] && !sel.size) _selEnfoque[pref] = false;
+  if(_selEnfoque[pref]) return (trabajadores || []).filter(t => sel.has(t.rut)).sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
+  return _selOrdenar(candidatos, sel);
+}
+function _selAplicarEnfoque(pref, sel, redibujar){
+  if(_selEnfoque[pref] && !sel.size) _selEnfoque[pref] = false;
+  const enf = !!_selEnfoque[pref];
+  const buscar = document.getElementById(pref + '-buscar')?.closest('.tf-buscar');
+  const marcar = document.getElementById(pref + '-marcar');
+  if(buscar) buscar.style.display = enf ? 'none' : '';
+  if(marcar) marcar.style.display = enf ? 'none' : 'flex';
+  const lista = document.getElementById(pref + '-lista');
+  let mas = document.getElementById(pref + '-mas');
+  if(!mas && lista){
+    mas = document.createElement('button'); mas.type = 'button'; mas.id = pref + '-mas'; mas.className = 'ce-limpiar';
+    mas.style.marginTop = '6px'; mas.textContent = '+ Agregar otros trabajadores';
+    lista.insertAdjacentElement('afterend', mas);
+  }
+  if(mas){ mas.style.display = enf ? '' : 'none'; mas.onclick = () => { _selEnfoque[pref] = false; redibujar(); setTimeout(() => document.getElementById(pref + '-buscar')?.focus(), 30); }; }
+  if(lista) lista.style.maxHeight = enf ? 'none' : '';
+}
+
 /* ── Mes y pestañas ────────────────────────────────────── */
 function _bonPeriodo(){
   const el = document.getElementById('bon-mes');
@@ -188,11 +218,12 @@ function _bonFechaPropuesta(){
 
 function abrirModalBonificacion(ruts){
   _bonSeleccion = new Set(ruts || []);
+  _selEnfoque['bon-m'] = !!(ruts && ruts.length);
   document.getElementById('bon-modal-titulo').textContent = 'Registrar bonificación';
   document.getElementById('bon-modal-cuerpo').innerHTML = `
     <div class="f-group"><label class="form-label">Trabajadores * <span class="tf-rut" style="display:inline;" id="bon-m-cuenta"></span></label>
       <div class="tf-buscar" style="margin:0;"><i class="ti ti-search"></i><input class="f-input" id="bon-m-buscar" placeholder="Busca por nombre o RUT…" autocomplete="off" oninput="_bonModalLista()"></div>
-      <div style="display:flex;gap:8px;margin:6px 0;">
+      <div style="display:flex;gap:8px;margin:6px 0;" id="bon-m-marcar">
         <button type="button" class="ce-limpiar" onclick="_bonModalMarcar(true)">Marcar los de la lista</button>
         <button type="button" class="ce-limpiar" onclick="_bonModalMarcar(false)">Quitar todos</button></div>
       <div id="bon-m-lista" class="bon-m-lista"></div></div>
@@ -215,7 +246,7 @@ function abrirModalBonificacion(ruts){
       <button class="btn btn-primary" onclick="guardarBonificacionModal()"><i class="ti ti-check"></i> Guardar</button></div>`;
   document.getElementById('modal-bonos').style.display = 'flex';
   _bonModalLista();
-  setTimeout(() => document.getElementById('bon-m-buscar')?.focus(), 50);
+  if(!_selEnfoque['bon-m']) setTimeout(() => document.getElementById('bon-m-buscar')?.focus(), 50);
 }
 /* Trabajadores con contrato en el mes elegido */
 function _bonCandidatos(){
@@ -224,7 +255,7 @@ function _bonCandidatos(){
 }
 function _bonModalVisibles(){
   const q = _normBusqTrab(document.getElementById('bon-m-buscar')?.value || ''), qRut = q.replace(/[.\-\s]/g, '');
-  return _bonCandidatos().filter(t => !q || _normBusqTrab(t.nombre).includes(q) || (/^[0-9k]+$/.test(qRut) && String(t.rut).replace(/[.\-\s]/g, '').toLowerCase().includes(qRut)));
+  return _selVisibles('bon-m', _bonCandidatos().filter(t => !q || _normBusqTrab(t.nombre).includes(q) || (/^[0-9k]+$/.test(qRut) && String(t.rut).replace(/[.\-\s]/g, '').toLowerCase().includes(qRut))), _bonSeleccion);
 }
 function _bonModalLista(){
   const el = document.getElementById('bon-m-lista');
@@ -234,6 +265,7 @@ function _bonModalLista(){
     : '<div style="color:var(--texto3);padding:8px;">Sin trabajadores con contrato en el mes</div>';
   const c = document.getElementById('bon-m-cuenta');
   if(c) c.textContent = `· ${_bonSeleccion.size} seleccionado${_bonSeleccion.size === 1 ? '' : 's'}`;
+  _selAplicarEnfoque('bon-m', _bonSeleccion, _bonModalLista);
 }
 function _bonModalToggle(rut, on){ if(on) _bonSeleccion.add(rut); else _bonSeleccion.delete(rut); _bonModalLista(); }
 function _bonModalMarcar(on){
@@ -856,7 +888,7 @@ function renderPactosHE(){
         filas.push(`<tr>${_bonCeldaTrab(p.trabajador_rut)}
           <td style="font-size:13.5px;">${_fmtFecha(p.desde)}</td>
           <td style="font-size:13.5px;">${_fmtFecha(p.hasta)}</td>
-          <td class="wrap-ok" style="font-size:13.5px;color:var(--texto2);">${p.motivo || '—'}</td>
+          <td class="wrap-ok" style="font-size:13.5px;color:var(--texto2);">${p.motivo || 'General'}</td>
           <td>${badge}</td>
           <td style="white-space:nowrap;"><button class="btn btn-secondary btn-sm" onclick="imprimirPactoHE(['${p.id}'])" title="Ver / imprimir PDF"><i class="ti ti-file-type-pdf"></i> PDF</button>
             ${renovar}
@@ -869,6 +901,7 @@ function renderPactosHE(){
 /* ── Ventana Generar pacto ─────────────────────────────── */
 function abrirModalPactoHE(ruts, desde){
   _phSeleccion = new Set(ruts || []);
+  _selEnfoque['ph-m'] = !!(ruts && ruts.length);
   const emp = (ruts && ruts[0] && trabajadores.find(t => t.rut === ruts[0])?.empresa_propia_id) || _phEmpresa();
   const d0 = desde || hoyISO();
   document.getElementById('bon-modal-titulo').textContent = 'Generar pacto de horas extras';
@@ -877,7 +910,7 @@ function abrirModalPactoHE(ruts, desde){
       <select class="f-input" id="ph-m-empresa" onchange="_phSeleccion.clear(); _phModalLista()">${(empresas_propias || []).map(e => `<option value="${e.id}" ${e.id === emp ? 'selected' : ''}>${e.nombre || e.razon_social}</option>`).join('')}</select></div></div>
     <div class="f-group" style="margin-top:10px;"><label class="form-label">Trabajadores * <span class="tf-rut" style="display:inline;" id="ph-m-cuenta"></span></label>
       <div class="tf-buscar" style="margin:0;"><i class="ti ti-search"></i><input class="f-input" id="ph-m-buscar" placeholder="Busca por nombre o RUT…" autocomplete="off" oninput="_phModalLista()"></div>
-      <div style="display:flex;gap:8px;margin:6px 0;">
+      <div style="display:flex;gap:8px;margin:6px 0;" id="ph-m-marcar">
         <button type="button" class="ce-limpiar" onclick="_phModalMarcar(true)">Marcar los de la lista</button>
         <button type="button" class="ce-limpiar" onclick="_phModalMarcar(false)">Quitar todos</button></div>
       <div id="ph-m-lista" class="bon-m-lista"></div></div>
@@ -886,8 +919,8 @@ function abrirModalPactoHE(ruts, desde){
       <div class="f-group"><label class="form-label">Hasta * <span class="tf-rut" style="display:inline;">máx. 3 meses</span></label><input class="f-input" type="date" id="ph-m-hasta" value="${_phHastaMax(d0)}" max="${_phHastaMax(d0)}" onchange="_phModalNotas()"></div>
     </div>
     <div id="ph-m-notas" style="font-size:13px;color:var(--t-aviso);margin-top:4px;"></div>
-    <div class="f-group" style="margin-top:10px;"><label class="form-label">Motivo (necesidad temporal) *</label>
-      <input class="f-input" id="ph-m-motivo" maxlength="160" placeholder="Ej: peak de cosecha de arándanos"></div>
+    <div class="f-group" style="margin-top:10px;"><label class="form-label">Motivo específico <span class="tf-rut" style="display:inline;">(opcional)</span></label>
+      <input class="f-input" id="ph-m-motivo" maxlength="160" placeholder="Opcional. Si lo dejas vacío, el pacto usa el texto general"></div>
     <div class="tf-rut" style="margin-top:8px;">Máximo 2 horas extra por día · recargo 50% · se pagan con la remuneración del mes.</div>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
       <button class="btn btn-secondary" onclick="cerrarModalBonos()">Cancelar</button>
@@ -903,7 +936,7 @@ function _phCandidatos(){
 }
 function _phModalVisibles(){
   const q = _normBusqTrab(document.getElementById('ph-m-buscar')?.value || ''), qRut = q.replace(/[.\-\s]/g, '');
-  return _phCandidatos().filter(t => !q || _normBusqTrab(t.nombre).includes(q) || (/^[0-9k]+$/.test(qRut) && String(t.rut).replace(/[.\-\s]/g, '').toLowerCase().includes(qRut)));
+  return _selVisibles('ph-m', _phCandidatos().filter(t => !q || _normBusqTrab(t.nombre).includes(q) || (/^[0-9k]+$/.test(qRut) && String(t.rut).replace(/[.\-\s]/g, '').toLowerCase().includes(qRut))), _phSeleccion);
 }
 function _phModalLista(){
   const el = document.getElementById('ph-m-lista');
@@ -915,6 +948,7 @@ function _phModalLista(){
   }).join('') : '<div style="color:var(--texto3);padding:8px;">Sin trabajadores con contrato en esa fecha</div>';
   const c = document.getElementById('ph-m-cuenta');
   if(c) c.textContent = `· ${_phSeleccion.size} seleccionado${_phSeleccion.size === 1 ? '' : 's'}`;
+  _selAplicarEnfoque('ph-m', _phSeleccion, _phModalLista);
   const b = document.getElementById('ph-m-guardar');
   if(b) b.innerHTML = `<i class="ti ti-file-type-pdf"></i> Generar ${_phSeleccion.size > 1 ? _phSeleccion.size + ' pactos' : 'pacto'} (PDF)`;
   _phModalNotas();
@@ -955,7 +989,6 @@ function guardarPactoHEModal(){
   if(!desde || !hasta){ toast('⚠️ Indica desde y hasta cuándo rige el pacto', 'error'); return; }
   if(hasta < desde){ toast('⚠️ La fecha "Hasta" es anterior a "Desde"', 'error'); return; }
   if(hasta > _phHastaMax(desde)){ toast(`⚠️ El pacto no puede durar más de 3 meses: máximo hasta el ${_fmtFecha(_phHastaMax(desde))} (Art. 32)`, 'error'); return; }
-  if(motivo.length < 5){ toast('⚠️ Indica el motivo: la necesidad temporal que justifica las horas extra (Art. 32)', 'error'); return; }
   const lista = _pactosHE(), ids = [], omitidos = [];
   ruts.forEach((rut, k) => {
     const notas = _phNotasTrab(rut, desde, hasta);
@@ -969,7 +1002,7 @@ function guardarPactoHEModal(){
       fecha_firma: desde, creado_por: sesionActiva?.usuario || 'admin', creado_el: new Date().toISOString() };
     lista.push(p); ids.push(id);
     if(typeof registrarDocumentoCarpeta === 'function') registrarDocumentoCarpeta({ trabajador_rut: rut, empresa_propia_id: empT, tipo: 'pacto_he',
-      folio, fecha_firma: desde, ref_id: 'phe:' + id, descripcion: `Pacto de horas extras del ${_fmtFecha(desde)} al ${_fmtFecha(h)} — ${motivo}` });
+      folio, fecha_firma: desde, ref_id: 'phe:' + id, descripcion: `Pacto de horas extras del ${_fmtFecha(desde)} al ${_fmtFecha(h)}${motivo ? ' — ' + motivo : ''}` });
   });
   if(!ids.length){ toast('⚠️ No se generó ningún pacto: ' + omitidos.join(' · '), 'error'); return; }
   _guardarPactosHE(lista);
@@ -1007,7 +1040,9 @@ function _docPactoHEHTML(id){
   const contTxt = c ? `contrato de trabajo de fecha ${_fmtFecha(c.fecha_firma || c.fecha_inicio)}` : 'contrato de trabajo vigente';
   const cl = [
     ['Antecedentes', `El Trabajador presta servicios al Empleador en virtud de su ${contTxt}, con una jornada ordinaria ${jornada}.`],
-    ['Necesidad temporal', `Las partes acuerdan que el Trabajador podrá laborar horas extraordinarias para atender la siguiente necesidad o situación temporal de la empresa: <b>${p.motivo}</b>.`],
+    ['Necesidad temporal', p.motivo
+      ? `Las partes acuerdan que el Trabajador podrá laborar horas extraordinarias para atender la siguiente necesidad o situación temporal de la empresa: <b>${p.motivo}</b>.`
+      : 'Las partes acuerdan que el Trabajador podrá laborar hasta dos horas extraordinarias diarias cuando se verifiquen necesidades o situaciones temporales de la empresa que lo requieran.'],
     ['Vigencia', `El presente pacto rige desde el <b>${_desFechaLarga(p.desde)}</b> hasta el <b>${_desFechaLarga(p.hasta)}</b>, ambas fechas inclusive, plazo que no excede de tres meses. Podrá renovarse por acuerdo escrito de las partes, conforme al artículo 32 del Código del Trabajo.`],
     ['Límite diario', 'Las horas extraordinarias no podrán exceder de dos horas por día, conforme al artículo 31 del Código del Trabajo, salvo los casos del artículo 29 del mismo Código.'],
     ['Remuneración', 'Las horas extraordinarias se pagarán con un recargo del 50% sobre el sueldo convenido para la jornada ordinaria, y se liquidarán y pagarán conjuntamente con las remuneraciones ordinarias del respectivo período.'],
