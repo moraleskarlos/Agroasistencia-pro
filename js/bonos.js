@@ -310,8 +310,9 @@ function _montoHoraExtra(j){
 }
 
 /* Horas extra ya registradas de un trabajador en un rango */
-function _heHoras(rut, desde, hasta, ignorarId){
-  return (jornada_especial || []).filter(j => j.trabajador_rut === rut && j.tipo === 'hora_extra' && j.fecha >= desde && j.fecha <= hasta && j.id !== ignorarId)
+function _heHoras(rut, desde, hasta, ignorarId, incluirSobreTope){
+  // ✅ dic 2026 — las horas aprobadas "sobre el tope" no consumen el tope legal
+  return (jornada_especial || []).filter(j => j.trabajador_rut === rut && j.tipo === 'hora_extra' && j.fecha >= desde && j.fecha <= hasta && j.id !== ignorarId && (incluirSobreTope || !j.sobre_tope))
     .reduce((s, j) => s + (parseFloat(j.horas) || 0), 0);
 }
 
@@ -341,7 +342,7 @@ function _heTope(rut, fecha, ignorarId){
 }
 
 /* Valida un registro de horas extra. Devuelve { error } o { avisos: [] } */
-function _validarHE(rut, fecha, horas, ignorarId){
+function _validarHE(rut, fecha, horas, ignorarId, sobreTope){
   const nom = _nombreTrab(rut);
   const errC = _errorFechaFueraDeContrato(rut, fecha);
   if(errC) return { error: `${nom} ${errC}` };
@@ -349,6 +350,7 @@ function _validarHE(rut, fecha, horas, ignorarId){
   const n = novedades.find(x => x.trabajador_rut === rut && x.fecha_inicio <= fecha && (x.fecha_fin || x.fecha_inicio) >= fecha && x.tipo !== 'permiso_horas');
   if(n) return { error: `${nom} tiene "${_labelNovedad(n.tipo, n)}" el ${_fmtFecha(fecha)}: no puede tener horas extra ese día (Art. 32)` };
   const tp = _heTope(rut, fecha, ignorarId);
+  if(sobreTope) return { avisos: [] };   // ✅ dic 2026 — se pagan igual (Art. 32 / Art. 29); la causa queda registrada
   if(tp.yaDia + horas > tp.maxDia) return { error: `Tope legal: ${tp.motivo}. ${nom} ya tiene ${_fmtHoras(tp.yaDia)} ese día` };
   if(tp.yaSemana + horas > 12) return { error: `Tope legal: máx. 12 h extra por semana. ${nom} ya tiene ${_fmtHoras(tp.yaSemana)} entre el ${_fmtFecha(tp.semana.inicio)} y el ${_fmtFecha(tp.semana.fin)}` };
   const avisos = [];
@@ -362,11 +364,12 @@ function _validarHE(rut, fecha, horas, ignorarId){
 }
 
 /* Registra (sin preguntar) un registro ya validado */
-function _guardarHE(rut, fecha, horas, recargo, obs, origen){
+function _guardarHE(rut, fecha, horas, recargo, obs, origen, sobreTope){
   const j = {
     id: Date.now().toString() + Math.floor(Math.random() * 1000), trabajador_rut: rut, periodo: fecha.slice(0, 7),
     tipo: 'hora_extra', fecha, horas, recargo: recargo === '100' ? '100' : '50', observacion: obs || '',
     origen: origen || 'manual', registrado_por: sesionActiva?.usuario || 'admin',
+    ...(sobreTope ? { sobre_tope: sobreTope } : {}),
   };
   jornada_especial.push(j);
   guardarJornadaEspecial();
@@ -392,11 +395,14 @@ function _heExcesoMarca(rut, fecha){
 }
 /* Horas extra aprobadas desde Asistencia que no calzan con su marca. */
 function _heDescalce(j){
-  if(!j || j.origen !== 'asistencia' || j.tipo !== 'hora_extra') return null;
+  if(!j || j.origen !== 'asistencia' || j.tipo !== 'hora_extra' || j.sobre_tope) return null;
   const r = _heExcesoMarca(j.trabajador_rut, j.fecha);
   if(!r || Math.abs(r.exceso - (+j.horas || 0)) < 0.5) return null;
   const tp = _heTope(j.trabajador_rut, j.fecha, j.id);
   const propuesta = Math.min(r.exceso, tp.disponible);
+  // ✅ dic 2026 — si no hay nada que actualizar (ya está en el tope) no es descalce:
+  // lo que pasa del tope se ofrece en "Detectadas" como horas sobre el tope.
+  if(Math.abs(propuesta - (+j.horas || 0)) < 0.5) return null;
   return { marca: r.exceso, propuesta, aprobadas: +j.horas || 0, entrada: r.entrada, salida: r.salida, tope: tp };
 }
 function _heDescalces(desde, hasta){
@@ -437,7 +443,8 @@ function _heDetectadas(){
     try{ marcas = Datos.leer('asistencia_' + fecha, []) || []; }catch{ marcas = []; }
     marcas.forEach(r => {
       if(!r?.rut || !r.hora_entrada || !r.hora_salida) return;
-      if(desc.has(r.rut + '|' + fecha) || _heHoras(r.rut, fecha, fecha) > 0) return;
+      if(desc.has(r.rut + '|' + fecha)) return;
+      const yaReg = _heHoras(r.rut, fecha, fecha, null, true);
       const esperadas = _horasEsperadasDia(r.rut, fecha);
       if(esperadas === null) return;
       const col = typeof _colacionMinutosTrabajador === 'function' ? _colacionMinutosTrabajador(r.rut, fecha) : 0;
@@ -445,10 +452,15 @@ function _heDetectadas(){
       const trabajadas = calcularHoras(r.hora_entrada, r.hora_salida, col);
       const fuera = !_esDiaLaboral(r.rut, fecha);
       const exceso = Math.floor(((trabajadas || 0) - (fuera ? 0 : esperadas)) * 2 + 1e-6) / 2;
-      if(exceso < 0.5) return;
+      if(exceso - yaReg < 0.5) return;
       if(_errorFechaFueraDeContrato(r.rut, fecha)) return;
       const tp = _heTope(r.rut, fecha);
-      out.push({ rut: r.rut, fecha, entrada: r.hora_entrada, salida: r.hora_salida, exceso, propuesta: Math.min(exceso, tp.disponible), tope: tp, fuera });
+      const pendiente = exceso - yaReg;
+      const propuesta = Math.min(pendiente, tp.disponible);
+      // Si ya hay horas aprobadas y aún cabe en el tope, es un descalce: se corrige con "Actualizar"
+      if(yaReg > 0 && propuesta > 0) return;
+      // Si ya se aprobó algo ese día y no queda margen, solo se ofrece lo que pasa del tope
+      out.push({ rut: r.rut, fecha, entrada: r.hora_entrada, salida: r.hora_salida, exceso, yaReg, propuesta, sobreTope: Math.max(0, pendiente - propuesta), tope: tp, fuera });
     });
   }
   return out;
@@ -462,8 +474,8 @@ function _renderHEDetectadas(lista){
   wrap.innerHTML = `<div class="card-title" style="color:var(--t-aviso);"><i class="ti ti-clock-exclamation"></i> Detectadas en Asistencia · por aprobar (${lista.length})</div>
     <div class="tabla-wrap"><table class="tabla tabla-trab"><tbody>${lista.map(d => {
       const k = `${d.rut}|${d.fecha}`;
-      const nota = d.propuesta <= 0 ? '<span style="color:var(--t-peligro);">sin margen: tope legal alcanzado</span>'
-        : (d.propuesta < d.exceso ? `exceso ${_fmtHoras(d.exceso)} · se proponen ${_fmtHoras(d.propuesta)} (tope legal)` : (d.fuera ? 'día fuera de su jornada' : ''));
+      const nota = (d.sobreTope > 0 ? `<span style="color:var(--t-peligro);">trabajó ${_fmtHoras(d.exceso)} extra${d.yaReg ? ` (aprobadas ${_fmtHoras(d.yaReg)})` : ''}: ${_fmtHoras(d.sobreTope)} sobre el máximo legal</span>` : '')
+        || (d.fuera ? 'día fuera de su jornada' : '');
       return `<tr>
         ${_bonCeldaTrab(d.rut)}
         <td style="font-size:13.5px;">${_fmtFecha(d.fecha)} (${dn(d.fecha)})</td>
@@ -471,10 +483,71 @@ function _renderHEDetectadas(lista){
         <td style="font-size:14.5px;font-weight:700;text-align:center;">${d.propuesta > 0 ? _fmtHoras(d.propuesta) + ' · 50%' : '—'}<div class="tf-rut">${nota}</div></td>
         <td style="white-space:nowrap;text-align:right;">
           ${d.propuesta > 0 ? `<button class="btn btn-primary btn-sm" onclick="aprobarHEDetectada('${k}')"><i class="ti ti-check"></i> Aprobar</button>` : ''}
+          ${d.propuesta <= 0 && d.sobreTope > 0 ? `<button class="btn btn-primary btn-sm" onclick="abrirSobreTopeHE('${k}')" title="Se pagan igual (Art. 32); hay que indicar la causa"><i class="ti ti-alert-triangle"></i> Aprobar ${_fmtHoras(d.sobreTope)} sobre el tope</button>` : ''}
           <button class="btn btn-secondary btn-sm" onclick="descartarHEDetectada('${k}')">Descartar</button></td>
       </tr>`;
     }).join('')}</tbody></table></div>`;
 }
+/* ✅ dic 2026 — horas trabajadas por sobre el máximo legal: se pagan igual
+   (DT: toda hora extraordinaria trabajada con conocimiento del empleador se
+   remunera, aunque supere el límite). Se registra la causa: Art. 29 (fuerza
+   mayor, caso fortuito, evitar accidentes, reparación impostergable) o
+   exceso sin causa legal (infracción). */
+function abrirSobreTopeHE(k){
+  const [rut, fecha] = k.split('|');
+  const d = _heDetectadas().find(x => x.rut === rut && x.fecha === fecha);
+  if(!d || d.sobreTope <= 0) return;
+  document.getElementById('bon-modal-titulo').textContent = 'Horas extra sobre el máximo legal';
+  document.getElementById('bon-modal-cuerpo').innerHTML = `
+    <div style="font-size:14.5px;margin-bottom:6px;"><strong>${_nombreTrab(rut)}</strong> · ${_fmtFecha(fecha)} · marcó ${d.entrada}–${d.salida}</div>
+    <div style="font-size:14px;margin-bottom:12px;">Trabajó <strong>${_fmtHoras(d.exceso)}</strong> extra; el máximo es ${_fmtHoras(d.tope.maxDia)} (${d.tope.motivo}). Las <strong>${_fmtHoras(d.sobreTope)}</strong> que pasan del tope <strong>se pagan igual</strong> con recargo de 50%. Indica la causa:</div>
+    <label class="bon-m-check" style="align-items:flex-start;"><input type="radio" name="he-st" value="art29" checked onchange="document.getElementById('he-st-det-wrap').style.display=''">
+      <span><strong>Art. 29 — situación excepcional</strong><br><span class="tf-rut">Fuerza mayor o caso fortuito, evitar accidentes, o reparación impostergable de maquinaria o instalaciones. Solo lo indispensable y a continuación de la jornada.</span></span></label>
+    <div id="he-st-det-wrap" class="f-group" style="margin:4px 0 8px 26px;"><input class="f-input" id="he-st-det" maxlength="160" placeholder="¿Qué pasó? Ej: corte de camino por lluvia, no podían salir del predio"></div>
+    <label class="bon-m-check" style="align-items:flex-start;"><input type="radio" name="he-st" value="sin_causa" onchange="document.getElementById('he-st-det-wrap').style.display='none'">
+      <span><strong>Exceso sin causa legal</strong><br><span class="tf-rut" style="color:var(--t-peligro);">Se pagan, pero exceder el máximo constituye infracción (multa). Corrige la práctica con el contratista.</span></span></label>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+      <button class="btn btn-secondary" onclick="cerrarModalBonos()">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarSobreTopeHE('${k}')"><i class="ti ti-check"></i> Aprobar y pagar ${_fmtHoras(d.sobreTope)}</button></div>`;
+  document.getElementById('modal-bonos').style.display = 'flex';
+}
+function guardarSobreTopeHE(k){
+  const [rut, fecha] = k.split('|');
+  const d = _heDetectadas().find(x => x.rut === rut && x.fecha === fecha);
+  if(!d || d.sobreTope <= 0) return;
+  if(_bloqueaPorMesCerrado(rut, fecha)) return;
+  const causa = document.querySelector('input[name="he-st"]:checked')?.value || 'art29';
+  const det = (document.getElementById('he-st-det')?.value || '').trim();
+  if(causa === 'art29' && det.length < 5){ toast('⚠️ Describe brevemente la situación del Art. 29', 'error'); return; }
+  const v = _validarHE(rut, fecha, d.sobreTope, null, true);
+  if(v.error){ toast('⚠️ ' + v.error, 'error'); return; }
+  const st = { causa, detalle: causa === 'art29' ? det : 'Exceso sin causa legal', por: sesionActiva?.usuario || 'admin', el: new Date().toISOString() };
+  _guardarHE(rut, fecha, d.sobreTope, '50', `Sobre el tope · ${causa === 'art29' ? 'Art. 29: ' + det : 'sin causa legal'} · Asistencia: ${d.entrada}–${d.salida}`, 'asistencia', st);
+  cerrarModalBonos();
+  toast(`✅ ${_fmtHoras(d.sobreTope)} sobre el tope aprobadas a ${_nombreTrab(rut)}${causa === 'sin_causa' ? ' · queda registrada como infracción' : ''}`, 'exito');
+  _renderBonos();
+}
+/* Días del mes en que la marca supera el máximo legal de horas extra */
+function _heSobreTopeMes(periodo){
+  const [y, m] = periodo.split('-').map(Number);
+  const ultimo = new Date(Date.UTC(y, m, 0)).getUTCDate(), hoy = hoyISO(), out = [];
+  for(let d = 1; d <= ultimo; d++){
+    const fecha = `${periodo}-${String(d).padStart(2, '0')}`;
+    if(fecha > hoy) break;
+    let marcas = [];
+    try{ marcas = Datos.leer('asistencia_' + fecha, []) || []; }catch{ marcas = []; }
+    marcas.forEach(r => {
+      if(!r?.rut || r.anulada || !r.hora_entrada || !r.hora_salida) return;
+      const ex = _heExcesoMarca(r.rut, fecha);
+      if(!ex || ex.exceso <= 0) return;
+      const tp = _heTope(r.rut, fecha);
+      if(ex.exceso > tp.maxDia) out.push({ rut: r.rut, fecha, exceso: ex.exceso, maxDia: tp.maxDia,
+        registrada: (jornada_especial || []).some(j => j.trabajador_rut === r.rut && j.fecha === fecha && j.sobre_tope) });
+    });
+  }
+  return out;
+}
+
 function aprobarHEDetectada(k){
   const [rut, fecha] = k.split('|');
   const d = _heDetectadas().find(x => x.rut === rut && x.fecha === fecha);
@@ -558,7 +631,8 @@ function renderJornada(){
     const dow = new Date(j.fecha + 'T12:00:00').getDay();
     const fer = typeof esFeriado === 'function' && esFeriado(j.fecha);
     const extra = fer ? ' · feriado' : (dow === 0 ? ' · domingo' : (dow === 6 && !_esDiaLaboral(j.trabajador_rut, j.fecha) ? ' · sábado' : ''));
-    const origen = j.origen === 'asistencia' ? '<span class="badge badge-verde">Asistencia</span>' : `<span class="badge badge-azul">Manual${extra}</span>`;
+    const origen = (j.sobre_tope ? `<span class="badge" style="background:var(--t-peligro-sua,#fde8e8);color:var(--t-peligro);">Sobre el tope · ${j.sobre_tope.causa === 'art29' ? 'Art. 29' : 'sin causa legal'}</span> ` : '')
+      + (j.origen === 'asistencia' ? '<span class="badge badge-verde">Asistencia</span>' : `<span class="badge badge-azul">Manual${extra}</span>`);
     return `<tr>
       ${_bonCeldaTrab(j.trabajador_rut)}
       <td style="font-size:13.5px;">${_fmtFecha(j.fecha)} (${dn(j.fecha)})</td>

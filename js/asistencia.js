@@ -756,6 +756,13 @@ function _guardarMarcacionComun(rut, fecha, entrada, salida, alTerminar){
     if(idx >= 0) data[idx] = _conHistorial(data[idx], marcacion, motivo, registradoPor); else data.push(marcacion);
     Datos.guardar(clave, data);
     toast(`✅ ${t.nombre.split(' ')[0]} — ${entrada}${salida ? ' → ' + salida : ''}`, 'exito');
+    // ✅ dic 2026 — aviso (no bloquea: la marca es lo que pasó) si supera el máximo de horas extra
+    if(salida && typeof _heExcesoMarca === 'function' && typeof _heTope === 'function'){
+      try{
+        const ex = _heExcesoMarca(rut, fecha), tp = _heTope(rut, fecha);
+        if(ex && ex.exceso > tp.maxDia) setTimeout(() => toast(`⚠️ ${t.nombre}: ${String(ex.exceso).replace('.', ',')} h extra, supera el máximo legal de ${tp.maxDia} h (${tp.fueraJornada ? 'día fuera de jornada' : 'Art. 31'}). Se pagan igual; revisa en Bonos y Horas Extras.`, 'error'), 400);
+      }catch(e){}
+    }
     if(alTerminar) alTerminar();
   };
   // ✅ dic 2026 — agregar la salida a un turno abierto (misma entrada) no es

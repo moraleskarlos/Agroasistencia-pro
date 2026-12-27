@@ -457,6 +457,32 @@ function calcularAlertas(){
     }
   });
 
+  // ✅ dic 2026 — horas extra: sobre el máximo legal (rojo) y que no calzan con su marca (naranja)
+  if(typeof _heSobreTopeMes === 'function' && typeof jornada_especial !== 'undefined'){
+    const pAct = hoyISO().slice(0, 7);
+    const dAnt = new Date(hoyISO() + 'T12:00:00'); dAnt.setDate(1); dAnt.setMonth(dAnt.getMonth() - 1);
+    const pAnt = dAnt.toISOString().slice(0, 7);
+    [pAnt, pAct].forEach(per => {
+      let st = [];
+      try{ st = _heSobreTopeMes(per).filter(x => !x.registrada); }catch(e){ st = []; }
+      if(st.length){
+        const txt = st.slice(0, 4).map(x => `${(trabajadores.find(t => t.rut === x.rut)?.nombre || x.rut).split(' ').slice(0, 2).join(' ')} ${fmtFecha(x.fecha).slice(0, 5)} (${String(x.exceso).replace('.', ',')} h)`).join(', ') + (st.length > 4 ? ` y ${st.length - 4} más` : '');
+        alertas.push(_alerta('critico', 'Bonos y Horas Extras', `he_sobre_tope_${per}_${st.length}`,
+          `Horas extra sobre el máximo legal (${st.length})`,
+          `${txt}. Se pagan igual (Art. 32), pero exceder el máximo es infracción salvo Art. 29. Indica la causa en Bonos y Horas Extras.`,
+          [{ texto:'Revisar', icono:'ti-clock-exclamation', fn: () => { irA('bonos'); setTimeout(() => { if(typeof switchTabBonos === 'function') switchTabBonos('gl-jornada'); const el = document.getElementById('bon-mes'); if(el){ el.value = per; } if(typeof _renderBonos === 'function') _renderBonos(); }, 150); } }]));
+      }
+      let dc = [];
+      try{ const [yy, mm] = per.split('-').map(Number); dc = _heDescalces(`${per}-01`, `${per}-${String(new Date(Date.UTC(yy, mm, 0)).getUTCDate()).padStart(2, '0')}`); }catch(e){ dc = []; }
+      if(dc.length){
+        alertas.push(_alerta('importante', 'Bonos y Horas Extras', `he_descalce_${per}_${dc.length}`,
+          `Horas extra que no calzan con su marca (${dc.length})`,
+          dc.slice(0, 4).map(x => `${x.nombre.split(' ').slice(0, 2).join(' ')} ${fmtFecha(x.fecha).slice(0, 5)}: aprobadas ${String(x.aprobadas).replace('.', ',')} h, la marca da ${String(x.marca).replace('.', ',')} h`).join(' · ') + '. Usa "Actualizar" en Bonos y Horas Extras.',
+          [{ texto:'Revisar', icono:'ti-clock', fn: () => { irA('bonos'); setTimeout(() => { if(typeof switchTabBonos === 'function') switchTabBonos('gl-jornada'); const el = document.getElementById('bon-mes'); if(el){ el.value = per; } if(typeof _renderBonos === 'function') _renderBonos(); }, 150); } }]));
+      }
+    });
+  }
+
   // ✅ dic 2026 — vencimientos agrupados por fecha: 3 días antes en amarillo,
   // 1 día antes o el mismo día en rojo (el id cambia de nivel: si se marcó
   // leída en amarillo, vuelve a aparecer en rojo).
