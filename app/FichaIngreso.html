@@ -122,8 +122,14 @@
     <div class="card">
       <h2><i class="ti ti-home"></i> Contacto</h2>
       <div class="grupo">
-        <label class="et" for="f-domicilio">Domicilio *</label>
-        <input class="campo" id="f-domicilio" placeholder="Calle, número, villa y comuna" autocomplete="street-address">
+        <label class="et" for="f-dom-calle">Dirección (calle o pasaje) *</label>
+        <input class="campo" id="f-dom-calle" placeholder="Ej: Pasaje Los Aromos" autocomplete="address-line1">
+      </div>
+      <div class="fila2 grupo">
+        <div><label class="et" for="f-dom-numero">Número *</label>
+        <input class="campo" id="f-dom-numero" placeholder="Ej: 245 o s/n"></div>
+        <div><label class="et" for="f-dom-comuna">Comuna *</label>
+        <input class="campo" id="f-dom-comuna" placeholder="Ej: Linares" autocomplete="address-level2"></div>
       </div>
       <div class="grupo">
         <label class="et" for="f-correo">Correo electrónico *</label>
@@ -366,7 +372,10 @@ function _leer(){
     sexo: $('f-sexo').value,
     estado_civil: $('f-civil').value,
     nacionalidad: nac,
-    domicilio: $('f-domicilio').value.trim().replace(/\s+/g,' '),
+    domicilio_calle: $('f-dom-calle').value.trim().replace(/\s+/g,' '),
+    domicilio_numero: $('f-dom-numero').value.trim(),
+    domicilio_comuna: nombrePropio($('f-dom-comuna').value.trim()),
+    domicilio: [[$('f-dom-calle').value.trim().replace(/\s+/g,' '), $('f-dom-numero').value.trim()].filter(Boolean).join(' '), nombrePropio($('f-dom-comuna').value.trim())].filter(Boolean).join(', '),
     correo_electronico: $('f-sin-correo').checked ? null : ($('f-correo').value.trim().toLowerCase() || null),
     sin_correo: $('f-sin-correo').checked,
     afiliacion_afp: $('f-afp').value,
@@ -393,7 +402,9 @@ async function enviarFicha(ev){
   if(!d.sexo) return _error('Elige tu sexo.', 'f-sexo');
   if(!d.estado_civil) return _error('Elige tu estado civil.', 'f-civil');
   if(!d.nacionalidad) return _error('Indica tu nacionalidad.', $('f-nacionalidad').value === 'otro' ? 'f-otra-nac' : 'f-nacionalidad');
-  if(!d.domicilio) return _error('Escribe tu domicilio.', 'f-domicilio');
+  if(!d.domicilio_calle) return _error('Escribe tu dirección (calle o pasaje).', 'f-dom-calle');
+  if(!d.domicilio_numero) return _error('Escribe el número de tu casa (o s/n si no tiene).', 'f-dom-numero');
+  if(!d.domicilio_comuna) return _error('Escribe tu comuna.', 'f-dom-comuna');
   if(!d.correo_electronico && !d.sin_correo) return _error('Escribe tu correo, o marca "No tengo correo".', 'f-correo');
   if(d.correo_electronico && !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(d.correo_electronico)) return _error('El correo no está bien escrito (ej: nombre@gmail.com).', 'f-correo');
   if(!d.afiliacion_afp) return _error('Elige tu AFP.', 'f-afp');

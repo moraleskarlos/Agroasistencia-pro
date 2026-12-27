@@ -462,7 +462,10 @@ function _leerAusenciasAsistencia(periodo, ruts){
   const rangoPorRut = {};
   ruts.forEach(rut => {
     const contrato = (typeof _getContratoVigente === 'function') ? _getContratoVigente(rut, periodo) : null;
-    const inicio = (contrato?.fecha_inicio && contrato.fecha_inicio > primerDiaPeriodo) ? contrato.fecha_inicio : primerDiaPeriodo;
+    // ✅ dic 2026 — sin contrato, se cuenta desde la fecha de ingreso de la ficha
+    const tI = (typeof trabajadores !== 'undefined' ? trabajadores : []).find(x => x.rut === rut);
+    const desde = contrato?.fecha_inicio || tI?.fecha_ingreso || '';
+    const inicio = (desde && desde > primerDiaPeriodo) ? desde : primerDiaPeriodo;
     const fin    = (contrato?.fecha_termino && contrato.fecha_termino < ultimoDiaPeriodo) ? contrato.fecha_termino : ultimoDiaPeriodo;
     rangoPorRut[rut] = { inicio, fin };
   });

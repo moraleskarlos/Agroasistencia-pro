@@ -399,6 +399,8 @@ function precargarContrato(){
 
   if(eppCont){
     eppCont.innerHTML = _htmlFormularioEpp('cepp', t);
+    // ✅ dic 2026 — marcar EPP o RIOHS/IRL actualiza la vista previa al instante
+    eppCont.onchange = () => { if(typeof actualizarPrevia === 'function') actualizarPrevia(); };
     // ✅ Punto 7 del reporte de Contratos — igual que en Contrato Masivo:
     // estas 2 fechas ya no se piden por separado, se auto-completan con
     // la Fecha de Firma al guardar (ver guardarContrato()).

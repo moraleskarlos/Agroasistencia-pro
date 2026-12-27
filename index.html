@@ -334,10 +334,18 @@
     </div>
   </div>
 
-  <div class="fila-ancha" style="margin-bottom:12px;">
+  <div class="fila-compacta" style="margin-bottom:12px;grid-template-columns:2fr 1fr 1.4fr;">
     <div class="form-group">
-      <label>Domicilio</label>
-      <input type="text" id="m-domicilio" placeholder="Calle, número, ciudad">
+      <label>Dirección (calle o pasaje)</label>
+      <input type="text" id="m-dom-calle" placeholder="Ej: Pasaje Los Aromos">
+    </div>
+    <div class="form-group">
+      <label>Número</label>
+      <input type="text" id="m-dom-numero" placeholder="Ej: 245 o s/n">
+    </div>
+    <div class="form-group">
+      <label>Comuna</label>
+      <input type="text" id="m-dom-comuna" data-fmt="comuna" placeholder="Ej: Linares" autocomplete="off">
     </div>
   </div>
 
@@ -2628,16 +2636,16 @@
 
   <!-- ══ MÓDULOS JS ══ -->
   <script src="js/datos.js?v=d9bc851f"></script>
-  <script src="js/core.js?v=1c5c4df8"></script>
+  <script src="js/core.js?v=e9017249"></script>
   <script src="js/auth.js?v=eaac7634"></script>
   <script src="js/empresas.js?v=07cffda9"></script>
-  <script src="js/registro-personal.js?v=6bb2dd3e"></script>
+  <script src="js/registro-personal.js?v=e259d789"></script>
   <script src="js/fichas-envio.js?v=1e61606f"></script>
   <script src="js/fichas-recibidas.js?v=b422e0d7"></script>
   <script src="js/trabajadores.js?v=86036e62"></script>
   <script src="js/vendor/qrcode.js?v=6e6189e2"></script>
   <script src="js/qr.js?v=82004eb9"></script>
-  <script src="js/contratos.js?v=708af150"></script>
+  <script src="js/contratos.js?v=58f18e8a"></script>
   <script src="js/anexos.js?v=86a648cd"></script>
   <script src="js/asistencia.js?v=343f845b"></script>
   <script src="js/planilla-asistencia.js?v=573fd7e5"></script>
@@ -2648,15 +2656,15 @@
   <script src="js/libro.js?v=ce18b136"></script>
   <script src="js/lre.js?v=bfb91957"></script>
   <script src="js/indicadores.js?v=f1918a81"></script>
-  <script src="js/gestion-laboral.js?v=4adb557b"></script>
+  <script src="js/gestion-laboral.js?v=c8b967c6"></script>
   <script src="js/bonos.js?v=9d8dbbd1"></script>
   <script src="js/descuentos.js?v=341a55a8"></script>
   <script src="js/previred.js?v=000ed9ff"></script>
   <script src="js/centralizacion.js?v=fcf7cafc"></script>
   <script src="js/vacaciones.js?v=c30c7aae"></script>
   <script src="js/finiquitos.js?v=3d9ee3d0"></script>
-  <script src="js/alertas.js?v=d48d6bfe"></script>
-  <script src="js/exportar.js?v=5d503aa5"></script>
+  <script src="js/alertas.js?v=897ab33a"></script>
+  <script src="js/exportar.js?v=36eb3fcb"></script>
   <script src="js/ayuda.js?v=cee77059"></script>
   <script src="js/init.js?v=80c2a00b"></script>
   <script>

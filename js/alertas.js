@@ -304,6 +304,10 @@ function calcularAlertas(){
   // constante, ver getPeriodoCerrado() en indicadores.js).
   const periodoCerrado = typeof getPeriodoCerrado === 'function' ? getPeriodoCerrado() : periodoActual;
   activos.forEach(t => {
+    // ✅ dic 2026 — solo a quien tuvo contrato vigente en ese mes (no a quien ingresó después)
+    const ctoP = typeof _getContratoVigente === 'function' ? _getContratoVigente(t.rut, periodoCerrado) : true;
+    if(!ctoP) return;
+    if(t.fecha_ingreso && t.fecha_ingreso.slice(0, 7) > periodoCerrado) return;
     const tieneLiq = (typeof liquidaciones_guardadas !== 'undefined' ? liquidaciones_guardadas : [])
       .some(l => l.rut === t.rut && l.periodo === periodoCerrado);
     if(!tieneLiq){

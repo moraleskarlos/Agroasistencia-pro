@@ -373,7 +373,8 @@ function cargarEnFormulario(t){
   set('m-correo',        t.correo_electronico);
   const chkSinCorreo = document.getElementById('m-sin-correo');
   if(chkSinCorreo){ chkSinCorreo.checked = !!t.sin_correo && !t.correo_electronico; _onSinCorreo(); }
-  set('m-domicilio',     t.domicilio);
+  { const pd = typeof partesDomicilio === 'function' ? partesDomicilio(t) : { calle: t.domicilio || '' };
+    set('m-dom-calle', pd.calle); set('m-dom-numero', pd.numero); set('m-dom-comuna', pd.comuna); }
   set('m-afp',           typeof nombreAfp === 'function' ? nombreAfp(t.afiliacion_afp) : t.afiliacion_afp);
   // Salud: fichas antiguas con "Isapre" genérica → se usa el nombre guardado
   // en Previred (isapre_nombre) o queda una opción temporal para elegir cuál.
@@ -540,7 +541,11 @@ function _leerDatosFormularioRegistro(){
     estado_civil:      document.getElementById('m-estado-civil').value,
     correo_electronico:document.getElementById('m-sin-correo')?.checked ? null : (document.getElementById('m-correo').value.trim()||null),
     sin_correo:        !!document.getElementById('m-sin-correo')?.checked,
-    domicilio:         document.getElementById('m-domicilio').value.trim(),
+    // ✅ dic 2026 — domicilio en partes; el texto completo lo usan los documentos
+    domicilio_calle:   document.getElementById('m-dom-calle').value.trim(),
+    domicilio_numero:  document.getElementById('m-dom-numero').value.trim(),
+    domicilio_comuna:  (typeof comunaOficial === 'function' && comunaOficial(document.getElementById('m-dom-comuna').value)) || document.getElementById('m-dom-comuna').value.trim(),
+    domicilio:         armarDomicilio(document.getElementById('m-dom-calle').value, document.getElementById('m-dom-numero').value, (typeof comunaOficial === 'function' && comunaOficial(document.getElementById('m-dom-comuna').value)) || document.getElementById('m-dom-comuna').value),
     afiliacion_afp:    document.getElementById('m-afp').value,
     sistema_salud:     document.getElementById('m-salud').value,
     isapre_nombre:     esIsapre(document.getElementById('m-salud').value) && document.getElementById('m-salud').value !== 'Isapre' ? document.getElementById('m-salud').value : null,
@@ -998,7 +1003,16 @@ function _validarFilasExcel(){
       fecha_nacimiento,
       sexo,
       estado_civil,
-      domicilio:         (row['Domicilio']  || '').toString().trim(),
+      ...(() => {   // ✅ dic 2026 — Dirección / Número / Comuna (o la columna antigua Domicilio)
+        const calle = (row['Dirección'] || row['Direccion'] || '').toString().trim();
+        const num   = (row['Número'] || row['Numero'] || '').toString().trim();
+        const comRaw= (row['Comuna'] || '').toString().trim();
+        const com   = (typeof comunaOficial === 'function' && comunaOficial(comRaw)) || comRaw;
+        if(calle || num || com) return { domicilio_calle: calle, domicilio_numero: num, domicilio_comuna: com, domicilio: armarDomicilio(calle, num, com) };
+        const viejo = (row['Domicilio'] || '').toString().trim();
+        const p = separarDomicilio(viejo);
+        return { domicilio_calle: p.calle, domicilio_numero: p.numero, domicilio_comuna: p.comuna, domicilio: viejo };
+      })(),
       correo_electronico:correo_electronico || null,
       sin_correo,
       afiliacion_afp:    (typeof nombreAfp === 'function' ? nombreAfp(row['AFP'] || row['afp']) : '') || normalizar(row['AFP']  || row['afp'],   mapAfp),
@@ -1126,7 +1140,7 @@ function _renderPreviewExcel(){
       <td>${f.fila}</td><td>${pill}</td>
       <td class="rut-mono">${esc(crudo(c['RUT'] || c['Rut']))}</td><td><strong>${esc(nom || '—')}</strong>${notas}</td><td>${esc(crudo(c['Nacionalidad']))}</td>
       <td>${esc(crudo(c['Fecha Nacimiento']))}</td><td>${esc(crudo(c['Sexo']))}</td><td>${esc(crudo(c['Estado Civil']))}</td>
-      <td>${esc(crudo(c['Domicilio']))}</td><td>${esc(crudo(c['Correo']))}</td><td>${esc(crudo(c['AFP']))}</td><td>${esc(crudo(c['Salud']))}</td><td>${esc(crudo(c['Plan Isapre (UF)']))}</td>
+      <td>${esc(crudo(c['Domicilio'] || armarDomicilio(c['Dirección'], c['Número'], c['Comuna'])))}</td><td>${esc(crudo(c['Correo']))}</td><td>${esc(crudo(c['AFP']))}</td><td>${esc(crudo(c['Salud']))}</td><td>${esc(crudo(c['Plan Isapre (UF)']))}</td>
       <td>${esc(crudo(c['Fecha Ingreso']))}</td>
       ${_loteDesdeArchivo ? `<td>${esc(crudo(String(c['Empresa Contratista'] || '').split(' · ')[0]))}</td><td>${esc(crudo(c['Cargo']))}</td>` : ''}
       <td>${esc(crudo(c['Situación Migratoria']))}</td><td>${esc(crudo(c['N° Pasaporte o Comprobante']))}</td><td>${esc(crudo(c['Fecha Venc. Documento']))}</td>
@@ -1448,7 +1462,7 @@ function _actualizarSemaforoMigratorio(){
 const _BORRADOR_KEY = 'rp_borrador_trabajador';
 const _CAMPOS_BORRADOR = [
   'm-rut','m-nombre','m-nombres','m-ap-paterno','m-ap-materno','m-plan-isapre','m-nacionalidad','m-otra-nac','m-fecha-nac','m-sexo','m-estado-civil',
-  'm-correo','m-sin-correo','m-domicilio','m-afp','m-salud','m-pensionado-invalidez','m-empresa-contratista',
+  'm-correo','m-sin-correo','m-dom-calle','m-dom-numero','m-dom-comuna','m-afp','m-salud','m-pensionado-invalidez','m-empresa-contratista',
   'm-cargas-simples','m-cargas-maternales','m-cargas-invalidez','m-tramo-af',
   'm-cargo','cargo-otro','m-fecha-ingreso',
   'm-tipo-doc-mig','m-num-doc-mig','m-fecha-venc-mig','m-rut-original',
@@ -1661,7 +1675,8 @@ function abrirCorreccionFilaExcel(indice){
       ${campo('Fecha nacimiento *', fecha('cf-fnac', row['Fecha Nacimiento']))}
       ${campo('Sexo *', sel('cf-sexo', ['Hombre','Mujer'], v('Sexo')))}
       ${campo('Estado civil *', sel('cf-civil', civiles, v('Estado Civil')))}
-      ${campo('Domicilio', inp('cf-dom', v('Domicilio')), 2)}
+      ${(() => { const p = v('Dirección') || v('Número') || v('Comuna') ? { calle: v('Dirección'), numero: v('Número'), comuna: v('Comuna') } : separarDomicilio(v('Domicilio'));
+        return campo('Dirección', inp('cf-dom-calle', p.calle)) + campo('Número', inp('cf-dom-num', p.numero)) + campo('Comuna', inp('cf-dom-com', p.comuna, 'data-fmt="comuna"')); })()}
       ${campo('Correo', inp('cf-correo', v('Correo')))}
       ${campo('&nbsp;', `<label class="corr-chk"><input type="checkbox" id="cf-sin-correo"${/^s[ií]/i.test(v('No tiene correo')) ? ' checked' : ''}> No tiene correo</label>`)}
       ${campo('AFP *', sel('cf-afp', typeof AFP_PLANTILLA !== 'undefined' ? AFP_PLANTILLA : [], v('AFP')))}
@@ -1701,7 +1716,7 @@ function guardarCorreccionFilaExcel(){
   Object.assign(row, {
     'RUT': g('cf-rut'), 'Nombres': g('cf-nombres'), 'Apellido Paterno': g('cf-paterno'), 'Apellido Materno': g('cf-materno'),
     'Nacionalidad': g('cf-nac'), 'Fecha Nacimiento': g('cf-fnac'), 'Sexo': g('cf-sexo'), 'Estado Civil': g('cf-civil'),
-    'Domicilio': g('cf-dom'), 'Correo': document.getElementById('cf-sin-correo')?.checked ? '' : g('cf-correo'),
+    'Domicilio': '', 'Dirección': g('cf-dom-calle'), 'Número': g('cf-dom-num'), 'Comuna': g('cf-dom-com'), 'Correo': document.getElementById('cf-sin-correo')?.checked ? '' : g('cf-correo'),
     'No tiene correo': document.getElementById('cf-sin-correo')?.checked ? 'Sí' : '',
     'AFP': g('cf-afp'), 'Salud': g('cf-salud'), 'Plan Isapre (UF)': g('cf-plan'), 'Fecha Ingreso': g('cf-fing'),
     'Empresa Contratista': g('cf-emp'), 'Cargo': g('cf-cargo'),

@@ -151,7 +151,7 @@ const SALUD_PLANTILLA = () => ['Fonasa', ...(typeof PREVIRED_ISAPRES !== 'undefi
 const SITUACION_MIG_PLANTILLA = ['Residencia Temporal','Residencia Definitiva','Prórroga / Ampliación de Residencia (180 días)','Documento en trámite','Otro'];
 const COLS_PLANTILLA = [
   ['RUT',14],['Nombres',22],['Apellido Paterno',18],['Apellido Materno',18],['Nacionalidad',14],['Fecha Nacimiento',16],['Sexo',10],['Estado Civil',14],
-  ['Domicilio',30],['Correo',26],['No tiene correo',12],['AFP',12],['Salud',20],['Plan Isapre (UF)',14],['Fecha Ingreso',14],
+  ['Dirección',26],['Número',10],['Comuna',16],['Correo',26],['No tiene correo',12],['AFP',12],['Salud',20],['Plan Isapre (UF)',14],['Fecha Ingreso',14],
   ['Empresa Contratista',34],['Cargo',30],['Situación Migratoria',30],['N° Pasaporte o Comprobante',24],['Fecha Venc. Documento',20],
 ];
 

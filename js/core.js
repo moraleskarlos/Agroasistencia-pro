@@ -1001,6 +1001,45 @@ function comunaOficial(txt){
   const hit = LRE_COMUNAS.find(([, c]) => _normTextoComuna(c) === n);
   return hit ? hit[1] : null;
 }
+/* ✅ dic 2026 — domicilio en partes (dirección, número, comuna) y su texto completo */
+function armarDomicilio(calle, numero, comuna){
+  const c = String(calle || '').trim(), n = String(numero || '').trim(), co = String(comuna || '').trim();
+  return [[c, n].filter(Boolean).join(' '), co].filter(Boolean).join(', ');
+}
+function separarDomicilio(texto){
+  let t = String(texto || '').trim().replace(/\s+/g, ' ');
+  const r = { calle: '', numero: '', comuna: '' };
+  if(!t) return r;
+  const i = t.lastIndexOf(',');
+  if(i > 0){
+    const of = typeof comunaOficial === 'function' ? comunaOficial(t.slice(i + 1).trim()) : null;
+    if(of){ r.comuna = of; t = t.slice(0, i).trim(); }
+  }
+  const m = t.match(/^(.*?)[\s,]+(?:n[°º]?\s*)?(\d+[a-zA-Z]?|s\/n)$/i);
+  if(m && m[1]){ r.calle = m[1].replace(/,$/, '').trim(); r.numero = m[2]; }
+  else r.calle = t;
+  return r;
+}
+function partesDomicilio(t){
+  if(t && (t.domicilio_calle || t.domicilio_numero || t.domicilio_comuna))
+    return { calle: t.domicilio_calle || '', numero: t.domicilio_numero || '', comuna: t.domicilio_comuna || '' };
+  return separarDomicilio(t?.domicilio);
+}
+
+/* ✅ dic 2026 — los campos de fecha aceptaban años de 6 dígitos (202622):
+   se fija un tope a todos, también a los que se crean después. */
+function _topeAnioFechas(raiz){
+  (raiz || document).querySelectorAll?.('input[type="date"]:not([max])').forEach(i => i.setAttribute('max', '9999-12-31'));
+  (raiz || document).querySelectorAll?.('input[type="month"]:not([max])').forEach(i => i.setAttribute('max', '9999-12'));
+}
+if(typeof document !== 'undefined'){
+  const _iniTope = () => {
+    _topeAnioFechas(document);
+    try{ new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if(n.nodeType === 1){ if(n.matches?.('input[type="date"]:not([max])')) n.setAttribute('max', '9999-12-31'); _topeAnioFechas(n); } }))).observe(document.body, { childList: true, subtree: true }); }catch(e){}
+  };
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _iniTope); else _iniTope();
+}
+
 function _datalistComunas(){
   let dl = document.getElementById('dl-comunas');
   if(!dl && typeof LRE_COMUNAS !== 'undefined'){
