@@ -410,7 +410,8 @@ function renderTablaExtranjeros(){
       <td>${_badgeDocMig(t)}</td>
       <td class="wrap-ok" style="font-size:13.5px;min-width:110px;">${mandante ? mandante.nombre : '—'}</td>
       <td style="white-space:nowrap;">
-        <button class="btn btn-secondary btn-sm" onclick="editarTrabajador('${t.id}')" title="Editar datos (renovar documento)"><i class="ti ti-edit"></i> Editar</button>
+        <button class="btn btn-primary btn-sm" onclick="abrirRenovacionMigratoria('${t.rut}')" title="Registrar el nuevo documento que presentó"><i class="ti ti-refresh"></i> Renovar</button>
+        <button class="btn btn-secondary btn-sm" onclick="editarTrabajador('${t.id}')" title="Corregir datos de la ficha"><i class="ti ti-edit"></i> Editar</button>
         <button class="btn btn-secondary btn-sm" onclick="verPerfilTrabajador('${t.id}')" title="Ficha del trabajador"><i class="ti ti-id"></i> Ficha</button>
       </td>
     </tr>`;
@@ -907,4 +908,123 @@ function _verDocumentoCarpeta(indice){
     return;
   }
 
+}
+
+
+/* ════════════════════════════════════════════════════════
+   RENOVACIÓN DEL DOCUMENTO MIGRATORIO (dic 2026)
+   Registra lo que presentó el trabajador (definitiva, nueva temporal,
+   prórroga de 180 días o documento en trámite) sin abrir la ficha. El
+   documento anterior queda en la carpeta como historial.
+   ════════════════════════════════════════════════════════ */
+const _MIG_OPCIONES = [
+  ['def', 'Residencia Definitiva', 'Ingresa el vencimiento de su cédula de identidad (se renueva cada 5 años).'],
+  ['tem', 'Nueva Residencia Temporal', 'Ingresa la nueva fecha de vencimiento.'],
+  ['pro', 'Prórroga / Ampliación de 180 días', 'Se propone la fecha actual + 180 días; puedes corregirla.'],
+  ['tra', 'Documento en trámite', 'Comprobante de solicitud: puede seguir trabajando mientras se resuelve.'],
+];
+const _MIG_TIPO = { def: 'Residencia Definitiva', tem: 'Residencia Temporal', pro: 'Prórroga / Ampliación de Residencia (180 días)', tra: 'Documento en trámite' };
+let _migRut = '', _migOp = '';
+function _migSumarDias(f, n){ const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
+function _migContrato(t){
+  const hoy = hoyISO();
+  const l = (contratos || []).filter(c => (_mismoTrabajador(c.trabajador_id, t.id) || c.trabajador_rut === t.rut) && (c.tipo === 'indefinido' || !c.fecha_termino || c.fecha_termino >= hoy));
+  return l.sort((a, b) => (b.fecha_inicio || '').localeCompare(a.fecha_inicio || ''))[0] || null;
+}
+function abrirRenovacionMigratoria(rut){
+  const t = trabajadores.find(x => x.rut === rut);
+  if(!t){ toast('⚠️ No se encontró el trabajador', 'error'); return; }
+  _migRut = rut; _migOp = '';
+  const c = _migContrato(t);
+  const dias = t.fecha_venc_migratorio ? _diasHastaFecha(t.fecha_venc_migratorio) : null;
+  const venceTxt = t.tipo_doc_migratorio === 'Documento en trámite'
+    ? `en trámite${t.num_doc_migratorio ? ' (N° ' + t.num_doc_migratorio + ')' : ''}${t.fecha_solicitud_tramite ? ' desde el ' + fmtFecha(t.fecha_solicitud_tramite) : ''}`
+    : (t.fecha_venc_migratorio ? `vence el <b style="color:${dias !== null && dias <= 30 ? 'var(--t-peligro)' : 'inherit'};">${fmtFecha(t.fecha_venc_migratorio)}</b> (${dias < 0 ? 'vencido hace ' + (-dias) + ' día' + (dias === -1 ? '' : 's') : dias === 0 ? 'hoy' : 'en ' + dias + ' día' + (dias === 1 ? '' : 's')})` : 'sin fecha');
+  const contTxt = c ? (c.tipo === 'indefinido' || !c.fecha_termino ? ' · contrato indefinido' : ` · contrato hasta el ${fmtFecha(c.fecha_termino)}`) : ' · sin contrato vigente';
+  document.getElementById('mig-r-cuerpo').innerHTML = `
+    <div style="font-size:14.5px;"><b>${t.nombre}</b> · ${t.rut}${t.nacionalidad ? ' · ' + t.nacionalidad : ''}</div>
+    <div style="font-size:13.5px;margin:4px 0 10px;">Documento actual: <b>${t.tipo_doc_migratorio || '—'}</b> · ${venceTxt}${contTxt}</div>
+    <div class="form-label" style="margin-bottom:2px;">¿Qué presentó el trabajador? *</div>
+    ${_MIG_OPCIONES.map(([v, tit, sub]) => `<label class="mig-op" id="mig-op-${v}" style="display:flex;gap:10px;align-items:flex-start;border:1.5px solid #d0d5dd;border-radius:8px;padding:10px 12px;margin:6px 0;cursor:pointer;">
+      <input type="radio" name="mig-r-op" value="${v}" onchange="_migElegir('${v}')" style="width:16px;height:16px;flex:none;margin-top:2px;"><span><b>${tit}</b><div style="font-size:13px;color:var(--texto2);">${sub}</div></span></label>`).join('')}
+    <div id="mig-r-campos" style="display:none;">
+      <div class="form-grid" style="margin-top:10px;">
+        <div class="f-group" id="mig-r-g-fecha"><label class="form-label" id="mig-r-l-fecha">Nueva fecha de vencimiento *</label><input class="f-input" type="date" id="mig-r-fecha" oninput="_migNota()"></div>
+        <div class="f-group" id="mig-r-g-num" style="display:none;"><label class="form-label">N° del comprobante de solicitud *</label><input class="f-input" id="mig-r-num" maxlength="40" placeholder="N° de solicitud"></div>
+        <div class="f-group"><label class="form-label" id="mig-r-l-pres">Fecha en que lo presentó</label><input class="f-input" type="date" id="mig-r-pres" value="${hoyISO()}" max="${hoyISO()}"></div>
+      </div>
+      <div id="mig-r-nota" style="font-size:13px;margin-top:6px;"></div>
+    </div>
+    <div class="tf-rut" style="margin-top:8px;">El documento anterior queda en su carpeta como historial. La ficha se actualiza sola.</div>
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
+      <button class="btn btn-secondary" onclick="document.getElementById('modal-migratorio').style.display='none'">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarRenovacionMigratoria()"><i class="ti ti-check"></i> Registrar renovación</button></div>`;
+  document.getElementById('modal-migratorio').style.display = 'flex';
+}
+function _migElegir(op){
+  _migOp = op;
+  const t = trabajadores.find(x => x.rut === _migRut) || {};
+  _MIG_OPCIONES.forEach(([v]) => { const el = document.getElementById('mig-op-' + v); if(el){ const r = el.querySelector('input'); if(r) r.checked = v === op; el.style.borderColor = v === op ? 'var(--t-acento)' : '#d0d5dd'; el.style.background = v === op ? 'var(--t-acento-sua,#eef6f7)' : '#fff'; } });
+  document.getElementById('mig-r-campos').style.display = '';
+  const tra = op === 'tra';
+  document.getElementById('mig-r-g-fecha').style.display = tra ? 'none' : '';
+  document.getElementById('mig-r-g-num').style.display = tra ? '' : 'none';
+  document.getElementById('mig-r-l-pres').textContent = tra ? 'Fecha de la solicitud *' : 'Fecha en que lo presentó';
+  document.getElementById('mig-r-l-fecha').textContent = op === 'def' ? 'Vencimiento de la cédula de identidad *' : 'Nueva fecha de vencimiento *';
+  const f = document.getElementById('mig-r-fecha');
+  if(op === 'pro'){
+    const base = t.fecha_venc_migratorio && t.tipo_doc_migratorio !== 'Documento en trámite' && t.tipo_doc_migratorio !== 'Residencia Definitiva' ? t.fecha_venc_migratorio : hoyISO();
+    f.value = _migSumarDias(base, 180);
+  } else f.value = '';
+  _migNota();
+}
+function _migNota(){
+  const el = document.getElementById('mig-r-nota');
+  if(!el) return;
+  const t = trabajadores.find(x => x.rut === _migRut) || {};
+  const f = document.getElementById('mig-r-fecha')?.value || '';
+  if(_migOp === 'tra' || !f){ el.innerHTML = _migOp === 'tra' ? '<span style="color:var(--texto2);">Te recordaremos a los 90 días de la solicitud revisar si ya se resolvió.</span>' : ''; return; }
+  const c = _migContrato(t);
+  if(c && c.tipo !== 'indefinido' && c.fecha_termino){
+    el.innerHTML = f >= c.fecha_termino ? `<span style="color:var(--t-ok);">✅ Cubre su contrato completo (hasta el ${fmtFecha(c.fecha_termino)}).</span>`
+      : `<span style="color:var(--t-aviso);">⚠️ Vence el ${fmtFecha(f)}, antes del término de su contrato (${fmtFecha(c.fecha_termino)}).</span>`;
+  } else el.innerHTML = c ? '<span style="color:var(--texto2);">Contrato indefinido: el sistema avisará antes del nuevo vencimiento.</span>' : '';
+}
+function guardarRenovacionMigratoria(){
+  const idx = trabajadores.findIndex(x => x.rut === _migRut);
+  if(idx < 0) return;
+  const t = trabajadores[idx], op = _migOp, hoy = hoyISO();
+  if(!op){ toast('⚠️ Elige qué documento presentó el trabajador', 'error'); return; }
+  const fecha = document.getElementById('mig-r-fecha')?.value || '';
+  const pres = document.getElementById('mig-r-pres')?.value || '';
+  const num = (document.getElementById('mig-r-num')?.value || '').trim();
+  const nuevo = { tipo_doc_migratorio: _MIG_TIPO[op] };
+  if(op === 'tra'){
+    if(!num){ toast('⚠️ Escribe el N° del comprobante de solicitud', 'error'); return; }
+    if(!pres){ toast('⚠️ Indica la fecha de la solicitud', 'error'); return; }
+    if(pres > hoy){ toast('⚠️ La fecha de la solicitud no puede ser futura', 'error'); return; }
+    Object.assign(nuevo, { num_doc_migratorio: num, fecha_solicitud_tramite: pres });
+  } else {
+    if(!fecha){ toast('⚠️ Indica la nueva fecha de vencimiento', 'error'); return; }
+    if(fecha <= hoy){ toast('⚠️ La nueva fecha de vencimiento debe ser posterior a hoy', 'error'); return; }
+    const venceActual = ['Residencia Temporal', 'Prórroga / Ampliación de Residencia (180 días)'].includes(t.tipo_doc_migratorio) ? t.fecha_venc_migratorio : '';
+    if((op === 'tem' || op === 'pro') && venceActual && fecha <= venceActual){ toast(`⚠️ La nueva fecha debe ser posterior al vencimiento actual (${fmtFecha(venceActual)})`, 'error'); return; }
+    Object.assign(nuevo, { fecha_venc_migratorio: fecha, num_doc_migratorio: '', fecha_solicitud_tramite: '' });
+  }
+  if(pres) nuevo.fecha_presentacion_migratorio = pres;
+  const fmtMig = v => v ? fmtFecha(v) : 'sin fecha';
+  const antes = `${t.tipo_doc_migratorio || '—'}${t.tipo_doc_migratorio === 'Documento en trámite' ? (t.num_doc_migratorio ? ' N° ' + t.num_doc_migratorio : '') : ' (vencía ' + fmtMig(t.fecha_venc_migratorio) + ')'}`;
+  const despues = `${nuevo.tipo_doc_migratorio}${op === 'tra' ? ' N° ' + num + ' (solicitado el ' + fmtFecha(pres) + ')' : ' (vence ' + fmtMig(fecha) + ')'}`;
+  if(typeof registrarDocumentoCarpeta === 'function') registrarDocumentoCarpeta({
+    trabajador_id: t.id, trabajador_rut: t.rut, empresa_propia_id: t.empresa_propia_id || '',
+    tipo: 'migratorio', subtipo: 'renovacion', folio: 'MIG-' + Date.now().toString(36).toUpperCase(),
+    fecha_firma: pres || hoy, ref_id: 'mig:' + t.rut + ':' + Date.now(),
+    descripcion: `Renovación de documento migratorio — ${antes} → ${despues}` });
+  trabajadores[idx] = { ...t, ...nuevo };
+  guardarLocal();
+  document.getElementById('modal-migratorio').style.display = 'none';
+  toast(`✅ Documento de ${t.nombre.split(' ').slice(0, 2).join(' ')} registrado: ${despues}`, 'exito');
+  if(typeof renderTablaExtranjeros === 'function') renderTablaExtranjeros();
+  if(document.getElementById('p-alertas')?.classList.contains('activa') && typeof renderAlertas === 'function') renderAlertas();
+  if(typeof actualizarBadgeAlertas === 'function') actualizarBadgeAlertas();
 }

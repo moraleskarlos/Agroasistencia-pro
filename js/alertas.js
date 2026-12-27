@@ -165,8 +165,8 @@ function calcularAlertas(){
           () => editarTrabajador(t.id)));
       } else if(sem === 'negro'){
         alertas.push(_alerta('critico','Trabajadores',`mig_vencido_${t.rut}`,
-          'Documento migratorio vencido', `El documento de ${t.nombre} está vencido`,
-          () => editarTrabajador(t.id)));
+          'Documento migratorio vencido', `El documento de ${t.nombre} venció el ${fmtFecha(t.fecha_venc_migratorio)}. Si presentó uno nuevo o está en trámite, regístralo.`,
+          [{ texto:'Registrar renovación', icono:'ti-refresh', fn: () => abrirRenovacionMigratoria(t.rut) }, { texto:'Ver ficha', icono:'ti-id', fn: () => editarTrabajador(t.id) }]));
       } else if(sem === 'rojo'){
         // ✅ dic 2026 — 30 a 8 días amarilla; 7 días o menos roja (vuelve aunque se haya leído)
         const dias = Math.round((new Date(t.fecha_venc_migratorio + 'T12:00:00') - new Date(hoyISO() + 'T12:00:00')) / 86400000);
@@ -176,8 +176,15 @@ function calcularAlertas(){
           ? ` Su contrato sigue hasta el ${fmtFecha(ctoM.fecha_termino)}.` : (ctoM && !ctoM.fecha_termino ? ' Su contrato es indefinido.' : '');
         alertas.push(_alerta(rojo ? 'critico' : 'preventivo','Trabajadores',`mig_por_vencer_${t.rut}_${rojo ? 'rojo' : 'amarillo'}`,
           'Documento migratorio vence pronto',
-          `El permiso de ${t.nombre} vence el ${fmtFecha(t.fecha_venc_migratorio)} (${dias === 0 ? 'hoy' : dias === 1 ? 'mañana' : 'en ' + dias + ' días'}).${sigue} Si está renovando, registra "Documento en trámite" con el N° del comprobante.`,
-          () => editarTrabajador(t.id)));
+          `El permiso de ${t.nombre} vence el ${fmtFecha(t.fecha_venc_migratorio)} (${dias === 0 ? 'hoy' : dias === 1 ? 'mañana' : 'en ' + dias + ' días'}).${sigue} Si presentó su nuevo documento o está en trámite, regístralo.`,
+          [{ texto:'Registrar renovación', icono:'ti-refresh', fn: () => abrirRenovacionMigratoria(t.rut) }, { texto:'Ver ficha', icono:'ti-id', fn: () => editarTrabajador(t.id) }]));
+      } else if(sem === 'tramite' && t.fecha_solicitud_tramite){
+        // ✅ dic 2026 — seguimiento del trámite: a los 90 días de la solicitud
+        const dt = Math.round((new Date(hoyISO() + 'T12:00:00') - new Date(t.fecha_solicitud_tramite + 'T12:00:00')) / 86400000);
+        if(dt >= 90) alertas.push(_alerta('importante','Trabajadores',`mig_tramite_${t.rut}_${t.fecha_solicitud_tramite}`,
+          'Trámite migratorio sin resolver',
+          `${t.nombre} tiene su documento en trámite desde el ${fmtFecha(t.fecha_solicitud_tramite)} (${dt} días)${t.num_doc_migratorio ? ', comprobante N° ' + t.num_doc_migratorio : ''}. ¿Ya se resolvió? Si le entregaron la residencia, regístrala.`,
+          [{ texto:'Registrar renovación', icono:'ti-refresh', fn: () => abrirRenovacionMigratoria(t.rut) }]));
       }
     }
   });
