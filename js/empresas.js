@@ -722,9 +722,11 @@ function estadoVencimiento(fecha){
   // día antes de la real. Se ancla al mediodía, mismo criterio que
   // _calcularSemaforo() (trabajadores.js).
   const venc = new Date(fecha+'T12:00:00');
-  const dias=(venc-new Date())/(1000*60*60*24);
+  // ✅ dic 2026 — días de calendario (antes, el último día después del mediodía ya salía VENCIDO)
+  const dias = Math.round((venc - new Date(hoyISO()+'T12:00:00')) / (1000*60*60*24));
   const txt=venc.toLocaleDateString('es-CL');
+  if(dias===0) return{texto:txt,color:'var(--t-aviso)',badge:'<span style="background:var(--t-aviso-sua);color:var(--t-aviso);font-size:13.5px;font-weight:700;padding:2px 7px;border-radius:99px;margin-left:6px;">⚡ Vence hoy</span>',dias};
   if(dias<0)   return{texto:txt,color:'var(--t-peligro)',badge:'<span style="background:var(--t-peligro-sua);color:var(--t-peligro);font-size:13.5px;font-weight:700;padding:2px 7px;border-radius:99px;margin-left:6px;">🔴 VENCIDO</span>',dias};
-  if(dias<=30) return{texto:txt,color:'var(--t-aviso)',badge:`<span style="background:var(--t-aviso-sua);color:var(--t-aviso);font-size:13.5px;font-weight:700;padding:2px 7px;border-radius:99px;margin-left:6px;">⚡ Vence en ${Math.ceil(dias)}d</span>`,dias};
+  if(dias<=30) return{texto:txt,color:'var(--t-aviso)',badge:`<span style="background:var(--t-aviso-sua);color:var(--t-aviso);font-size:13.5px;font-weight:700;padding:2px 7px;border-radius:99px;margin-left:6px;">⚡ Vence en ${dias}d</span>`,dias};
   return{texto:txt,color:'var(--t-ok)',badge:'',dias};
 }

@@ -155,7 +155,7 @@ function verQRFormularioFicha(){
         <button class="btn btn-secondary btn-sm" onclick="document.getElementById('modal-qr-ficha').style.display='none'"><i class="ti ti-x"></i></button>
       </div>
       <div id="qr-ficha-imprimir">
-        <img src="https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=${encodeURIComponent(url)}" alt="QR" style="width:240px;height:240px;">
+        <div class="qr-ficha-svg" style="width:240px;height:240px;margin:0 auto;padding:8px;background:#fff;">${typeof _svgQR === 'function' ? _svgQR(url) : 'QR no disponible'}</div>
         <div style="font-size:15px;font-weight:700;margin-top:8px;">Escanea y completa tu ficha</div>
       </div>
       <div style="font-size:13px;color:var(--t-tinta-2);word-break:break-all;margin:10px 0 14px;">${url}</div>
@@ -173,7 +173,7 @@ function imprimirQRFicha(){
   const v = window.open('', '_blank');
   if(!v) return;
   v.document.write(`<html><head><title>QR ficha de ingreso</title></head><body style="font-family:sans-serif;text-align:center;padding-top:60px;">
-    <h2 style="margin-bottom:20px;">Ficha de ingreso de trabajadores</h2>${html.replace('240x240','420x420').replace(/width:240px;height:240px/, 'width:420px;height:420px')}
+    <h2 style="margin-bottom:20px;">Ficha de ingreso de trabajadores</h2>${html.replace(/width:240px;height:240px/, 'width:420px;height:420px')}
     <p style="font-size:18px;margin-top:20px;">1. Abre la cámara del celular · 2. Apunta al código · 3. Completa tus datos</p>
     <script>setTimeout(()=>print(),600)<\/script></body></html>`);
   v.document.close();

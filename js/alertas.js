@@ -176,6 +176,7 @@ function calcularAlertas(){
   });
 
   // Contrato: sin contrato / vencido / por vencer
+  const _porVencer = {};   // ✅ dic 2026 — fecha → trabajadores (una alerta por fecha)
   activos.forEach(t => {
     const contrato = _contratoActualAlerta(t);
     if(!contrato){
@@ -211,11 +212,8 @@ function calcularAlertas(){
             'Contrato vencido: falta el finiquito', `El contrato de ${t.nombre} venció hace ${Math.abs(dias)} día(s) (${fTer}) y no tiene finiquito`,
             [{ texto:'Finiquitar', icono:'ti-file-check', fn: () => irAFiniquitarDesdeAlerta(t.rut) }]));
         }
-      } else if(dias <= 15){
-        alertas.push(_alerta('importante','Contratos',`contrato_por_vencer_${t.rut}`,
-          'Contrato vence pronto', `El contrato de ${t.nombre} vence en ${dias} día(s) (${fTer}). La prórroga se firma antes de esa fecha.`,
-          [{ texto:'Prorrogar (anexo)', icono:'ti-paperclip', fn: () => irAProrrogaDesdeAlerta(t.rut) },
-           { texto:'Finiquitar', icono:'ti-file-check', fn: () => irAFiniquitarDesdeAlerta(t.rut) }]));
+      } else if(dias <= 3){
+        (_porVencer[contrato.fecha_termino] = _porVencer[contrato.fecha_termino] || { dias, lista: [] }).lista.push(t);
       }
     }
   });
@@ -448,6 +446,27 @@ function calcularAlertas(){
     }
   });
 
+  // ✅ dic 2026 — vencimientos agrupados por fecha: 3 días antes en amarillo,
+  // 1 día antes o el mismo día en rojo (el id cambia de nivel: si se marcó
+  // leída en amarillo, vuelve a aparecer en rojo).
+  Object.entries(_porVencer).sort((a, b) => a[0].localeCompare(b[0])).forEach(([fecha, g]) => {
+    const rojo = g.dias <= 1;
+    const n = g.lista.length;
+    const cuando = g.dias === 0 ? 'hoy' : g.dias === 1 ? 'mañana' : `en ${g.dias} días`;
+    const fTxt = typeof fmtFecha === 'function' ? fmtFecha(fecha) : fecha;
+    const nombres = g.lista.map(t => t.nombre).join(', ');
+    const titulo = n === 1 ? `Contrato vence ${cuando}` : `${n} contratos vencen ${cuando}`;
+    const detalle = n === 1
+      ? `El contrato de ${nombres} vence el ${fTxt}. La prórroga se firma antes de esa fecha.`
+      : `Vencen el ${fTxt}: ${nombres}. La prórroga se firma antes de esa fecha.`;
+    const botones = n === 1
+      ? [{ texto:'Prorrogar (anexo)', icono:'ti-paperclip', fn: () => irAProrrogaDesdeAlerta(g.lista[0].rut) },
+         { texto:'Finiquitar', icono:'ti-file-check', fn: () => irAFiniquitarDesdeAlerta(g.lista[0].rut) }]
+      : [{ texto:'Ver en Finiquitos', icono:'ti-list', fn: () => { irA('finiquitos'); setTimeout(() => { if(typeof _finFiltro !== 'undefined'){ _finFiltro = 'pronto'; renderListaFiniquitos(); } }, 150); } },
+         { texto:'Prorrogar (anexo)', icono:'ti-paperclip', fn: () => irAProrrogaDesdeAlerta(null) }];
+    alertas.push(_alerta(rojo ? 'critico' : 'preventivo', 'Contratos', `contrato_vence_${fecha}_${rojo ? 'rojo' : 'amarillo'}`, titulo, detalle, botones));
+  });
+
   (typeof finiquitos_guardados !== 'undefined' ? finiquitos_guardados : []).forEach(f => {
     if(f.estado !== 'ratificado'){
       // ✅ dic 2026 — con 30 días o menos no hay ratificación (Art. 177): falta la firma
@@ -467,7 +486,7 @@ function calcularAlertas(){
       const empId = e.id || e.rut;
       alertas.push(_alerta('importante','Empresas',`mandante_vigencia_${empId}`,
         est.dias < 0 ? 'Vigencia con mandante vencida' : 'Vigencia con mandante próxima a vencer',
-        `${e.nombre}: ${est.dias<0 ? 'vencida' : 'vence en '+Math.ceil(est.dias)+' día(s)'}`,
+        `${e.nombre}: ${est.dias<0 ? 'vencida' : est.dias === 0 ? 'vence hoy' : 'vence en '+est.dias+' día(s)'}`,
         () => { irA('contratistas'); setTimeout(() => { if(typeof _resaltarYScroll==='function') _resaltarYScroll('fila-mandante-'+empId); }, 150); }));
     }
   });
@@ -546,7 +565,16 @@ function mostrarBienvenidaAlertas(){
   const cont  = document.getElementById('ba-contenido');
   if(!modal || !cont) return;
 
-  const alertas = actualizarBadgeAlertas().filter(a => !a.leida);
+  const todas = actualizarBadgeAlertas().filter(a => !a.leida);
+  // ✅ dic 2026 — la ventana aparece solo si hay alertas rojas (siempre) o
+  // alertas nuevas que todavía no se habían mostrado (una sola vez).
+  const LOCAL_MOSTRADAS = 'agro_alertas_mostradas';
+  const mostradas = new Set(Datos.leer(LOCAL_MOSTRADAS, []) || []);
+  const nuevas = todas.filter(a => a.severidad !== 'critico' && !mostradas.has(a.id));
+  const rojas  = todas.filter(a => a.severidad === 'critico');
+  if(!rojas.length && !nuevas.length) return;
+  Datos.guardar(LOCAL_MOSTRADAS, [...new Set([...todas.map(a => a.id)])]);
+  const alertas = [...rojas, ...nuevas];
   const nombre  = (typeof sesionActiva !== 'undefined' && sesionActiva?.nombre) ? sesionActiva.nombre.split(' ')[0] : '';
   const { emoji, texto } = _saludoHora();
   const fechaTxt = new Date().toLocaleDateString('es-CL', { day:'numeric', month:'long', year:'numeric' });
@@ -572,8 +600,8 @@ function mostrarBienvenidaAlertas(){
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:22px;">
         ${criticas ? `<div class="resumen-sev critico"><span>🔴 Críticas</span><strong>${criticas}</strong></div>` : ''}
-        ${importantes ? `<div class="resumen-sev importante"><span>🟠 Importantes</span><strong>${importantes}</strong></div>` : ''}
-        ${preventivas ? `<div class="resumen-sev preventivo"><span>🟡 Preventivas</span><strong>${preventivas}</strong></div>` : ''}
+        ${importantes ? `<div class="resumen-sev importante"><span>🟠 Importantes nuevas</span><strong>${importantes}</strong></div>` : ''}
+        ${preventivas ? `<div class="resumen-sev preventivo"><span>🟡 Preventivas nuevas</span><strong>${preventivas}</strong></div>` : ''}
       </div>
       <div style="display:flex;gap:8px;">
         <button class="btn btn-secondary" style="flex:1;justify-content:center;" onclick="cerrarBienvenidaAlertas()">Más tarde</button>
