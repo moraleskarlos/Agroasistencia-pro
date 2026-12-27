@@ -879,10 +879,11 @@
               <div class="form-section"><i class="ti ti-clock"></i> Jornada</div>
             <div class="fila-compacta" style="margin-bottom:10px;">
               <div class="f-group"><label class="form-label" id="lbl-c-horas">Horas semanales (auto)</label><input class="f-input" id="c-horas" placeholder="45" type="number" readonly style="background:var(--gris-bg);"></div>
-              <div class="f-group"><label class="form-label">Colación</label><input class="f-input" id="c-colacion" placeholder="30 minutos" oninput="onJornadaChange();actualizarPrevia()"></div>
+              <div class="f-group"><label class="form-label">Colación</label><select class="f-input" id="c-colacion" onchange="onColacionChange()"><option value="30">30 minutos</option><option value="45">45 minutos</option><option value="60" selected>60 minutos</option></select></div>
             </div>
             <div id="jornada-dias" style="border:1px solid var(--borde);border-radius:var(--radius);overflow:hidden;"></div>
             <div id="c-aviso-horario" class="aviso-horario" style="display:none;"></div>
+            <div id="c-control-jornada" style="font-size:13.5px;margin-top:6px;"></div>
             <input type="hidden" id="c-distribucion">
             <div class="form-section"><i class="ti ti-currency-dollar"></i> Remuneración</div>
             <div class="fila-compacta" style="margin-bottom:8px;">
@@ -2627,7 +2628,7 @@
 
   <!-- ══ MÓDULOS JS ══ -->
   <script src="js/datos.js?v=d9bc851f"></script>
-  <script src="js/core.js?v=9e101a7b"></script>
+  <script src="js/core.js?v=8b2db535"></script>
   <script src="js/auth.js?v=eaac7634"></script>
   <script src="js/empresas.js?v=07cffda9"></script>
   <script src="js/registro-personal.js?v=6bb2dd3e"></script>
@@ -2636,7 +2637,7 @@
   <script src="js/trabajadores.js?v=86036e62"></script>
   <script src="js/vendor/qrcode.js?v=6e6189e2"></script>
   <script src="js/qr.js?v=82004eb9"></script>
-  <script src="js/contratos.js?v=5cb94819"></script>
+  <script src="js/contratos.js?v=f14385f6"></script>
   <script src="js/anexos.js?v=86a648cd"></script>
   <script src="js/asistencia.js?v=343f845b"></script>
   <script src="js/planilla-asistencia.js?v=573fd7e5"></script>

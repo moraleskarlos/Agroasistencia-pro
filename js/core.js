@@ -552,8 +552,11 @@ function getEmpresaEmpleadora(epId){
    semanal, ahora centralizado acá para que Asistencia también lo use al
    calcular horas trabajadas (antes no descontaba la colación en absoluto). */
 function _colacionMinutosContrato(contrato){
-  const raw = contrato?.colacion || '';
-  return parseInt(raw) || 0;
+  // ✅ dic 2026 — "1 hora" se leía como 1 minuto; ahora entiende horas y minutos
+  const t = String(contrato?.colacion ?? '').toLowerCase().replace(',', '.');
+  const n = parseFloat(t);
+  if(!isFinite(n)) return 0;
+  return /hora/.test(t) ? Math.round(n * 60) : Math.round(n);
 }
 
 /* ✅ 19-12-2026 — al subir un Excel se lee la hoja que trae la columna

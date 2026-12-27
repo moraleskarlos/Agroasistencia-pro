@@ -48,10 +48,54 @@ function _migrarNumerosContratoRetroactivo(){
    arma el id real de cada input ('dia' | 'dia-ini' | 'dia-fin', índice del
    día 0-6) — cada llamador mantiene su propio esquema de ids para no romper
    nada que ya dependa de ellos (Masivo, por ejemplo, ya tenía el suyo). */
+/* ✅ dic 2026 — colación en minutos desde cualquier texto guardado
+   ("60", "30 minutos", "1 hora", "1,5 horas"). Antes "1 hora" se leía como 1 minuto. */
+function _colacionMinutos(v){
+  const t = String(v ?? '').toLowerCase().replace(',', '.');
+  const n = parseFloat(t);
+  if(!isFinite(n)) return 0;
+  return /hora/.test(t) ? Math.round(n * 60) : Math.round(n);
+}
+/* Horario por defecto que suma 42 h según la colación: entrada 08:00,
+   lunes y martes 9 h efectivas, miércoles a viernes 8 h (máx. 9 h diarias). */
+function jornadaDefectoPorColacion(colMin){
+  const c = _colacionMinutos(colMin) || 0;
+  const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const ini = 8 * 60, largo = hhmm(ini + 9 * 60 + c), corto = hhmm(ini + 8 * 60 + c);
+  return {
+    'Lunes':{activo:true,inicio:'08:00',fin:largo}, 'Martes':{activo:true,inicio:'08:00',fin:largo},
+    'Miércoles':{activo:true,inicio:'08:00',fin:corto}, 'Jueves':{activo:true,inicio:'08:00',fin:corto},
+    'Viernes':{activo:true,inicio:'08:00',fin:corto}, 'Sábado':{activo:false,inicio:'',fin:''}, 'Domingo':{activo:false,inicio:'',fin:''},
+  };
+}
+/* Línea de control bajo el horario: total semanal y máximo diario. */
+function _controlJornada(elId, j, colMin){
+  const el = document.getElementById(elId);
+  if(!el) return;
+  const c = (_colacionMinutos(colMin) || 0) / 60;
+  let total = 0; const largos = []; let maxDia = 0;
+  DIAS_JORNADA.forEach(d => {
+    const x = j?.[d];
+    if(!x?.activo || !x.inicio || !x.fin) return;
+    const h = calcularHoras(x.inicio, x.fin, (c * 60)) || 0;
+    total += h; maxDia = Math.max(maxDia, h);
+    if(h > 10) largos.push(`${d} ${String(Math.round(h * 10) / 10).replace('.', ',')} h`);
+  });
+  total = Math.round(total * 10) / 10;
+  const fmt = v => String(Math.round(v * 10) / 10).replace('.', ',');
+  const tope = typeof _jornadaMaximaLegal === 'function' ? _jornadaMaximaLegal(document.getElementById('c-fecha-firma')?.value || hoyISO()) : 42;
+  const problemas = [];
+  if(total > tope) problemas.push(`suma ${fmt(total)} h semanales (máximo ${tope} h)`);
+  if(largos.length) problemas.push(`más de 10 h ordinarias en: ${largos.join(', ')}`);
+  el.innerHTML = !total ? '' : problemas.length
+    ? `<span style="color:var(--t-peligro);font-weight:600;">⚠️ ${problemas.join(' · ')}</span>`
+    : `<span style="color:var(--t-ok);font-weight:600;">✅ Total ${fmt(total)} h semanales · máximo ${fmt(maxDia)} h diarias</span>`;
+}
+
 function _renderJornadaDiasBase(contenedorId, idFn, jornadaGuardada, onChangeAttr){
   const cont = document.getElementById(contenedorId);
   if(!cont) return;
-  const g = jornadaGuardada || {};
+  const g = jornadaGuardada || jornadaDefectoPorColacion(60);
 
   cont.innerHTML = DIAS_JORNADA.map((dia,i) => {
     const d   = g[dia] || {};
@@ -81,22 +125,47 @@ function _leerJornadaDiasBase(idFn, colacionMin){
     const fin = document.getElementById(idFn('dia-fin', i))?.value || '';
     j[dia] = { activo: act, inicio: ini, fin: fin };
     if(act && ini && fin){
-      const h = calcularHoras(ini, fin);
-      if(h) totalHoras += Math.max(0, h - colHoras);
+      // ✅ dic 2026 — misma regla que Asistencia y la validación legal: la colación
+      // se descuenta antes de redondear (antes 08:00–17:45 con 45 min daba 9,05 h)
+      const h = calcularHoras(ini, fin, colacionMin);
+      if(h) totalHoras += h;
     }
   });
   return { jornada: j, totalHoras: Math.round(totalHoras*10)/10 };
 }
 
 function renderJornadaDias(jornadaGuardada){
-  _renderJornadaDiasBase('jornada-dias', (tipo,i) => `${tipo}-${i}`, jornadaGuardada, 'onJornadaChange()');
+  const cont = document.getElementById('jornada-dias');
+  const colMin = _colacionMinutos(document.getElementById('c-colacion')?.value) || 60;
+  _renderJornadaDiasBase('jornada-dias', (tipo,i) => `${tipo}-${i}`, jornadaGuardada || jornadaDefectoPorColacion(colMin),
+    "document.getElementById('jornada-dias').dataset.defecto='';onJornadaChange()");
+  if(cont) cont.dataset.defecto = jornadaGuardada ? '' : '1';
   onJornadaChange();
+}
+/* Al cambiar la colación: si el horario sigue siendo el de defecto, se
+   rearma para que siga sumando 42 h; si se editó a mano, solo se recalcula. */
+function onColacionChange(){
+  const cont = document.getElementById('jornada-dias');
+  if(cont && cont.dataset.defecto === '1') renderJornadaDias(null);
+  else onJornadaChange();
+  actualizarPrevia();
+}
+/* Pone la colación guardada en la lista (agrega la opción si no es 30/45/60). */
+function _setColacionSelect(id, valor){
+  const sel = document.getElementById(id);
+  if(!sel) return;
+  const m = _colacionMinutos(valor);
+  if(!m){ sel.value = '60'; return; }
+  if(![...sel.options].some(o => o.value === String(m))){
+    const o = document.createElement('option'); o.value = String(m); o.textContent = `${m} minutos`; sel.appendChild(o);
+  }
+  sel.value = String(m);
 }
 
 function leerJornadaDias(){
   // Leer colación en horas (puede venir como "30 minutos", "60", "1 hora", etc.)
   const colRaw = document.getElementById('c-colacion')?.value || '';
-  const colMin = parseInt(colRaw) || 0; // extrae el primer número
+  const colMin = _colacionMinutos(colRaw);
   return _leerJornadaDiasBase((tipo,i) => `${tipo}-${i}`, colMin);
 }
 
@@ -159,6 +228,7 @@ function onJornadaChange(){
   if(horasEl) horasEl.value = totalHoras;
   if(distEl)  distEl.value  = resumenJornadaTexto();
   _avisoHorarioJornada('c-aviso-horario', leerJornadaDias().jornada);
+  _controlJornada('c-control-jornada', leerJornadaDias().jornada, document.getElementById('c-colacion')?.value);
   actualizarPrevia();
 }
 
@@ -545,8 +615,8 @@ function cargarContratoEnFormulario(c){
   document.getElementById('c-fecha-termino').value = c.fecha_termino_original || c.fecha_termino || '';
   document.getElementById('c-horas').value         = c.horas_semanales || '';
   document.getElementById('c-distribucion').value  = c.distribucion_jornada || '';
+  _setColacionSelect('c-colacion', c.colacion);
      renderJornadaDias(c.jornada_dias);
-  document.getElementById('c-colacion').value      = c.colacion || '';
   // Compatibilidad: contratos guardados con el select viejo (tiempo/trato/
   // kilo/caja/bin) se muestran como "mensual" por defecto.
   const _formasValidas = ['mensual','diaria'];
@@ -631,7 +701,7 @@ const t = trabajadores.find(
     horas_semanales:     document.getElementById('c-horas').value,
     distribucion_jornada:document.getElementById('c-distribucion').value.trim(),
           jornada_dias:        leerJornadaDias().jornada,
-    colacion:            document.getElementById('c-colacion').value.trim(),
+    colacion:            String(_colacionMinutos(document.getElementById('c-colacion').value) || ''),
     tipo_remuneracion:   document.getElementById('c-tipo-rem').value,
     sueldo_monto:        document.getElementById('c-sueldo').value,
     gratificacion:       document.getElementById('c-gratificacion')?.value || '', // ✅ opcional (Art. 50 mensual)
@@ -689,7 +759,7 @@ function guardarContrato(){
   // ✅ A9 — distribución legal de la jornada (Art. 28 / Ley 21.561).
   // Solo avisa; ver _validarDistribucionJornada en variables.js.
   if(typeof _validarDistribucionJornada === 'function'){
-    const colMinJ = parseInt(document.getElementById('c-colacion')?.value) || 0;
+    const colMinJ = _colacionMinutos(document.getElementById('c-colacion')?.value);
     const fechaJ  = document.getElementById('c-fecha-firma')?.value || hoyISO();
     const probJ   = _validarDistribucionJornada(leerJornadaDias().jornada, colMinJ, fechaJ);
     if(!_confirmarJornadaLegal(probJ, 'contrato')) return;
@@ -698,7 +768,7 @@ function guardarContrato(){
   // Menores de 18 años (Arts. 13-18) y vigencia del contrato con el mandante
   {
     const jm = leerJornadaDias().jornada;
-    const reglas = _reglasMenorEdad(_tVenc, jm, parseInt(document.getElementById('c-colacion')?.value) || 0, _tVenc?.fecha_ingreso);
+    const reglas = _reglasMenorEdad(_tVenc, jm, _colacionMinutos(document.getElementById('c-colacion')?.value), _tVenc?.fecha_ingreso);
     if(reglas.bloqueos.length){ toast('⛔ ' + reglas.bloqueos.join(' '), 'error'); return; }
     if(reglas.avisos.length && !confirm(`⚠️ ${_tVenc.nombre} tiene ${reglas.edad} años:\n\n• ${reglas.avisos.join('\n• ')}\n\n¿Continuar?`)) return;
     const mAviso = _avisoVigenciaMandante(empresas.find(e => e.id === mandanteSel), termino, document.getElementById('c-tipo').value);
@@ -873,6 +943,7 @@ function limpiarContrato(){
   // marcados, listos para colarse sin querer en el próximo contrato que
   // se generara. Se resetean acá también, mismo criterio que el resto
   // del formulario.
+  _setColacionSelect('c-colacion', '60');
   renderJornadaDias(null); // vuelve la Jornada a su estado por defecto (mismo que al elegir un trabajador nuevo)
   const eppCont = document.getElementById('epp-en-contrato');
   if(eppCont) eppCont.innerHTML = _htmlFormularioEpp('cepp', {}); // limpia checks de EPP + Fecha/Declaración de IRL
@@ -2372,11 +2443,7 @@ function _sueldoMinimoVigenteMasivo(){
   }
   return '';
 }
-const JORNADA_MASIVO_DEFECTO = {
-  'Lunes':{activo:true,inicio:'08:00',fin:'18:00'}, 'Martes':{activo:true,inicio:'08:00',fin:'18:00'},
-  'Miércoles':{activo:true,inicio:'08:00',fin:'17:00'}, 'Jueves':{activo:true,inicio:'08:00',fin:'17:00'},
-  'Viernes':{activo:true,inicio:'08:00',fin:'17:00'}, 'Sábado':{activo:false,inicio:'',fin:''}, 'Domingo':{activo:false,inicio:'',fin:''},
-};
+const JORNADA_MASIVO_DEFECTO = jornadaDefectoPorColacion(60);   // 42 h con 60 min de colación
 
 /* ── CONFIGURACIÓN DEL GRUPO (Bloque 1: Mandante+Faena · Bloque 2:
    condiciones · Bloque 3: documentación) ────────────────────────── */
@@ -2440,12 +2507,13 @@ function abrirConfigGrupoMasivo(){
         <div class="f-group" id="cfg-campo-temporada-${gid}"><label class="form-label">Temporada *</label><input class="f-input" id="cfg-temporada-${gid}" placeholder="Ej: 2026-2027"></div>
       </div>
       <div class="fila-compacta" style="margin-bottom:8px;">
-        <div class="f-group"><label class="form-label">Colación (minutos)</label><input class="f-input" id="cfg-colacion-${gid}" value="60" onchange="_actualizarHorasGrupo('${gid}')"></div>
+        <div class="f-group"><label class="form-label">Colación</label><select class="f-input" id="cfg-colacion-${gid}" onchange="_onColacionGrupo('${gid}')"><option value="30">30 minutos</option><option value="45">45 minutos</option><option value="60" selected>60 minutos</option></select></div>
         <div class="f-group"><label class="form-label">Horas semanales (auto)</label><input class="f-input" id="cfg-horas-${gid}" readonly style="background:var(--gris-bg);"></div>
       </div>
       <div style="font-size:14.5px;font-weight:700;color:var(--texto3);margin-bottom:6px;">Horario</div>
       <div id="cfg-jornada-${gid}" style="border:1px solid var(--borde);border-radius:8px;overflow:hidden;margin-bottom:8px;"></div>
       <div id="cfg-aviso-horario-${gid}" class="aviso-horario" style="display:none;"></div>
+      <div id="cfg-control-${gid}" style="font-size:13.5px;margin-top:4px;"></div>
       <div style="margin-bottom:12px;"></div>
 
       <div class="cfg-seccion">4 — Condiciones</div>
@@ -2548,7 +2616,9 @@ function _onCambioTipoConfigGrupo(gid){
 
 /* Misma base que Individual (_renderJornadaDiasBase), con ids propios por grupo */
 function _renderJornadaDiasGrupo(gid, jornada){
-  _renderJornadaDiasBase(`cfg-jornada-${gid}`, (tipo,i) => `cfg-${tipo}-${gid}-${i}`, jornada || null, `_actualizarHorasGrupo('${gid}')`);
+  _renderJornadaDiasBase(`cfg-jornada-${gid}`, (tipo,i) => `cfg-${tipo}-${gid}-${i}`, jornada || null, `document.getElementById('cfg-jornada-${gid}').dataset.defecto='';_actualizarHorasGrupo('${gid}')`);
+  const _c = document.getElementById(`cfg-jornada-${gid}`);
+  if(_c) _c.dataset.defecto = (!jornada || jornada === JORNADA_MASIVO_DEFECTO) ? '1' : '';
   _onCambioTipoConfigGrupo(gid);
   _actualizarHorasGrupo(gid);
 }
@@ -2558,10 +2628,18 @@ function _actualizarHorasGrupo(gid){
   const lj = _leerJornadaGrupo(gid);
   if(horasEl) horasEl.value = lj.horas_semanales;
   _avisoHorarioJornada(`cfg-aviso-horario-${gid}`, lj.jornada_dias);
+  _controlJornada(`cfg-control-${gid}`, lj.jornada_dias, document.getElementById(`cfg-colacion-${gid}`)?.value);
+}
+function _onColacionGrupo(gid){
+  const c = document.getElementById(`cfg-jornada-${gid}`);
+  if(c && c.dataset.defecto === '1'){
+    _renderJornadaDiasGrupo(gid, jornadaDefectoPorColacion(document.getElementById(`cfg-colacion-${gid}`)?.value));
+    const c2 = document.getElementById(`cfg-jornada-${gid}`); if(c2) c2.dataset.defecto = '1';
+  } else _actualizarHorasGrupo(gid);
 }
 
 function _leerJornadaGrupo(gid){
-  const colMin = parseInt(document.getElementById(`cfg-colacion-${gid}`)?.value) || 0;
+  const colMin = _colacionMinutos(document.getElementById(`cfg-colacion-${gid}`)?.value);
   const { jornada: j, totalHoras } = _leerJornadaDiasBase((tipo,i) => `cfg-${tipo}-${gid}-${i}`, colMin);
   const distribucion = _distribucionEnPalabras(j);
   return { jornada_dias: j, horas_semanales: totalHoras, distribucion_jornada: distribucion };
@@ -2632,7 +2710,7 @@ function _leerConfigGrupoMasivo(gid){
     ciudad:      document.getElementById(`cfg-ciudad-${gid}`)?.value.trim(),
     termino:     document.getElementById(`cfg-termino-${gid}`)?.value,
     temporada:   document.getElementById(`cfg-temporada-${gid}`)?.value.trim(),
-    colacion:    document.getElementById(`cfg-colacion-${gid}`)?.value.trim(),
+    colacion:    String(_colacionMinutos(document.getElementById(`cfg-colacion-${gid}`)?.value) || ''),
     firma:       document.getElementById(`cfg-firma-${gid}`)?.value,
     formaPago:   document.getElementById(`cfg-formapago-${gid}`)?.value,
     valor:       document.getElementById(`cfg-valor-${gid}`)?.value,
@@ -2754,7 +2832,7 @@ function generarContratosGrupoMasivo(){
     if(bajoMin.length){ toast(`⛔ El sueldo ($${parseInt(valor).toLocaleString('es-CL')}) es menor al ingreso mínimo legal ($${bajoMin[0].prop.toLocaleString('es-CL')})`, 'error'); return; }
     const bloqueos = [], avisos = [];
     g.trabajadores.forEach(t => {
-      const r = _reglasMenorEdad(t, lj.jornada_dias, parseInt(colacion) || 0, t.fecha_ingreso);
+      const r = _reglasMenorEdad(t, lj.jornada_dias, _colacionMinutos(colacion), t.fecha_ingreso);
       bloqueos.push(...r.bloqueos);
       if(r.avisos.length) avisos.push(`${t.nombre} (${r.edad} años): ${r.avisos.join(' ')}`);
     });
@@ -2863,7 +2941,7 @@ function confirmarYGenerarContratosMasivo(){
   // ✅ A9 — misma validación de jornada que el contrato individual; la
   // jornada es una sola para todo el grupo, así que se avisa una vez.
   if(typeof _validarDistribucionJornada === 'function'){
-    const probJ = _validarDistribucionJornada(cfgCompleto.jornada_dias, parseInt(cfg.colacion) || 0, cfg.firma || hoyISO());
+    const probJ = _validarDistribucionJornada(cfgCompleto.jornada_dias, _colacionMinutos(cfg.colacion), cfg.firma || hoyISO());
     if(!_confirmarJornadaLegal(probJ, `contratos del grupo (${g.trabajadores.length})`)) return;
   }
   const mandanteObj = empresas.find(e => e.id === g.mandanteId || e.rut === g.mandanteId);
