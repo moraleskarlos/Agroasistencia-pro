@@ -705,7 +705,7 @@ const t = trabajadores.find(
           jornada_dias:        leerJornadaDias().jornada,
     colacion:            String(_colacionMinutos(document.getElementById('c-colacion').value) || ''),
     tipo_remuneracion:   document.getElementById('c-tipo-rem').value,
-    sueldo_monto:        document.getElementById('c-sueldo').value,
+    sueldo_monto:        Number(document.getElementById('c-sueldo').value) || null,   // ✅ dic 2026 — siempre número
     gratificacion:       document.getElementById('c-gratificacion')?.value || '', // ✅ opcional (Art. 50 mensual)
     sueldo_escrito:      document.getElementById('c-sueldo-escrito').value.trim(),
     medio_pago:          document.getElementById('c-medio-pago')?.value || 'efectivo',
@@ -719,6 +719,22 @@ const t = trabajadores.find(
     // anexos = [{ id, contrato_id, tipo, fecha, descripcion, pdf_url }]
     // Tipos: 'sueldo' | 'cargo' | 'faena' | 'prorroga' | 'otro'
   };
+}
+
+/* ✅ dic 2026 — aviso (no bloquea) si el contrato empieza en domingo o feriado:
+   ese día se paga en la liquidación. El inicio es la fecha de ingreso de la ficha. */
+function _avisoInicioInhabil(lista){
+  const N = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+  const casos = (lista || []).filter(Boolean).map(t => {
+    const f = t.fecha_ingreso; if(!f) return null;
+    const d = new Date(f + 'T12:00:00');
+    const fer = typeof esFeriado === 'function' && esFeriado(f);
+    if(d.getDay() !== 0 && !fer) return null;
+    const sig = new Date(d); do { sig.setDate(sig.getDate() + 1); } while(sig.getDay() === 0 || (typeof esFeriado === 'function' && esFeriado(sig.toISOString().slice(0,10))));
+    return `${t.nombre}: empieza el ${fer ? 'feriado' : N[d.getDay()]} ${fmtFecha(f)} (ese día se paga en la liquidación). ¿O empieza el ${N[sig.getDay()]} ${fmtFecha(sig.toISOString().slice(0,10))}?`;
+  }).filter(Boolean);
+  if(!casos.length) return '';
+  return `⚠️ Inicio del contrato en día no laboral:\n\n• ${casos.join('\n• ')}\n\nSi empieza otro día, cambia la fecha de ingreso en la ficha. ¿Guardar igual?`;
 }
 
 function guardarContrato(){
@@ -775,6 +791,8 @@ function guardarContrato(){
     if(reglas.avisos.length && !confirm(`⚠️ ${_tVenc.nombre} tiene ${reglas.edad} años:\n\n• ${reglas.avisos.join('\n• ')}\n\n¿Continuar?`)) return;
     const mAviso = _avisoVigenciaMandante(empresas.find(e => e.id === mandanteSel), termino, document.getElementById('c-tipo').value);
     if(mAviso && !confirm(`⚠️ ${mAviso}\n\n¿Guardar igual?`)) return;
+    const avIni = _avisoInicioInhabil([_tVenc]);
+    if(avIni && !confirm(avIni)) return;
   }
 
   // ✅ Nuevo — validación de sueldo mínimo. No bloquea (podría haber
@@ -2760,7 +2778,7 @@ function _construirDatosContratoMasivo(g, cfgCompleto, t, mandanteObj){
     jornada_dias: cfgCompleto.jornada_dias,
     colacion: cfgCompleto.colacion,
     tipo_remuneracion: cfgCompleto.forma_pago,
-    sueldo_monto: cfgCompleto.valor,
+    sueldo_monto: Number(cfgCompleto.valor) || null,
     sueldo_escrito: numeroALetras(cfgCompleto.valor).trim() + ' pesos',
     medio_pago: cfgCompleto.medio_pago || 'efectivo',
     aloja_domicilio: !!cfgCompleto.aloja_domicilio,
@@ -2847,6 +2865,8 @@ function generarContratosGrupoMasivo(){
     if(avisos.length && !confirm(`⚠️ Menores de edad en el lote:\n\n• ${avisos.join('\n• ')}\n\n¿Continuar?`)) return;
     const mAviso = _avisoVigenciaMandante(empresas.find(e => e.id === mandanteSel), termino, tipo);
     if(mAviso && !confirm(`⚠️ ${mAviso}\n\n¿Continuar?`)) return;
+    const avIni = _avisoInicioInhabil(g.trabajadores);
+    if(avIni && !confirm(avIni)) return;
   }
 
   // Se eliminó la validación contra vigencia_contrato del Mandante:

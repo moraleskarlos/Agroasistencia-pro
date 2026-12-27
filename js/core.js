@@ -267,8 +267,12 @@ function _asistenciaMesPromedio(){
     if(diaSemana === 0 || diaSemana === 6) continue; // solo días hábiles
     const data = Datos.leer('asistencia_' + fecha, []);
     if(!data.length) continue; // día sin ningún dato registrado: se omite
-    const presentes = activos.filter(t => data.some(x => x.rut === t.rut && x.hora_entrada)).length;
-    sumaPct += (presentes / activos.length) * 100;
+    // ✅ dic 2026 — solo cuentan quienes tenían contrato ese día (un ingreso
+    // reciente ya no baja el promedio de los días anteriores a su contrato)
+    const conCto = typeof _dashConContrato === 'function' ? _dashConContrato(fecha) : activos;
+    if(!conCto.length) continue;
+    const presentes = conCto.filter(t => data.some(x => x.rut === t.rut && x.hora_entrada)).length;
+    sumaPct += (presentes / conCto.length) * 100;
     diasContados++;
   }
   return diasContados ? Math.round(sumaPct / diasContados) : null;
@@ -809,7 +813,8 @@ function _migrarHorasNumero(){
     const cs = Datos.leer('agro_contratos', []) || [];
     let cambio = false;
     cs.forEach(c => { if(typeof c.horas_semanales === 'string'){ const n = Number(String(c.horas_semanales).replace(',', '.')); c.horas_semanales = isFinite(n) && n ? n : null; cambio = true; } });
-    if(cambio){ Datos.guardar('agro_contratos', cs); if(typeof contratos !== 'undefined' && Array.isArray(contratos)) contratos.forEach(c => { if(typeof c.horas_semanales === 'string') c.horas_semanales = Number(c.horas_semanales) || null; }); }
+    cs.forEach(c => { if(typeof c.sueldo_monto === 'string'){ const n = Number(String(c.sueldo_monto).replace(/[.\s$]/g, '')); c.sueldo_monto = isFinite(n) && n ? n : null; cambio = true; } });
+    if(cambio){ Datos.guardar('agro_contratos', cs); if(typeof contratos !== 'undefined' && Array.isArray(contratos)) contratos.forEach(c => { if(typeof c.horas_semanales === 'string') c.horas_semanales = Number(c.horas_semanales) || null; if(typeof c.sueldo_monto === 'string') c.sueldo_monto = Number(String(c.sueldo_monto).replace(/[.\s$]/g, '')) || null; }); }
   }catch(e){}
 }
 
