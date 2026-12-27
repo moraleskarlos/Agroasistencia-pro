@@ -680,8 +680,9 @@ function generarFiniquito(){
     avisos.push(`La retención de alimentos supera lo que hay para pagar: faltan $${fin.alimentos_no_cubierto.toLocaleString('es-CL')} — infórmalo al tribunal.`);
   // Otro finiquito del mismo trabajador para el mismo contrato
   const inicioCto = (fin.fecha_ingreso || '').slice(0,10);
-  const previo = finiquitos_guardados.find(x => x.rut === rut && x.fecha_termino !== fecha && (x.fecha_termino || '') >= inicioCto);
-  if(previo){
+  const editado = _finEditandoFolio ? finiquitos_guardados.find(x => x.folio === _finEditandoFolio) : null;
+  const previo = editado || finiquitos_guardados.find(x => x.rut === rut && x.fecha_termino !== fecha && (x.fecha_termino || '') >= inicioCto);
+  if(previo && !editado){
     if(previo.estado === 'ratificado'){
       toast(`❌ ${fin.nombre} ya tiene un finiquito ratificado (folio ${previo.folio}, término ${fmtFecha(previo.fecha_termino)}) para este contrato`, 'error');
       return;
@@ -690,15 +691,22 @@ function generarFiniquito(){
   }
   if(avisos.length && !confirm('⚠️ Revisa antes de generar:\n\n• ' + avisos.join('\n\n• ') + '\n\n¿Generar el finiquito igual?')) return;
   if(previo) finiquitos_guardados = finiquitos_guardados.filter(x => x !== previo);
+  if(editado && editado.rut !== rut){ toast('⚠️ Al editar no se puede cambiar el trabajador', 'error'); finiquitos_guardados.push(editado); return; }
 
   // ✅ F7 — la liquidación del mes de término debe pagar solo hasta esa
   // fecha: se registra en el contrato (antes quedaba sin fecha de
   // término y la liquidación pagaba el mes completo). Se guarda la fecha
   // anterior por trazabilidad.
   const cto = _getContratoVigente(rut, fecha.slice(0,7));
+  // Si se reemplaza otro finiquito que ya había cambiado el contrato, se
+  // conserva la fecha ORIGINAL del contrato (no la del finiquito anterior).
+  if(previo && previo.contrato_id && Object.prototype.hasOwnProperty.call(previo, 'fecha_termino_contrato_anterior')){
+    fin.contrato_id = previo.contrato_id;
+    fin.fecha_termino_contrato_anterior = previo.fecha_termino_contrato_anterior;
+  }
   if(cto && cto.fecha_termino !== fecha){
     fin.contrato_id = cto.id;
-    fin.fecha_termino_contrato_anterior = cto.fecha_termino || null;
+    if(!Object.prototype.hasOwnProperty.call(fin, 'fecha_termino_contrato_anterior')) fin.fecha_termino_contrato_anterior = cto.fecha_termino || null;
     cto.fecha_termino = fecha;
     if(typeof guardarContratos === 'function') guardarContratos();
   }
@@ -706,7 +714,8 @@ function generarFiniquito(){
   // Regenerar el finiquito del mismo contrato conserva el folio.
   const anterior = previo || finiquitos_guardados.find(x => x.rut === rut && x.fecha_termino === fecha);
   fin.folio = anterior?.folio || ('FIN-' + Date.now().toString().slice(-8));
-  fin.fecha_emision = hoyISO();
+  fin.fecha_emision = editado?.fecha_emision || hoyISO();
+  if(editado) fin.editado_el = hoyISO();
   fin.estado = 'generado'; // generado → ratificado
   // Recordar el lugar de firma por empresa (se propone la próxima vez)
   try{
@@ -901,6 +910,7 @@ function renderListaFiniquitos(){
         ${f.causal === 'renuncia' ? `<button class="btn btn-secondary btn-sm" onclick="imprimirCartaRenuncia('${f.folio}')" title="Carta de renuncia (modelo DT)"><i class="ti ti-file-signature"></i> Renuncia</button>` : ''}
         ${f.causal === 'mutuo_acuerdo' ? `<button class="btn btn-secondary btn-sm" onclick="imprimirActaMutuoAcuerdo('${f.folio}')" title="Acta de término por mutuo acuerdo"><i class="ti ti-file-signature"></i> Acta</button>` : ''}
         ${['renuncia','mutuo_acuerdo'].includes(f.causal) ? `<button class="btn btn-secondary btn-sm" onclick="imprimirCitacionFiniquito('${f.folio}')" title="Citación a firma del finiquito"><i class="ti ti-calendar-event"></i> Citación</button>` : ''}
+        ${f.estado !== 'ratificado' ? `<button class="btn btn-secondary btn-sm" onclick="editarFiniquito('${f.folio}')" title="Editar el finiquito (no firmado)"><i class="ti ti-edit"></i> Editar</button><button class="btn btn-secondary btn-sm" onclick="eliminarFiniquito('${f.folio}')" title="Eliminar (hecho por error)" aria-label="Eliminar"><i class="ti ti-trash"></i></button>` : ''}
         ${f.estado !== 'ratificado' ? `<button class="btn btn-primary btn-sm" onclick="marcarFiniquitoRatificado('${f.folio}')" title="${req ? 'Marcar ratificado' : 'Marcar firmado'}"><i class="ti ti-check"></i> ${req ? 'Ratificado' : 'Firmado'}</button>` : ''}
       </td>
     </tr>`;
@@ -908,7 +918,10 @@ function renderListaFiniquitos(){
 }
 
 /* ── Ventana del formulario ── */
+let _finEditandoFolio = null;   // ✅ dic 2026 — folio del finiquito que se está editando
 function abrirModalFiniquito(rut, fechaPropuesta){
+  _finEditandoFolio = null;
+  const _tt = document.getElementById('fin-modal-titulo'); if(_tt) _tt.textContent = 'Generar finiquito';
   ['fin-fecha-termino','fin-causal','fin-fecha-aviso','fin-hechos','fin-letra160','fin-afc-cuenta','fin-alimentos','fin-buscar-trab',
    'fin-firma-fecha','fin-firma-hora','fin-firma-lugar','fin-firma-direccion','fin-firma-comuna'].forEach(id => {
     const el = document.getElementById(id); if(el){ el.value = ''; delete el.dataset.auto; }
@@ -917,7 +930,8 @@ function abrirModalFiniquito(rut, fechaPropuesta){
   const g = document.getElementById('fin-grat'); if(g) g.checked = false;
   _poblarSelectTrabajadorFiniquito();
   const sel = document.getElementById('fin-sel-trabajador');
-  if(sel) sel.value = rut || '';
+  if(sel){ sel.value = rut || ''; sel.disabled = false; }
+  const _bq = document.getElementById('fin-buscar-trab'); if(_bq) _bq.disabled = false;
   onCambioTrabajadorFiniquito();
   // Sin marcas: se propone el último día que marcó y la causal queda por
   // elegir (reemplaza lo que se propuso por el tipo de contrato).
@@ -931,7 +945,61 @@ function abrirModalFiniquito(rut, fechaPropuesta){
   if(m) m.style.display = 'flex';
   setTimeout(() => document.getElementById(rut ? 'fin-causal' : 'fin-buscar-trab')?.focus(), 50);
 }
-function cerrarModalFiniquito(){ const m = document.getElementById('modal-finiquito'); if(m) m.style.display = 'none'; }
+function cerrarModalFiniquito(){ const m = document.getElementById('modal-finiquito'); if(m) m.style.display = 'none'; _finEditandoFolio = null; }
+
+/* ✅ dic 2026 — Editar: abre la ventana con todo lo guardado (solo si no
+   está Firmado / Ratificado). Al guardar se conserva el folio. */
+function editarFiniquito(folio){
+  const f = finiquitos_guardados.find(x => x.folio === folio);
+  if(!f) return;
+  if(f.estado === 'ratificado'){ toast('⚠️ Un finiquito firmado o ratificado no se puede editar', 'error'); return; }
+  abrirModalFiniquito(f.rut);
+  _finEditandoFolio = folio;
+  const _sel = document.getElementById('fin-sel-trabajador'); if(_sel) _sel.disabled = true;
+  const _bq = document.getElementById('fin-buscar-trab'); if(_bq) _bq.disabled = true;
+  const _tt = document.getElementById('fin-modal-titulo'); if(_tt) _tt.textContent = `Editar finiquito — folio ${folio}`;
+  const set = (id, v) => { const el = document.getElementById(id); if(el){ el.value = v ?? ''; delete el.dataset.auto; } };
+  set('fin-fecha-termino', f.fecha_termino);
+  set('fin-causal', f.causal);
+  onCambioCausalFiniquito();
+  set('fin-fecha-aviso', f.fecha_aviso || '');
+  set('fin-hechos', f.hechos || '');
+  set('fin-letra160', f.causal_letra || '');
+  set('fin-afc-cuenta', f.descuento_afc || '');
+  set('fin-alimentos', f.retencion_alimentos || '');
+  set('fin-forma-pago', f.forma_pago || '');
+  const chk = document.getElementById('fin-alimentos-consultado'); if(chk) chk.checked = !!f.alimentos_consultado;
+  const g = document.getElementById('fin-grat'); if(g) g.checked = !!f.pagar_gratificacion;
+  const fi = f.firma || {};
+  set('fin-firma-modalidad', fi.modalidad || 'presencial');
+  set('fin-firma-fecha', fi.fecha); set('fin-firma-hora', fi.hora); set('fin-firma-lugar', fi.lugar);
+  set('fin-firma-direccion', fi.direccion); set('fin-firma-comuna', fi.comuna);
+  if(typeof _finFirmaModalidad === 'function') _finFirmaModalidad();
+  onCambioCausalFiniquito();          // recalcula el recuadro con la fecha y causal guardadas
+  _finAvisoFirmaFecha();
+}
+
+/* ✅ dic 2026 — Eliminar un finiquito hecho por error (no firmado). Devuelve
+   el contrato a su fecha de término original y quita el documento de la Carpeta. */
+function eliminarFiniquito(folio){
+  const f = finiquitos_guardados.find(x => x.folio === folio);
+  if(!f) return;
+  if(f.estado === 'ratificado'){ toast('⚠️ Un finiquito firmado o ratificado no se puede eliminar', 'error'); return; }
+  if(!confirm(`¿Eliminar el finiquito de ${f.nombre} (folio ${folio})?\n\nEl contrato vuelve a su fecha de término original y el documento sale de la Carpeta.`)) return;
+  if(f.contrato_id && Object.prototype.hasOwnProperty.call(f, 'fecha_termino_contrato_anterior')){
+    const c = (typeof contratos !== 'undefined' ? contratos : []).find(x => x.id === f.contrato_id);
+    if(c){ c.fecha_termino = f.fecha_termino_contrato_anterior || null; if(typeof guardarContratos === 'function') guardarContratos(); }
+  }
+  finiquitos_guardados = finiquitos_guardados.filter(x => x !== f);
+  guardarFiniquitos();
+  if(typeof carpeta !== 'undefined'){
+    const antes = carpeta.length;
+    carpeta = carpeta.filter(d => !(d.tipo === 'finiquito' && (d.ref_id === folio || d.folio === folio)));
+    if(carpeta.length !== antes && typeof guardarCarpeta === 'function') guardarCarpeta();
+  }
+  toast(`🗑️ Finiquito ${folio} eliminado`, 'exito');
+  renderListaFiniquitos();
+}
 
 /* Buscador del trabajador dentro de la ventana: filtra el desplegable. */
 function filtrarTrabajadorFiniquito(){
