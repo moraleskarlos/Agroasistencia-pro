@@ -872,7 +872,7 @@ function renderPactosHE(){
         filas.push(`<tr>${_bonCeldaTrab(x.rut)}
           <td colspan="3" class="wrap-ok" style="font-size:13.5px;color:var(--t-peligro);">Sin pacto · ${_fmtHoras(x.horas)} extra en ${_AUS_MESES[+_bonPeriodo().slice(5) - 1].toLowerCase()} (${fs.slice(0, 5).join(', ')}${fs.length > 5 ? '…' : ''})</td>
           <td><span class="badge badge-rojo">Sin pacto</span></td>
-          <td style="white-space:nowrap;"><button class="btn btn-primary btn-sm" onclick="abrirModalPactoHE(['${x.rut}'])"><i class="ti ti-plus"></i> Generar pacto</button></td></tr>`);
+          <td style="white-space:nowrap;"><button class="btn btn-primary btn-sm" onclick="abrirPactoDesdeSinPacto(['${x.rut}'])"><i class="ti ti-plus"></i> Generar pacto</button></td></tr>`);
       });
   }
   if(filtro !== 'sin'){
@@ -961,12 +961,32 @@ function _phDesdeCambio(){
   _phModalLista();
 }
 /* Notas por trabajador: contrato que termina antes, pacto que se cruza */
+/* Inicio del pacto para un trabajador: la fecha elegida, o el inicio de su
+   contrato si empezó después (regularización desde la primera hora extra). */
+function _phDesdeTrab(rut, desde, hasta){
+  if(_phContrato(rut, desde)) return desde;
+  const t = trabajadores.find(x => x.rut === rut);
+  const c = (contratos || []).filter(c => (_mismoTrabajador(c.trabajador_id, t?.id) || c.trabajador_rut === rut) && c.fecha_inicio > desde && c.fecha_inicio <= hasta)
+    .sort((a, b) => a.fecha_inicio.localeCompare(b.fecha_inicio))[0];
+  return c ? c.fecha_inicio : null;
+}
 function _phNotasTrab(rut, desde, hasta){
-  const n = [];
-  const term = _phTerminoContrato(rut, desde);
-  if(term && term < hasta) n.push({ tipo: 'recorta', txt: `${_nombreTrab(rut).split(' ').slice(0, 2).join(' ')} termina contrato el ${_fmtFecha(term)}: su pacto llega hasta esa fecha.`, hasta: term });
-  const cruce = _pactosHE().find(p => p.trabajador_rut === rut && p.desde <= hasta && p.hasta >= desde);
-  if(cruce) n.push({ tipo: 'cruce', txt: `${_nombreTrab(rut).split(' ').slice(0, 2).join(' ')} ya tiene un pacto del ${_fmtFecha(cruce.desde)} al ${_fmtFecha(cruce.hasta)}: el nuevo debe empezar el ${_fmtFecha(_phSumarDias(cruce.hasta, 1))} o después.` });
+  const n = [], nom = _nombreTrab(rut).split(' ').slice(0, 2).join(' ');
+  const dW = _phDesdeTrab(rut, desde, hasta);
+  if(!dW){ n.push({ tipo: 'sin_contrato', txt: `${nom} no tiene contrato en esas fechas.` }); return n; }
+  if(dW !== desde) n.push({ tipo: 'inicio', txt: `${nom} empezó su contrato el ${_fmtFecha(dW)}: su pacto parte ese día.`, desde: dW });
+  const term = _phTerminoContrato(rut, dW);
+  if(term && term < hasta) n.push({ tipo: 'recorta', txt: `${nom} termina contrato el ${_fmtFecha(term)}: su pacto llega hasta esa fecha.`, hasta: term });
+  const hW = term && term < hasta ? term : hasta;
+  const cruces = _pactosHE().filter(p => p.trabajador_rut === rut && p.desde <= hW && p.hasta >= dW);
+  // Adelantar: un solo pacto que empieza después y, adelantado, no pasa de 3 meses
+  if(cruces.length === 1 && cruces[0].desde > dW && cruces[0].hasta <= _phHastaMax(dW)){
+    const c = cruces[0];
+    n.push({ tipo: 'adelanta', id: c.id, desde: dW, txt: `${nom} ya tiene un pacto del ${_fmtFecha(c.desde)} al ${_fmtFecha(c.hasta)}: se adelanta su inicio al ${_fmtFecha(dW)} (mantiene el término).` });
+  } else if(cruces.length){
+    const c = cruces[0];
+    n.push({ tipo: 'cruce', txt: `${nom} ya tiene un pacto del ${_fmtFecha(c.desde)} al ${_fmtFecha(c.hasta)}: el nuevo debe empezar el ${_fmtFecha(_phSumarDias(c.hasta, 1))} o después.` });
+  }
   return n;
 }
 function _phModalNotas(){
@@ -976,7 +996,7 @@ function _phModalNotas(){
   if(!desde || !hasta){ el.innerHTML = ''; return; }
   const notas = [];
   if(desde < hoyISO()) notas.push('La fecha de inicio es anterior a hoy: el pacto debe firmarse antes de trabajar las horas extra.');
-  [..._phSeleccion].forEach(r => _phNotasTrab(r, desde, hasta).forEach(x => notas.push(x.tipo === 'cruce' ? `<span style="color:var(--t-peligro);">${x.txt}</span>` : x.txt)));
+  [..._phSeleccion].forEach(r => _phNotasTrab(r, desde, hasta).forEach(x => notas.push(x.tipo === 'cruce' || x.tipo === 'sin_contrato' ? `<span style="color:var(--t-peligro);">${x.txt}</span>` : x.txt)));
   el.innerHTML = notas.map(x => `<div>${x}</div>`).join('');
 }
 function guardarPactoHEModal(){
@@ -990,27 +1010,47 @@ function guardarPactoHEModal(){
   if(hasta < desde){ toast('⚠️ La fecha "Hasta" es anterior a "Desde"', 'error'); return; }
   if(hasta > _phHastaMax(desde)){ toast(`⚠️ El pacto no puede durar más de 3 meses: máximo hasta el ${_fmtFecha(_phHastaMax(desde))} (Art. 32)`, 'error'); return; }
   const lista = _pactosHE(), ids = [], omitidos = [];
+  let adelantados = 0;
   ruts.forEach((rut, k) => {
+    const nom = _nombreTrab(rut).split(' ').slice(0, 2).join(' ');
     const notas = _phNotasTrab(rut, desde, hasta);
-    if(notas.some(x => x.tipo === 'cruce')){ omitidos.push(_nombreTrab(rut).split(' ').slice(0, 2).join(' ') + ' (ya tiene pacto en esas fechas)'); return; }
-    if(!_phContrato(rut, desde)){ omitidos.push(_nombreTrab(rut).split(' ').slice(0, 2).join(' ') + ' (sin contrato en esa fecha)'); return; }
+    if(notas.some(x => x.tipo === 'sin_contrato')){ omitidos.push(nom + ' (sin contrato en esas fechas)'); return; }
+    if(notas.some(x => x.tipo === 'cruce')){ omitidos.push(nom + ' (ya tiene pacto en esas fechas)'); return; }
+    const dW = notas.find(x => x.tipo === 'inicio')?.desde || desde;
+    const ad = notas.find(x => x.tipo === 'adelanta');
+    if(ad){
+      const p = lista.find(x => x.id === ad.id);
+      p.desde = dW; p.fecha_firma = dW; p.adelantado_el = new Date().toISOString();
+      if(motivo && !p.motivo) p.motivo = motivo;
+      ids.push(p.id); adelantados++;
+      if(typeof registrarDocumentoCarpeta === 'function') registrarDocumentoCarpeta({ trabajador_rut: rut, empresa_propia_id: p.empresa_propia_id, tipo: 'pacto_he',
+        folio: p.folio, fecha_firma: dW, ref_id: 'phe:' + p.id, descripcion: `Pacto de horas extras del ${_fmtFecha(dW)} al ${_fmtFecha(p.hasta)}${p.motivo ? ' — ' + p.motivo : ''}` });
+      return;
+    }
     const h = notas.find(x => x.tipo === 'recorta')?.hasta || hasta;
     const id = Date.now().toString() + '-' + k;
     const folio = 'PH-' + Math.abs([...(rut + id)].reduce((a, c) => ((a << 5) - a + c.charCodeAt(0)) | 0, 0)).toString(36).toUpperCase().slice(0, 6);
-    const empT = _phContrato(rut, desde)?.empresa_propia_id || trabajadores.find(t => t.rut === rut)?.empresa_propia_id || emp;
-    const p = { id, folio, trabajador_rut: rut, empresa_propia_id: empT, desde, hasta: h, motivo, max_dia: 2, recargo: 50,
-      fecha_firma: desde, creado_por: sesionActiva?.usuario || 'admin', creado_el: new Date().toISOString() };
+    const empT = _phContrato(rut, dW)?.empresa_propia_id || trabajadores.find(t => t.rut === rut)?.empresa_propia_id || emp;
+    const p = { id, folio, trabajador_rut: rut, empresa_propia_id: empT, desde: dW, hasta: h, motivo, max_dia: 2, recargo: 50,
+      fecha_firma: dW, creado_por: sesionActiva?.usuario || 'admin', creado_el: new Date().toISOString() };
     lista.push(p); ids.push(id);
     if(typeof registrarDocumentoCarpeta === 'function') registrarDocumentoCarpeta({ trabajador_rut: rut, empresa_propia_id: empT, tipo: 'pacto_he',
-      folio, fecha_firma: desde, ref_id: 'phe:' + id, descripcion: `Pacto de horas extras del ${_fmtFecha(desde)} al ${_fmtFecha(h)}${motivo ? ' — ' + motivo : ''}` });
+      folio, fecha_firma: dW, ref_id: 'phe:' + id, descripcion: `Pacto de horas extras del ${_fmtFecha(dW)} al ${_fmtFecha(h)}${motivo ? ' — ' + motivo : ''}` });
   });
   if(!ids.length){ toast('⚠️ No se generó ningún pacto: ' + omitidos.join(' · '), 'error'); return; }
   _guardarPactosHE(lista);
-  toast(`✅ ${ids.length === 1 ? 'Pacto generado' : ids.length + ' pactos generados'}` + (omitidos.length ? ` · No se generó a: ${omitidos.join(' · ')}` : ''), omitidos.length ? 'error' : 'exito');
+  const nuevos = ids.length - adelantados;
+  toast(`✅ ${[nuevos ? (nuevos === 1 ? '1 pacto generado' : nuevos + ' pactos generados') : '', adelantados ? (adelantados === 1 ? '1 pacto adelantado' : adelantados + ' pactos adelantados') : ''].filter(Boolean).join(' · ')}` + (omitidos.length ? ` · No se generó a: ${omitidos.join(' · ')}` : ''), omitidos.length ? 'error' : 'exito');
   cerrarModalBonos();
   const se = document.getElementById('pac-empresa'); if(se) se.value = emp;
   _renderBonos();
   imprimirPactoHE(ids);
+}
+/* Desde la alerta o la fila "Sin pacto": propone la primera hora extra sin pacto */
+function abrirPactoDesdeSinPacto(ruts, periodo){
+  const per = periodo || _bonPeriodo();
+  const fechas = _phSinPactoMes(per).filter(x => ruts.includes(x.rut)).flatMap(x => x.fechas).sort();
+  abrirModalPactoHE(ruts, fechas[0] || hoyISO());
 }
 function renovarPactoHE(id){
   const p = _pactosHE().find(x => x.id === id);

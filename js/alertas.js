@@ -501,7 +501,7 @@ function calcularAlertas(){
       alertas.push(_alerta('critico', 'Bonos y Horas Extras', `he_sin_pacto_${hoyISO().slice(0, 7)}_${sp.length}`,
         `Horas extra sin pacto vigente (${sp.length})`,
         `${nom}. Las horas se pagan igual, pero el pacto debe constar por escrito (Art. 32). Genéralo en Pactos de horas extras.`,
-        [{ texto: sp.length === 1 ? 'Generar pacto' : 'Generar pactos', icono:'ti-file-text', fn: () => { irPactos('sin')(); setTimeout(() => abrirModalPactoHE(sp.map(x => x.rut)), 300); } }]));
+        [{ texto: sp.length === 1 ? 'Generar pacto' : 'Generar pactos', icono:'ti-file-text', fn: () => { irPactos('sin')(); setTimeout(() => abrirPactoDesdeSinPacto(sp.map(x => x.rut), hoyISO().slice(0, 7)), 300); } }]));
     }
     let pv = [];
     try{ pv = _pactosHE().filter(p => _phEstado(p) === 'por_vencer' && Math.round((new Date(p.hasta + 'T12:00:00') - new Date(hoyISO() + 'T12:00:00')) / 864e5) <= 7); }catch(e){ pv = []; }
