@@ -49,22 +49,27 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "🎯",
         "titulo": "Para qué sirve",
-        "contenido": "Reunir en un solo lugar todo lo que el sistema detecta y necesita tu atención: documentos por vencer, días sin marcaciones, indicadores o feriados sin cargar, liquidaciones pendientes, entre otros."
+        "contenido": "Reunir en un solo lugar lo que el sistema detecta y necesita tu atención: contratos por vencer o vencidos, finiquitos pendientes, turnos sin salida, días sin marcaciones, documentos por vencer, indicadores o feriados sin cargar, entre otros."
       },
       {
         "icono": "📋",
         "titulo": "Paso a paso",
-        "contenido": "<ol><li>Revisa primero las <strong>Críticas</strong>, luego las <strong>Importantes</strong> y al final las <strong>Preventivas</strong> (botones de filtro arriba).</li><li>Haz clic en una alerta para ir directo a la pantalla donde se resuelve.</li><li>Cuando la resuelvas, la alerta desaparece sola. Si solo quieres sacarla de la vista, márcala como leída.</li></ol>"
+        "contenido": "<ol><li>Revisa primero las <strong>Críticas</strong>, luego las <strong>Importantes</strong> y al final las <strong>Preventivas</strong> (filtros arriba).</li><li>Usa el botón de cada alerta: te lleva directo a resolverla (por ejemplo <strong>Finiquitar</strong>, <strong>Prorrogar (anexo)</strong>, <strong>Ver asistencia</strong>). Muchas abren la pantalla con el trabajador o el día ya elegido.</li><li>Cuando la resuelves, la alerta desaparece sola. Si solo quieres sacarla de la vista, márcala como leída.</li></ol>"
       },
       {
         "icono": "🔎",
         "titulo": "Qué significa cada color",
-        "contenido": "<ul><li><strong>Rojo — Crítica:</strong> hay que resolverla ya (ej. documento migratorio vencido).</li><li><strong>Naranja — Importante:</strong> resuélvela antes de liquidar (ej. días sin marcaciones, feriados sin cargar).</li><li><strong>Ámbar — Preventiva:</strong> aviso con tiempo (ej. un documento vence en 90 días).</li></ul>"
+        "contenido": "<ul><li><strong>Rojo — Crítica:</strong> hay que resolverla ya (ej. contrato que vence hoy o mañana, contrato vencido sin finiquito, trabajador que sigue marcando con el contrato vencido, documento vencido).</li><li><strong>Naranja — Importante:</strong> resuélvela antes de liquidar (ej. turno sin salida, días sin marcaciones, finiquito por firmar, feriados sin cargar).</li><li><strong>Amarillo — Preventiva:</strong> aviso con tiempo (ej. contrato que vence en 2 o 3 días, documento que vence en 90 días).</li></ul>"
       },
       {
-        "icono": "💡",
-        "titulo": "Consejo",
-        "contenido": "El número rojo junto a \"Alertas\" en el menú es la cantidad pendiente. Revísalo al empezar y antes de cerrar cada mes."
+        "icono": "📅",
+        "titulo": "Contratos por vencer",
+        "contenido": "Se avisa una sola vez por fecha, aunque venzan varios: <em>\"4 contratos vencen el 11-01\"</em>. A 3 días es amarilla y a 1 día (o el mismo día) roja. Si la marcaste como leída en amarillo, vuelve a aparecer en rojo. Para planificar con más tiempo usa la tarjeta <strong>Terminan en 30 días</strong> de Finiquitos."
+      },
+      {
+        "icono": "👋",
+        "titulo": "Ventana al ingresar",
+        "contenido": "Al entrar al sistema aparece una ventana solo si hay alertas <strong>rojas</strong> (cada vez, mientras no se resuelvan) o alertas <strong>nuevas</strong> (una sola vez). Si no hay nada urgente ni nuevo, no aparece; el número junto a \"Alertas\" en el menú siempre muestra cuántas quedan."
       }
     ],
     "faq": [
@@ -73,8 +78,12 @@ const AYUDA_CONTENIDO = {
         "r": "No. Solo deja de destacarse; el problema sigue ahí hasta que lo corrijas en su módulo."
       },
       {
+        "p": "¿Por qué algunas alertas no se pueden marcar como leídas?",
+        "r": "Porque afectan cálculos de todo el sistema (por ejemplo, los feriados del año siguiente sin cargar cambian faltas, vacaciones y plazos de finiquito). Dicen \"Se quita sola al resolverla\"."
+      },
+      {
         "p": "¿Por qué aparece \"días sin marcaciones\"?",
-        "r": "Porque en un día laboral nadie de esa empresa mandante marcó asistencia. Resuélvelo en Asistencia → Planilla del mes."
+        "r": "Porque en un día laboral nadie de esa empresa mandante marcó asistencia. El botón abre la Planilla del mes con ese día elegido: márcalo como faena suspendida, carga la asistencia o indica que todos faltaron."
       }
     ]
   },
@@ -247,7 +256,12 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "📋",
         "titulo": "Paso a paso",
-        "contenido": "<ul><li><strong>Contrato Individual:</strong> elige al trabajador. Los datos de la empresa y del trabajador se precargan; completa tipo de contrato, fechas, jornada y sueldo. Revisa la <strong>Vista previa</strong> y usa <strong>Guardar contrato</strong> o <strong>Generar PDF</strong>.</li><li><strong>Contratos Masivos:</strong> selecciona varios trabajadores, define el cargo, la fecha de inicio y término y el horario, y genera todos los contratos de una vez.</li><li><strong>Contratos Emitidos:</strong> todos los contratos generados, para revisarlos o reimprimirlos.</li><li><strong>Anexos:</strong> cambios al contrato (cargo, sueldo, jornada, prórroga), individuales o masivos.</li><li><strong>EPP:</strong> registro de entrega de elementos de protección personal.</li></ul>"
+        "contenido": "<ul><li><strong>Contrato Individual:</strong> elige al trabajador. Los datos de la empresa y del trabajador se precargan; completa tipo de contrato, fechas, jornada y sueldo. Revisa la <strong>Vista previa</strong> y usa <strong>Guardar contrato</strong> o <strong>Generar PDF</strong>.</li><li><strong>Contratos Masivos:</strong> selecciona varios trabajadores, define el cargo, la fecha de inicio y término y el horario, y genera todos los contratos de una vez.</li><li><strong>Contratos Emitidos:</strong> todos los contratos generados, para revisarlos, reimprimirlos o rectificarlos.</li><li><strong>Anexos:</strong> cambios al contrato (cargo, sueldo, jornada, prórroga), individuales o masivos.</li><li><strong>EPP:</strong> registro de entrega de elementos de protección personal.</li></ul>"
+      },
+      {
+        "icono": "⏱️",
+        "titulo": "Jornada y colación",
+        "contenido": "<ul><li>Elige la <strong>colación</strong> (30, 45 o 60 minutos). El horario inicial ya suma <strong>42 horas</strong>: lunes y martes 9 h efectivas, miércoles a viernes 8 h. Si cambias la colación sin haber tocado el horario, se ajusta solo.</li><li>Bajo los días, la línea de control dice <strong>✅ Total 42 h semanales · máximo 9 h diarias</strong>. Si pasa de 42 h a la semana o de 10 h en un día, se pone en rojo y te dice dónde.</li><li>La colación se descuenta en los días de más de 5 horas (igual que en Asistencia).</li></ul>"
       },
       {
         "icono": "🔎",
@@ -262,7 +276,7 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "🔗",
         "titulo": "Se conecta con",
-        "contenido": "Registro de Personal · Empresas · Remuneraciones (usa el sueldo y la jornada del contrato) · Finiquitos."
+        "contenido": "Registro de Personal · Empresas · Asistencia (horario y colación) · Remuneraciones (sueldo y jornada) · Finiquitos."
       }
     ],
     "faq": [
@@ -272,7 +286,11 @@ const AYUDA_CONTENIDO = {
       },
       {
         "p": "¿Puedo modificar un contrato ya emitido?",
-        "r": "Para cambiar condiciones se hace un Anexo; así queda el respaldo de qué cambió y desde cuándo."
+        "r": "Para cambiar condiciones se hace un Anexo; así queda el respaldo de qué cambió y desde cuándo. Para corregir un error de escritura usa Rectificar en Contratos Emitidos."
+      },
+      {
+        "p": "¿Por qué no me deja guardar un contrato de 45 horas?",
+        "r": "Porque la jornada máxima legal vigente es de 42 horas semanales (Ley 21.561). Ajusta el horario hasta que la línea de control quede en verde."
       }
     ]
   },
@@ -507,12 +525,12 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "📋",
         "titulo": "Paso a paso",
-        "contenido": "<ul><li>Elige el <strong>Período</strong> y la <strong>Empresa empleadora</strong>.</li><li><strong>1 · Libro de Remuneraciones:</strong> detalle por trabajador; se imprime o se exporta a Excel.</li><li><strong>2 · Resumen para el Contador:</strong> totales por AFP, salud, seguro de cesantía y costo empresa.</li><li><strong>3 · LRE:</strong> descarga el archivo para subirlo al portal de la Dirección del Trabajo.</li><li>Cuando todo esté revisado, usa <strong>Cerrar mes</strong>: desde ahí ya no se pueden generar ni recalcular liquidaciones de ese período.</li></ul>"
+        "contenido": "<ul><li>Elige el mes con <strong>‹ ›</strong> y la <strong>empresa empleadora</strong> (cada empresa tiene su libro).</li><li>Las <strong>tarjetas</strong> muestran trabajadores, total de haberes, total pagado en el mes (líquidos + finiquitos) y el estado del archivo LRE.</li><li>Pestaña <strong>Libro</strong>: una fila por trabajador; haz clic en la fila para ver el detalle. Imprime o exporta a Excel, y usa <strong>Descargar LRE</strong> para el archivo de la Dirección del Trabajo.</li><li>Pestaña <strong>Resumen para el contador</strong>: totales por AFP, salud, seguro de cesantía, finiquitos y costo empresa, con su Excel.</li><li>Cuando todo esté revisado, usa <strong>Cerrar mes</strong>: desde ahí ya no se pueden generar ni recalcular liquidaciones de ese período.</li></ul>"
       },
       {
         "icono": "💡",
         "titulo": "Consejo",
-        "contenido": "Si aparece el aviso \"liquidaciones desactualizadas\", reábrelas en Remuneraciones antes de cerrar el mes."
+        "contenido": "Si aparece el aviso de liquidaciones desactualizadas, recalcúlalas en Remuneraciones antes de cerrar el mes. Los archivos Excel llevan el nombre y RUT de la empresa para no confundirlos."
       },
       {
         "icono": "🔗",
@@ -527,7 +545,7 @@ const AYUDA_CONTENIDO = {
       },
       {
         "p": "¿Qué es la nota de \"tasa básica Mutual\"?",
-        "r": "Que la empresa no tiene configurada su tasa de Mutual o ISL y se usa la básica (0,93%). Configúrala en PreviRed (datos de la empresa). La nota solo se ve en pantalla; no sale impresa."
+        "r": "Que la empresa no tiene configurada su tasa de Mutual o ISL y se usa la básica (0,93%). Configúrala en PreviRed. La nota solo se ve en pantalla; no sale impresa."
       }
     ]
   },
@@ -548,14 +566,45 @@ const AYUDA_CONTENIDO = {
   "previred": {
     "titulo": "🏛️ PreviRed",
     "secciones": [
-      { "icono": "🎯", "titulo": "Para qué sirve", "contenido": "Generar el archivo de cotizaciones del mes para subirlo y pagarlo en Previred." },
-      { "icono": "📋", "titulo": "Paso a paso", "contenido": "<ul><li>Elige el período y la empresa.</li><li>Completa los datos de la empresa que falten (Mutual o ISL, CCAF).</li><li>Descarga el archivo y súbelo a Previred.</li></ul>" },
-      { "icono": "💡", "titulo": "Consejo", "contenido": "Genera el archivo después de recalcular las liquidaciones que cambiaron: toma solo las liquidaciones generadas." },
-      { "icono": "🔗", "titulo": "Se conecta con", "contenido": "Remuneraciones · Libro de Remuneraciones · Centralización." }
+      {
+        "icono": "🎯",
+        "titulo": "Para qué sirve",
+        "contenido": "Generar el archivo de cotizaciones del mes para subirlo y pagarlo en Previred, y ver cuánto se paga a cada institución."
+      },
+      {
+        "icono": "📋",
+        "titulo": "Paso a paso",
+        "contenido": "<ul><li>Elige el mes con <strong>‹ ›</strong> y la empresa. Las tarjetas muestran trabajadores, cotizaciones de los trabajadores, aportes del empleador y el <strong>total a pagar</strong> con su vencimiento.</li><li>En <strong>Archivo Previred</strong> baja el <strong>Excel detallado</strong> (para revisar) y el <strong>Archivo TXT</strong> (para subir a Previred). Si falta algún dato, el TXT queda bloqueado y abajo se indica qué completar.</li><li>Revisa el <strong>Resumen de pago por institución</strong>: cada AFP, Fonasa e Isapres (7% + adicional del plan), Seguro Social (SIS y expectativa de vida), rentabilidad protegida, cesantía y Mutual o ISL. Abajo debe decir <strong>Cuadra con el Libro</strong>.</li><li>En la configuración de la empresa indica la Mutual (o ISL) con su tasa y la CCAF, si tiene.</li></ul>"
+      },
+      {
+        "icono": "🔎",
+        "titulo": "Asignación familiar",
+        "contenido": "La asignación familiar la paga la empresa en la liquidación y la recupera al pagar en Previred: aparece como <strong>Asignación familiar compensada</strong> (en negativo) y el total a pagar ya viene descontado."
+      },
+      {
+        "icono": "💡",
+        "titulo": "Consejo",
+        "contenido": "Genera los archivos después de recalcular las liquidaciones que cambiaron. Si cambias la Mutual o su tasa, recalcula las liquidaciones del mes: el monto queda guardado en cada liquidación."
+      },
+      {
+        "icono": "🔗",
+        "titulo": "Se conecta con",
+        "contenido": "Remuneraciones · Libro de Remuneraciones · Centralización."
+      }
     ],
     "faq": [
-      { "p": "¿Hasta cuándo se pagan las cotizaciones?", "r": "Hasta el día 13 del mes siguiente si se pagan por internet (el 10 si es en papel)." },
-      { "p": "¿El archivo de Previred toma las liquidaciones no generadas?", "r": "No. Solo las liquidaciones generadas del período." }
+      {
+        "p": "¿Hasta cuándo se pagan las cotizaciones?",
+        "r": "Hasta el día 13 del mes siguiente si se pagan por internet (el 10 si es en papel)."
+      },
+      {
+        "p": "¿El archivo de Previred toma las liquidaciones no generadas?",
+        "r": "No. Solo las liquidaciones generadas del período."
+      },
+      {
+        "p": "¿Por qué el ingreso dice \"temporada / plazo fijo / obra (cód. 7)\"?",
+        "r": "Porque Previred tiene un solo código para todos los contratos a plazo: el contrato de temporada se informa con el código 7, igual que el plazo fijo y el de obra o faena."
+      }
     ]
   },
 
@@ -581,7 +630,12 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "📋",
         "titulo": "Paso a paso",
-        "contenido": "<ol><li>Elige el <strong>Período</strong> y la <strong>Empresa empleadora</strong>.</li><li>Revisa el asiento: el Debe y el Haber deben cuadrar.</li><li>Imprímelo o expórtalo a Excel para tu contador.</li></ol>"
+        "contenido": "<ol><li>Elige el mes con <strong>‹ ›</strong> y la empresa empleadora.</li><li>Revisa las tarjetas: el <strong>Estado</strong> debe decir <strong>✅ Cuadrado y cuadra con el Libro</strong>.</li><li>El asiento viene en dos bloques: <strong>Debe</strong> (gastos y cuentas por recuperar) y <strong>Haber</strong> (obligaciones).</li><li>Imprímelo o expórtalo a Excel para tu contador.</li></ol>"
+      },
+      {
+        "icono": "🔎",
+        "titulo": "Cuentas especiales",
+        "contenido": "<ul><li><strong>Asignación familiar por recuperar:</strong> no es gasto de la empresa; se recupera al pagar las cotizaciones en Previred.</li><li><strong>Detalle por institución:</strong> marca la casilla para separar \"AFP por pagar\" y \"Salud por pagar\" en una línea por AFP, Fonasa e Isapre. En \"Plan de cuentas\" puedes poner un código para cada una (si lo dejas vacío usa el de la cuenta general).</li></ul>"
       },
       {
         "icono": "💡",
@@ -591,13 +645,17 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "🔗",
         "titulo": "Se conecta con",
-        "contenido": "Remuneraciones · Finiquitos · Libro de Remuneraciones."
+        "contenido": "Remuneraciones · Finiquitos · Libro de Remuneraciones · PreviRed."
       }
     ],
     "faq": [
       {
         "p": "¿Por qué no aparece nada?",
         "r": "Porque no hay liquidaciones generadas ni finiquitos en ese período para esa empresa."
+      },
+      {
+        "p": "¿Qué hago si dice \"no cuadra con el Libro\"?",
+        "r": "Recalcula las liquidaciones del mes en Remuneraciones y vuelve a revisar."
       }
     ]
   },
@@ -608,33 +666,45 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "🎯",
         "titulo": "Para qué sirve",
-        "contenido": "Calcular y generar el finiquito al terminar una relación laboral, con la carta de aviso o la carta de renuncia que correspondan."
+        "contenido": "Calcular y generar el finiquito al terminar una relación laboral, con la carta de aviso, la carta de renuncia, el acta de mutuo acuerdo o la citación a firma que correspondan."
       },
       {
         "icono": "📋",
         "titulo": "Paso a paso",
-        "contenido": "<ol><li>Elige al <strong>Trabajador</strong>, la <strong>Fecha de término</strong> y la <strong>Causal</strong>.</li><li>Si corresponde carta de aviso, indica la fecha en que se entregó.</li><li>Indica si hay retención por pensión de alimentos y la forma de pago.</li><li>Revisa con <strong>Vista previa</strong> y luego usa <strong>Generar finiquito</strong>.</li><li>En <strong>Finiquitos generados</strong> imprimes el finiquito y las cartas, y lo marcas como ratificado cuando se firme.</li></ol>"
+        "contenido": "<ol><li>En <strong>Por finiquitar</strong> aparecen los contratos vencidos sin finiquito y quienes llevan 3 o más días seguidos sin marcar. Usa <strong>Finiquitar</strong> o <strong>Nuevo finiquito</strong>.</li><li>Elige la <strong>causal</strong>. La <strong>fecha de término</strong> se propone según la última marca de Asistencia (o el fin del contrato, en vencimiento del plazo).</li><li>Revisa el recuadro: tiempo de servicio, feriado, si requiere ratificación y los plazos.</li><li>Completa la <strong>Firma del finiquito</strong>: lugar, dirección, fecha y hora (no puede ser domingo ni feriado).</li><li>Usa <strong>Generar finiquito</strong>. En la lista imprimes el finiquito y las cartas. Mientras no esté firmado puedes <strong>Editar</strong> o <strong>Eliminar</strong>.</li><li>Cuando se firme, márcalo <strong>Firmado</strong> (30 días o menos) o <strong>Ratificado</strong> (más de 30 días, ante ministro de fe).</li></ol>"
       },
       {
         "icono": "🔎",
         "titulo": "Qué calcula",
-        "contenido": "<ul><li>Feriado proporcional (vacaciones no tomadas).</li><li>Indemnizaciones, cuando la causal las exige (necesidades de la empresa).</li><li>Indemnización sustitutiva del aviso previo, si se avisó con menos de 30 días.</li></ul>"
+        "contenido": "<ul><li><strong>Feriado proporcional</strong> exacto (días y valor día sin redondear). Con <strong>30 días de servicio o menos</strong> el feriado va incluido en la remuneración (Art. 44) y no se paga aparte.</li><li>Indemnizaciones, cuando la causal las exige (necesidades de la empresa), y la sustitutiva del aviso previo si se avisó con menos de 30 días.</li><li><strong>Gratificación proporcional</strong> (Art. 52), si marcas la casilla: se paga en la liquidación del mes de término.</li><li><strong>Plazos:</strong> 10 días hábiles para pagar el finiquito y 3 para la carta de aviso, contando de lunes a sábado sin feriados.</li></ul>"
       },
       {
         "icono": "💡",
         "titulo": "Consejo",
-        "contenido": "Antes de generar, consulta el Registro Nacional de Deudores de Pensiones de Alimentos (Ley 21.389) y marca la casilla: no retener cuando corresponde se multa con el doble."
+        "contenido": "Antes de generar, consulta el Registro Nacional de Deudores de Pensiones de Alimentos (Ley 21.389) y marca la casilla: no retener cuando corresponde se multa con el doble. Ten cargados los feriados del año siguiente: los plazos de fin de año los necesitan."
       },
       {
         "icono": "🔗",
         "titulo": "Se conecta con",
-        "contenido": "Contratos · Ausencias (vacaciones) · Remuneraciones (el último mes) · Centralización."
+        "contenido": "Contratos · Asistencia (última marca) · Vacaciones · Remuneraciones (el último mes) · Centralización · Alertas."
       }
     ],
     "faq": [
       {
         "p": "¿La remuneración del último mes va en el finiquito?",
         "r": "No. Se paga en la liquidación de sueldo de ese mes; el finiquito incluye lo que se debe por el término."
+      },
+      {
+        "p": "¿Por qué no se paga feriado si trabajó 30 días o menos?",
+        "r": "Porque la ley considera que en esos casos el feriado va incluido en la remuneración (Art. 44 inc. 4, criterio de la Dirección del Trabajo). Tampoco requiere ratificación ante ministro de fe; basta la firma."
+      },
+      {
+        "p": "¿Cuándo se descuenta el seguro de cesantía?",
+        "r": "Solo cuando se paga indemnización por años de servicio por necesidades de la empresa o desahucio (Art. 161): se rebaja lo que el empleador aportó a la cuenta individual. En contratos de temporada, plazo fijo u obra no corresponde."
+      },
+      {
+        "p": "¿Puedo corregir un finiquito ya generado?",
+        "r": "Sí, con Editar, mientras no esté Firmado o Ratificado. Conserva el mismo folio. Uno firmado ya no se modifica."
       },
       {
         "p": "¿Qué causales necesitan revisión de un abogado?",
@@ -654,7 +724,7 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "📋",
         "titulo": "Paso a paso",
-        "contenido": "<ul><li><strong>Asistencia del Día:</strong> usa ‹ › y <strong>Hoy</strong> para cambiar de día. Salen quienes tenían contrato ese día o marcaron. La entrada es la hora fija del contrato (debajo, en gris, la hora real del escaneo); la jornada se compara con el horario del contrato: Completa, Incompleta, Con horas extra o Revisar (+12 h). Las tarjetas de arriba filtran la tabla. <strong>Marcar</strong> registra a quien no marcó (propone el horario del contrato); <strong>Corregir</strong> y <strong>Anular</strong> piden el motivo y quedan en el historial 🕘. <strong>Cerrar turno</strong> propone la hora de término del contrato.</li><li><strong>Registro Manual:</strong> para cargar a un trabajador a mano (mismas reglas: no deja fechas futuras ni fuera del contrato, y avisa si tiene permiso o licencia ese día), o descargar la plantilla y subir un Excel con varios cuando no se usó la App. Las horas se escriben como 8:00 o 08:00.</li><li><strong>Planilla del mes:</strong> elige la empresa mandante y revisa el mes completo. Busca por trabajador o por día; al hacer clic en un día ves cuántos vinieron y cuántos faltaron, con la lista en una ventana.</li></ul>"
+        "contenido": "<ul><li><strong>Asistencia del Día:</strong> usa ‹ › y <strong>Hoy</strong> para cambiar de día. Salen quienes tenían contrato ese día o marcaron. La entrada es la hora fija del contrato (debajo, en gris, la hora real del escaneo); la jornada se compara con el horario del contrato: Completa, Incompleta, Con horas extra o Revisar (+12 h). Las tarjetas de arriba filtran la tabla.<ul><li><strong>Agregar salida:</strong> en un turno \"En curso\", deja la entrada fija y pide solo la salida (propone la del contrato). No pide motivo y queda en el historial 🕘.</li><li><strong>Marcar</strong> registra a quien no marcó (propone el horario del contrato).</li><li><strong>Corregir</strong> y <strong>Anular</strong> piden el motivo y quedan en el historial 🕘.</li><li><strong>Cerrar turno</strong> pone la misma salida a varios a la vez.</li></ul></li><li><strong>Registro Manual:</strong> para cargar a un trabajador a mano (mismas reglas: no deja fechas futuras ni fuera del contrato, y avisa si tiene permiso o licencia ese día), o subir un Excel con varios cuando no se usó la App. Las horas se escriben como 8:00 o 08:00.</li><li><strong>Planilla del mes:</strong> elige la empresa mandante y revisa el mes completo. Busca por trabajador o por día; al hacer clic en un día ves cuántos vinieron y cuántos faltaron.</li></ul>"
       },
       {
         "icono": "🔎",
@@ -664,15 +734,19 @@ const AYUDA_CONTENIDO = {
       {
         "icono": "💡",
         "titulo": "Consejo",
-        "contenido": "Antes de liquidar, revisa la Planilla del mes de cada empresa: clasifica cada ✗ (permiso, licencia o falta) y resuelve los días con ?. Así la liquidación descuenta solo lo que corresponde."
+        "contenido": "Antes de liquidar, revisa la Planilla del mes de cada empresa: clasifica cada ✗ (permiso, licencia o falta), resuelve los días con ? y cierra los turnos sin salida. Las alertas te llevan directo al día de cada caso."
       },
       {
         "icono": "🔗",
         "titulo": "Se conecta con",
-        "contenido": "App de asistencia (QR en terreno) → Asistencia → Ausencias y Permisos → Remuneraciones."
+        "contenido": "App de asistencia (QR en terreno) → Asistencia → Ausencias y Permisos → Bonos y Horas Extras → Remuneraciones."
       }
     ],
     "faq": [
+      {
+        "p": "¿Cómo cierro un turno que quedó sin salida?",
+        "r": "Desde la alerta \"Turno sin cerrar\" (abre ese día) o yendo al día en Asistencia del Día: usa Agregar salida en la fila \"En curso\". La entrada no se toca."
+      },
       {
         "p": "¿Por qué un día sale con \"?\" y no como falta?",
         "r": "Porque nadie de esa empresa marcó ese día: puede ser faena suspendida o que no se usó la App. Resuélvelo con \"Faena suspendida\", \"Cargar asistencia\" o \"Todos faltaron\"."
