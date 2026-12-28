@@ -624,6 +624,7 @@ function cargarContratoEnFormulario(c){
   const _formasValidas = ['mensual','diaria'];
   document.getElementById('c-tipo-rem').value = _formasValidas.includes(c.tipo_remuneracion) ? c.tipo_remuneracion : 'mensual';
   document.getElementById('c-sueldo').value        = c.sueldo_monto || '';
+  { const cb = document.getElementById('c-sueldo-minimo'); if(cb){ cb.checked = !!c.sueldo_minimo_legal; document.getElementById('c-sueldo').disabled = cb.checked; } }
   const elGrat = document.getElementById('c-gratificacion'); if(elGrat) elGrat.value = c.gratificacion || '';
   document.getElementById('c-sueldo-escrito').value= c.sueldo_escrito || '';
   const bens = c.beneficios || [];
@@ -666,6 +667,7 @@ const trabajadorId = document.getElementById('c-trabajador').value;
 const t = trabajadores.find(
   x => x.rut === trabajadorId || x.id === trabajadorId
 );
+  _sincronizarSueldoMinimo(t);
   const beneficios = [];
   if(document.getElementById('ben-alojamiento').checked) beneficios.push('alojamiento');
   if(document.getElementById('ben-alimentacion').checked) beneficios.push('alimentacion');
@@ -706,6 +708,7 @@ const t = trabajadores.find(
     colacion:            String(_colacionMinutos(document.getElementById('c-colacion').value) || ''),
     tipo_remuneracion:   document.getElementById('c-tipo-rem').value,
     sueldo_monto:        Number(document.getElementById('c-sueldo').value) || null,   // ✅ dic 2026 — siempre número
+    sueldo_minimo_legal: !!document.getElementById('c-sueldo-minimo')?.checked && document.getElementById('c-tipo-rem').value !== 'diaria',
     gratificacion:       document.getElementById('c-gratificacion')?.value || '', // ✅ opcional (Art. 50 mensual)
     sueldo_escrito:      document.getElementById('c-sueldo-escrito').value.trim(),
     medio_pago:          document.getElementById('c-medio-pago')?.value || 'efectivo',
@@ -940,6 +943,7 @@ function limpiarContrato(){
     'cp-rep-nombre','cp-rep-rut','cp-mandante','cp-man-rut','cp-man-comuna',
     'cp-man-region','cp-man-direccion'];
   campos.forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  { const cb = document.getElementById('c-sueldo-minimo'); if(cb) cb.checked = false; const su = document.getElementById('c-sueldo'); if(su) su.disabled = false; }
   // Vuelve el selector de Faena a su estado por defecto (input libre,
   // deshabilitado hasta elegir Mandante) — si quedó como <select> del
   // trabajador anterior, no se resetea solo con .value=''.
@@ -974,6 +978,36 @@ function limpiarContrato(){
 function limpiarPreview(){
   const p = document.getElementById('contrato-preview');
   if(p) p.innerHTML = '<div style="text-align:center;padding:20px;color:var(--texto3);font-size:13px;">Selecciona un trabajador para ver la vista previa</div>';
+}
+
+/* ✅ dic 2026 — "Sueldo mínimo legal": el monto lo pone el sistema con el
+   ingreso mínimo vigente a la fecha de firma, proporcional a la jornada. */
+function _minimoFormularioContrato(t){
+  const f = document.getElementById('c-fecha-firma')?.value || hoyISO();
+  const hs = parseFloat(document.getElementById('c-horas')?.value) || null;
+  return typeof _minimoLegalContrato === 'function' ? _minimoLegalContrato(t?.rut, { horas_semanales: hs }, f.slice(0, 7)) : null;
+}
+function _sincronizarSueldoMinimo(t){
+  const cb = document.getElementById('c-sueldo-minimo'), su = document.getElementById('c-sueldo');
+  if(!cb || !su) return;
+  const diaria = document.getElementById('c-tipo-rem')?.value === 'diaria';
+  if(diaria && cb.checked) cb.checked = false;
+  su.disabled = cb.checked;
+  if(!cb.checked) return;
+  const min = _minimoFormularioContrato(t);
+  if(min && +su.value !== min){
+    su.value = min;
+    const esc = document.getElementById('c-sueldo-escrito'); if(esc) esc.value = numeroALetras(min) + ' pesos';
+  }
+}
+function onSueldoMinimoChange(){
+  const cb = document.getElementById('c-sueldo-minimo');
+  if(cb?.checked && document.getElementById('c-tipo-rem')?.value === 'diaria'){ cb.checked = false; toast('⚠️ El sueldo mínimo legal es para remuneración mensual', 'error'); return; }
+  const id = document.getElementById('c-trabajador')?.value;
+  const t = trabajadores.find(x => x.rut === id || x.id === id);
+  if(cb?.checked && !_minimoFormularioContrato(t)){ cb.checked = false; toast('⚠️ No hay ingreso mínimo cargado en Indicadores del mes', 'error'); return; }
+  _sincronizarSueldoMinimo(t);
+  actualizarPrevia();
 }
 
 function autoEscribirSueldo(){
@@ -1309,10 +1343,18 @@ function construirDocumentoContrato(t, emp, mandante, datos){
     sean las señaladas en este contrato, y tendrá derecho al total de su remuneración, siempre
     que se presente al trabajo y no haya faltado injustificadamente el día anterior.</p>`});
 
-  clausulas.push({tit:'Remuneración', body:`
+  const _parcialMin = datos.sueldo_minimo_legal && (parseFloat(datos.horas_semanales) || 0) > 0
+    && typeof _jornadaMaximaLegal === 'function' && parseFloat(datos.horas_semanales) < _jornadaMaximaLegal(hoyISO());
+  const _remIntro = datos.sueldo_minimo_legal ? `
+    <p>${ElTrabajador} percibirá como remuneración una suma equivalente al
+    <strong>ingreso mínimo mensual</strong> vigente${_parcialMin ? ', en proporción a su jornada' : ''}, que a la fecha de este contrato asciende a
+    <strong>${sueldoFmt} (${sueldoPalab})</strong>, correspondiente a una remuneración
+    <strong>${formaRemTxt}</strong>. Esta remuneración se reajustará en la misma oportunidad y
+    proporción en que se reajuste legalmente el ingreso mínimo mensual, y se liquidará` : `
     <p>${ElTrabajador} percibirá como remuneración la suma de
     <strong>${sueldoFmt} (${sueldoPalab})</strong>, correspondiente a una remuneración
-    <strong>${formaRemTxt}</strong>, que se liquidará y pagará por períodos mensuales vencidos,
+    <strong>${formaRemTxt}</strong>, que se liquidará`;
+  clausulas.push({tit:'Remuneración', body:`${_remIntro} y pagará por períodos mensuales vencidos,
     en proporción a los días efectivamente trabajados, dentro de los plazos del artículo 55
     del Código del Trabajo, <span class="dato">${({
       transferencia:`mediante transferencia electrónica a la cuenta bancaria ${delTrabajador} ${trabajador_}, a su solicitud y sin costo para ${esMujer ? 'ella' : 'él'}`,
@@ -2205,7 +2247,7 @@ function guardarRectificacion(){
   if(idx < 0){ toast('⚠️ Contrato no encontrado', 'error'); return; }
 
   const cc = contratos[idx];
-  if(campo === 'sueldo_monto') cc.sueldo_monto = parseInt(String(valorNuevo).replace(/\D/g,'')) || 0;
+  if(campo === 'sueldo_monto'){ cc.sueldo_monto = parseInt(String(valorNuevo).replace(/\D/g,'')) || 0; cc.sueldo_minimo_legal = false; }
   else if(campo === 'fecha_termino' && cc.fecha_termino_original) cc.fecha_termino_original = valorNuevo; // la prórroga se mantiene
   else cc[campo] = valorNuevo;
   // Cargo: la labor del contrato sigue al cargo del catálogo
@@ -2780,6 +2822,9 @@ function _construirDatosContratoMasivo(g, cfgCompleto, t, mandanteObj){
     colacion: cfgCompleto.colacion,
     tipo_remuneracion: cfgCompleto.forma_pago,
     sueldo_monto: Number(cfgCompleto.valor) || null,
+    // ✅ dic 2026 — pactado justo al mínimo vigente → "sueldo mínimo legal"
+    sueldo_minimo_legal: cfgCompleto.forma_pago !== 'diaria' && typeof _minimoLegalContrato === 'function'
+      && Number(cfgCompleto.valor) === _minimoLegalContrato(t.rut, { horas_semanales: Number(cfgCompleto.horas_semanales) || null }, (cfgCompleto.fecha_firma || cfgCompleto.inicio || hoyISO()).slice(0, 7)),
     sueldo_escrito: numeroALetras(cfgCompleto.valor).trim() + ' pesos',
     medio_pago: cfgCompleto.medio_pago || 'efectivo',
     aloja_domicilio: !!cfgCompleto.aloja_domicilio,

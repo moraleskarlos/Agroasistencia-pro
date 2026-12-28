@@ -899,6 +899,7 @@
               <div class="f-group"><label class="form-label">Monto sueldo ($)</label><input class="f-input" id="c-sueldo" type="number" placeholder="500000" oninput="autoEscribirSueldo()"></div>
               <div class="f-group"><label class="form-label">Gratificación legal</label><select class="f-input" id="c-gratificacion" title="Solo si la empresa paga gratificación mensual"><option value="">No se paga mensualmente</option><option value="art50">Art. 50 mensual (25% con tope)</option></select></div>
             </div>
+            <label class="bon-m-check" style="margin:-4px 0 12px;"><input type="checkbox" id="c-sueldo-minimo" onchange="onSueldoMinimoChange()"> <span><b>Sueldo mínimo legal</b> — se reajusta solo con el ingreso mínimo de cada mes (Indicadores del mes)</span></label>
             <div class="fila-ancha" style="margin-bottom:12px;">
               <div class="f-group"><label class="form-label">Monto en palabras</label><input class="f-input" id="c-sueldo-escrito" placeholder="Quinientos mil pesos" oninput="actualizarPrevia()"></div>
             </div>
@@ -1725,6 +1726,8 @@
           </div>
         </div>
         <div id="panel-rem-indicadores">
+          <div id="ind-cambio-minimo"></div>
+          <div id="ind-calendario"></div>
 
           <!-- Alerta de período pendiente -->
           <div id="rem-alerta-indicadores" style="display:none;background:var(--t-aviso-sua);border:1px solid #F0D29A;
@@ -2664,7 +2667,7 @@
 
   <!-- ══ MÓDULOS JS ══ -->
   <script src="js/datos.js?v=d9bc851f"></script>
-  <script src="js/core.js?v=78a0d120"></script>
+  <script src="js/core.js?v=2f2c7255"></script>
   <script src="js/auth.js?v=eaac7634"></script>
   <script src="js/empresas.js?v=07cffda9"></script>
   <script src="js/registro-personal.js?v=e259d789"></script>
@@ -2673,17 +2676,17 @@
   <script src="js/trabajadores.js?v=e4817356"></script>
   <script src="js/vendor/qrcode.js?v=6e6189e2"></script>
   <script src="js/qr.js?v=82004eb9"></script>
-  <script src="js/contratos.js?v=13863ef6"></script>
+  <script src="js/contratos.js?v=8741cf74"></script>
   <script src="js/anexos.js?v=86a648cd"></script>
   <script src="js/asistencia.js?v=75a60eb9"></script>
   <script src="js/planilla-asistencia.js?v=573fd7e5"></script>
   <script src="js/configuracion.js?v=a0a358f6"></script>
-  <script src="js/variables.js?v=fbcbfb3b"></script>
+  <script src="js/variables.js?v=ce764564"></script>
   <script src="js/calculo.js?v=2bf8c3c4"></script>
   <script src="js/liquidaciones.js?v=96f5605a"></script>
   <script src="js/libro.js?v=ce18b136"></script>
   <script src="js/lre.js?v=bfb91957"></script>
-  <script src="js/indicadores.js?v=f1918a81"></script>
+  <script src="js/indicadores.js?v=3978f3bd"></script>
   <script src="js/gestion-laboral.js?v=c8b967c6"></script>
   <script src="js/bonos.js?v=fb3b2f3f"></script>
   <script src="js/descuentos.js?v=dd06027d"></script>
@@ -2691,7 +2694,7 @@
   <script src="js/centralizacion.js?v=fcf7cafc"></script>
   <script src="js/vacaciones.js?v=c30c7aae"></script>
   <script src="js/finiquitos.js?v=3d9ee3d0"></script>
-  <script src="js/alertas.js?v=6e4a19df"></script>
+  <script src="js/alertas.js?v=a1d21bd0"></script>
   <script src="js/exportar.js?v=36eb3fcb"></script>
   <script src="js/ayuda.js?v=312d2f66"></script>
   <script src="js/init.js?v=80c2a00b"></script>

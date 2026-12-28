@@ -196,6 +196,8 @@ function initIndicadores(){
   // Ocultar formulario si no hay nada en edición
   const wrap = document.getElementById('ind-form-wrap');
   if(wrap) wrap.style.display = 'none';
+  renderCambioMinimo();
+  renderCalendarioLegal();
 }
 
 /* ── LISTA HISTÓRICA DE PERÍODOS ────────────────────────── */
@@ -482,6 +484,9 @@ function guardarIndicadorPeriodo(){
   document.getElementById('ind-form-wrap').style.display = 'none';
   renderListaIndicadores();
   renderDetalleIndicador(periodo);
+  if(typeof _migrarSueldoMinimo === 'function') _migrarSueldoMinimo();
+  renderCambioMinimo();
+  renderCalendarioLegal();
   verificarAlertaIndicadores();
 }
 
@@ -950,4 +955,105 @@ function eliminarFeriado(id){
   if(_feriadoEditandoId === id) cancelarEdicionFeriado();
   renderFeriados();
   toast('Feriado eliminado');
+}
+
+
+/* ════════════════════════════════════════════════════════════════════
+   ✅ dic 2026 — CAMBIO DEL INGRESO MÍNIMO y CALENDARIO DE CAMBIOS LEGALES
+   El mínimo vive en Indicadores del mes (uno por mes): al cargar un mes
+   con un mínimo distinto al anterior se avisa cuántos contratos "sueldo
+   mínimo legal" se actualizan solos y cuántos pactados quedan abajo.
+   ════════════════════════════════════════════════════════════════════ */
+function _cambioMinimoInfo(){
+  const lista = (indicadores || []).filter(i => i.renta_minima).sort((a, b) => a.periodo.localeCompare(b.periodo));
+  if(lista.length < 2) return null;
+  const P = lista[lista.length - 1], Q = lista[lista.length - 2];
+  if(+P.renta_minima === +Q.renta_minima) return null;
+  if(typeof getPeriodoCerrado === 'function' && P.periodo < getPeriodoCerrado()) return null;
+  const minimos = [], bajo = [];
+  const trabs = typeof _trabajadoresDelPeriodo === 'function' ? _trabajadoresDelPeriodo('', P.periodo) : [];
+  trabs.forEach(t => {
+    const c = typeof _getContratoVigente === 'function' ? _getContratoVigente(t.rut, P.periodo) : null;
+    if(!c || c.tipo_remuneracion === 'diaria') return;
+    if(c.sueldo_minimo_legal){ minimos.push(t); return; }
+    const an = typeof _anexosSueldo === 'function' ? _anexosSueldo(t.rut, c).filter(a => a.fecha_vigencia.slice(0, 10) <= P.periodo + '-01').pop() : null;
+    const pactado = an ? +an.nuevo_sueldo : (parseFloat(c.sueldo_monto) || 0);
+    const min = typeof _minimoLegalContrato === 'function' ? _minimoLegalContrato(t.rut, c, P.periodo) : null;
+    if(min && pactado > 0 && pactado < min) bajo.push({ t, pactado, min });
+  });
+  return { P, Q, minimos, bajo };
+}
+let _cambioMinimoAbierto = false;
+function renderCambioMinimo(){
+  const el = document.getElementById('ind-cambio-minimo');
+  if(!el) return;
+  const info = _cambioMinimoInfo();
+  if(!info){ el.innerHTML = ''; return; }
+  const { P, Q, minimos, bajo } = info;
+  const $ = n => '$' + Math.round(n).toLocaleString('es-CL');
+  el.innerHTML = `<div style="background:var(--t-aviso-sua,#FFF6E5);border:1px solid #F0D29A;border-radius:var(--radius,10px);padding:14px 16px;margin-bottom:14px;">
+    <div style="font-weight:700;font-size:15px;">⚠️ Cambió el ingreso mínimo en ${getNombreMes(P.periodo)}: ${$(Q.renta_minima)} → ${$(P.renta_minima)}</div>
+    <div style="font-size:14px;margin-top:6px;line-height:1.6;">
+      • <b>${minimos.length} trabajador${minimos.length === 1 ? '' : 'es'}</b> con <b>sueldo mínimo legal</b> se actualiza${minimos.length === 1 ? '' : 'n'} solo${minimos.length === 1 ? '' : 's'} desde ${getNombreMes(P.periodo)} (liquidación, finiquito y anexos).<br>
+      • <b>${bajo.length} trabajador${bajo.length === 1 ? '' : 'es'}</b> con sueldo pactado ${bajo.length === 1 ? 'queda' : 'quedan'} bajo el mínimo${bajo.length ? `: la liquidación ${bajo.length === 1 ? 'le' : 'les'} paga el mínimo (Art. 44)` : ''}.<br>
+      • Los meses anteriores no cambian: cada mes usa su propio mínimo.</div>
+    ${minimos.length || bajo.length ? `<button class="btn btn-secondary btn-sm" style="margin-top:10px;" onclick="_cambioMinimoAbierto=!_cambioMinimoAbierto; renderCambioMinimo()">${_cambioMinimoAbierto ? 'Ocultar' : 'Ver los trabajadores'}</button>` : ''}
+    ${_cambioMinimoAbierto ? `<div style="margin-top:8px;font-size:13.5px;line-height:1.7;">${minimos.map(t => `${t.nombre} · ${t.rut} — sueldo mínimo legal`).concat(bajo.map(x => `<span style="color:var(--t-peligro);">${x.t.nombre} · ${x.t.rut} — pactado ${$(x.pactado)}, mínimo ${$(x.min)}</span>`)).join('<br>')}</div>` : ''}
+  </div>`;
+}
+
+const LOCAL_CAL_LEGAL = 'agro_calendario_legal';
+const _CAL_LEGAL_BASE = [
+  { id: 'imm-2027-01', fecha: '2027-01-01', titulo: 'Reajuste del ingreso mínimo (IPC mayo–diciembre 2026)', detalle: 'Ley 21.830 · el monto se publica a más tardar el 15-01-2027 · cárgalo en los indicadores de enero' },
+  { id: 'imm-2027-06', fecha: '2027-06-01', etiqueta: 'Junio 2027', titulo: 'Proyecto de ley de nuevo reajuste del ingreso mínimo y asignación familiar', detalle: 'Ley 21.830' },
+  { id: 'jornada-40', fecha: '2028-04-26', titulo: 'La jornada baja de 42 a 40 horas semanales', detalle: 'Ley 21.561 · revisar contratos y horarios' },
+];
+function _calendarioLegal(){
+  let l = null;
+  try{ l = Datos.leer(LOCAL_CAL_LEGAL, null); }catch(e){ l = null; }
+  return Array.isArray(l) ? l : _CAL_LEGAL_BASE.map(x => ({ ...x }));
+}
+function _guardarCalendarioLegal(l){ Datos.guardar(LOCAL_CAL_LEGAL, l); }
+function _calDias(f){ return Math.round((new Date(f + 'T12:00:00') - new Date(hoyISO() + 'T12:00:00')) / 864e5); }
+let _calForm = false;
+function renderCalendarioLegal(){
+  const el = document.getElementById('ind-calendario');
+  if(!el) return;
+  const items = _calendarioLegal().filter(x => !x.fecha || _calDias(x.fecha) >= -60).sort((a, b) => (a.fecha || '9999').localeCompare(b.fecha || '9999'));
+  const fmt = f => f.split('-').reverse().join('-');
+  const badge = x => {
+    const d = _calDias(x.fecha);
+    if(d < 0) return '<span class="badge badge-verde">Ya rige</span>';
+    if(x.etiqueta) return '<span class="badge badge-gris">Próximo</span>';
+    if(d === 0) return '<span class="badge badge-amarillo">Hoy</span>';
+    if(d <= 15) return `<span class="badge badge-amarillo">En ${d} día${d === 1 ? '' : 's'}</span>`;
+    return '<span class="badge badge-gris">Próximo</span>';
+  };
+  el.innerHTML = `<div class="card" style="margin-bottom:14px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:10px;flex-wrap:wrap;">
+      <div style="font-weight:700;font-size:16px;">📅 Calendario de cambios legales</div>
+      <button class="btn btn-secondary btn-sm" onclick="_calForm=!_calForm; renderCalendarioLegal()"><i class="ti ti-plus"></i> Agregar fecha</button></div>
+    ${_calForm ? `<div class="form-grid" style="margin-bottom:10px;align-items:end;">
+      <div class="f-group"><label class="form-label">Fecha *</label><input class="f-input" type="date" id="cal-f"></div>
+      <div class="f-group"><label class="form-label">Cambio *</label><input class="f-input" id="cal-t" maxlength="120" placeholder="Ej: nuevo tope imponible"></div>
+      <div class="f-group"><label class="form-label">Detalle</label><input class="f-input" id="cal-d" maxlength="160" placeholder="Ley, decreto o qué revisar"></div>
+      <div><button class="btn btn-primary btn-sm" onclick="agregarFechaCalendarioLegal()"><i class="ti ti-check"></i> Guardar</button></div></div>` : ''}
+    <div class="tabla-wrap"><table class="tabla"><thead><tr><th>Fecha</th><th>Cambio</th><th>Estado</th><th></th></tr></thead><tbody>
+      ${items.map(x => `<tr><td style="white-space:nowrap;font-weight:700;font-size:14px;">${x.etiqueta || fmt(x.fecha)}</td>
+        <td class="wrap-ok" style="font-size:14px;"><b>${x.titulo}</b>${x.detalle ? `<div class="tf-rut">${x.detalle}</div>` : ''}</td><td>${badge(x)}</td>
+        <td><button class="btn btn-secondary btn-sm" title="Quitar del calendario" onclick="quitarFechaCalendarioLegal('${x.id}')"><i class="ti ti-x"></i></button></td></tr>`).join('')}
+      <tr><td style="white-space:nowrap;font-weight:700;font-size:14px;">Cada mes</td><td style="font-size:14px;"><b>UF, UTM, topes imponibles y tasas AFP</b><div class="tf-rut">Vienen con los indicadores de PreviRed</div></td><td><span class="badge badge-azul">Mensual</span></td><td></td></tr>
+    </tbody></table></div>
+    <div class="tf-rut" style="margin-top:6px;">Se avisa en Alertas 15 días antes de cada fecha.</div></div>`;
+}
+function agregarFechaCalendarioLegal(){
+  const f = document.getElementById('cal-f')?.value || '', t = (document.getElementById('cal-t')?.value || '').trim(), d = (document.getElementById('cal-d')?.value || '').trim();
+  if(!f || !t){ toast('⚠️ Indica la fecha y el cambio', 'error'); return; }
+  const l = _calendarioLegal(); l.push({ id: 'cal-' + Date.now(), fecha: f, titulo: t, detalle: d });
+  _guardarCalendarioLegal(l); _calForm = false; renderCalendarioLegal(); toast('✅ Fecha agregada al calendario', 'exito');
+}
+function quitarFechaCalendarioLegal(id){
+  const x = _calendarioLegal().find(y => y.id === id);
+  if(!x || !confirm(`¿Quitar "${x.titulo}" del calendario?`)) return;
+  _guardarCalendarioLegal(_calendarioLegal().filter(y => y.id !== id)); renderCalendarioLegal();
 }

@@ -335,12 +335,40 @@ function _anexosSueldo(rut, contrato){
     .sort((a,b) => a.fecha_vigencia.localeCompare(b.fecha_vigencia));
 }
 
+/* ✅ dic 2026 — Sueldo mínimo legal del período para un contrato:
+   ingreso mínimo de Indicadores del mes (o el último cargado antes),
+   según la edad, proporcional a la jornada pactada. null si no hay dato. */
+function _minimoLegalContrato(rut, contrato, periodo){
+  let ind = typeof getIndicadoresPorPeriodo === 'function' ? getIndicadoresPorPeriodo(periodo) : null;
+  if(!ind || !ind.renta_minima){
+    const lista = (typeof indicadores !== 'undefined' && Array.isArray(indicadores) && indicadores.length) ? indicadores : (Datos.leer('agro_indicadores', []) || []);
+    ind = [...lista].filter(i => i.periodo <= periodo && i.renta_minima).sort((a, b) => b.periodo.localeCompare(a.periodo))[0] || null;
+  }
+  if(!ind) return null;
+  const t = (trabajadores || []).find(x => x.rut === rut);
+  const edad = typeof _edadEnPeriodo === 'function' ? _edadEnPeriodo(t?.fecha_nacimiento, periodo) : null;
+  const base = (edad !== null && (edad < 18 || edad >= 65) && ind.renta_menor18) ? ind.renta_menor18 : ind.renta_minima;
+  const ref = _jornadaMaximaLegal(periodo);
+  const hs = parseFloat(contrato?.horas_semanales) || ref;
+  return Math.round(base * Math.min(hs, ref) / ref);
+}
+/* Sueldo del contrato para el período: el mínimo vigente si es "sueldo
+   mínimo legal"; si no, el pactado (y nunca bajo el mínimo, Art. 44). */
+function _sueldoContratoPeriodo(rut, contrato, periodo){
+  const pactado = parseFloat(contrato?.sueldo_monto) || 0;
+  if(contrato?.tipo_remuneracion === 'diaria') return { monto: pactado, ajustado: false };
+  const min = _minimoLegalContrato(rut, contrato, periodo);
+  if(contrato?.sueldo_minimo_legal && min) return { monto: min, ajustado: false, minimo: true };
+  if(min && pactado > 0 && pactado < min) return { monto: min, ajustado: true };
+  return { monto: pactado, ajustado: false };
+}
+
 /* Sueldo vigente en una fecha (contrato o último anexo vigente a esa fecha). */
 function _sueldoEnFecha(rut, fecha){
   const contrato = _getContratoVigente(rut, fecha.slice(0,7));
   if(!contrato) return null;
   const an = _anexosSueldo(rut, contrato).filter(a => a.fecha_vigencia.slice(0,10) <= fecha.slice(0,10)).pop();
-  return an ? +an.nuevo_sueldo : (parseFloat(contrato.sueldo_monto) || 0);
+  return an ? +an.nuevo_sueldo : _sueldoContratoPeriodo(rut, contrato, fecha.slice(0,7)).monto;
 }
 
 /* Sueldo base del período.
@@ -356,7 +384,8 @@ function _getSueldoBase(rut, periodo){
   const contrato = _getContratoVigente(rut, periodo);
   if(!contrato) return null;
 
-  const sueldoContrato = parseFloat(contrato.sueldo_monto) || 0;
+  const sc = _sueldoContratoPeriodo(rut, contrato, periodo);
+  const sueldoContrato = sc.monto;
   const primero = `${periodo}-01`;
   const lista = _anexosSueldo(rut, contrato);
   const previos = lista.filter(a => a.fecha_vigencia.slice(0,10) <= primero);
@@ -364,7 +393,7 @@ function _getSueldoBase(rut, periodo){
   const montoDia1 = anexoRem ? +anexoRem.nuevo_sueldo : sueldoContrato;
   const fuente = anexoRem
     ? `Anexo cambio remuneración vigente desde ${fmtFecha(anexoRem.fecha_vigencia.slice(0,10))}`
-    : 'Contrato de trabajo';
+    : (sc.minimo ? 'Contrato de trabajo (sueldo mínimo legal del mes)' : sc.ajustado ? 'Contrato de trabajo (ajustado al ingreso mínimo vigente, Art. 44)' : 'Contrato de trabajo');
 
   // Anexos que entran a regir DENTRO del mes (después del día 1)
   const enMes = lista.filter(a => a.fecha_vigencia.slice(0,7) === periodo && a.fecha_vigencia.slice(0,10) > primero);

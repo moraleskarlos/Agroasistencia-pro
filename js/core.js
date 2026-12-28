@@ -818,8 +818,37 @@ function _migrarHorasNumero(){
   }catch(e){}
 }
 
+/* ✅ dic 2026 — contratos pactados exactamente al ingreso mínimo de su
+   inicio quedan como "sueldo mínimo legal" (se reajustan solos con los
+   indicadores de cada mes). Se evalúa una sola vez por contrato. */
+function _migrarSueldoMinimo(){
+  try{
+    const inds = Datos.leer('agro_indicadores', []) || [];
+    if(!inds.some(i => i.renta_minima)) return;
+    const cs = Datos.leer('agro_contratos', []) || [];
+    let cambio = false;
+    cs.forEach(c => {
+      if(c.sueldo_minimo_legal !== undefined) return;
+      const per = (c.fecha_inicio || c.fecha_firma || '').slice(0, 7);
+      const ind = per && [...inds].filter(i => i.periodo <= per && i.renta_minima).sort((a, b) => b.periodo.localeCompare(a.periodo))[0];
+      if(!ind){ c.sueldo_minimo_legal = false; cambio = true; return; }
+      const ref = typeof _jornadaMaximaLegal === 'function' ? _jornadaMaximaLegal(per) : 42;
+      const hs = parseFloat(c.horas_semanales) || ref;
+      const min = Math.round(ind.renta_minima * Math.min(hs, ref) / ref);
+      c.sueldo_minimo_legal = c.tipo_remuneracion !== 'diaria' && Math.abs((parseFloat(c.sueldo_monto) || 0) - min) <= 1;
+      if(c.sueldo_minimo_legal) c.sueldo_minimo_auto = true;
+      cambio = true;
+    });
+    if(cambio){
+      Datos.guardar('agro_contratos', cs);
+      if(typeof contratos !== 'undefined' && Array.isArray(contratos)) contratos.forEach(c => { const n = cs.find(x => x.id === c.id); if(n){ c.sueldo_minimo_legal = n.sueldo_minimo_legal; if(n.sueldo_minimo_auto) c.sueldo_minimo_auto = true; } });
+    }
+  }catch(e){}
+}
+
 function migrarIDs(){
   _migrarHorasNumero();
+  _migrarSueldoMinimo();
   // Asignar id a empresas que no lo tienen (datos legacy)
   let cambios = false;
   // ✅ dic 2026 — AFP con el nombre único ("Uno AFP" → "Uno")

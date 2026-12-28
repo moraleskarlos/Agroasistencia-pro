@@ -304,6 +304,28 @@ function calcularAlertas(){
     }
   }
 
+  // ✅ dic 2026 — cambio del ingreso mínimo y calendario de cambios legales
+  if(typeof _cambioMinimoInfo === 'function'){
+    let cm = null; try{ cm = _cambioMinimoInfo(); }catch(e){ cm = null; }
+    if(cm){
+      const $ = n => '$' + Math.round(n).toLocaleString('es-CL');
+      alertas.push(_alerta(cm.bajo.length ? 'importante' : 'preventivo', 'Indicadores del mes', `imm_cambio_${cm.P.periodo}`,
+        `Cambió el ingreso mínimo: ${$(cm.Q.renta_minima)} → ${$(cm.P.renta_minima)}`,
+        `${cm.minimos.length} con sueldo mínimo legal se actualizan solos desde ${getNombreMes(cm.P.periodo)}.` + (cm.bajo.length ? ` ${cm.bajo.length} con sueldo pactado quedan bajo el mínimo (${cm.bajo.slice(0, 3).map(x => x.t.nombre.split(' ').slice(0, 2).join(' ')).join(', ')}${cm.bajo.length > 3 ? '…' : ''}): se les paga el mínimo.` : ''),
+        [{ texto:'Ver', icono:'ti-chart-line', fn: () => irA('indicadores') }]));
+    }
+    try{
+      _calendarioLegal().filter(x => x.fecha && !x.etiqueta).forEach(x => {
+        const d = _calDias(x.fecha);
+        if(d < 0 || d > 15) return;
+        alertas.push(_alerta('preventivo', 'Indicadores del mes', `cal_legal_${x.id}`,
+          `${d === 0 ? 'Hoy' : d === 1 ? 'Mañana' : 'En ' + d + ' días'}: ${x.titulo}`,
+          `${x.fecha.split('-').reverse().join('-')}${x.detalle ? ' · ' + x.detalle : ''}`,
+          [{ texto:'Ver calendario', icono:'ti-calendar', fn: () => irA('indicadores') }]));
+      });
+    }catch(e){}
+  }
+
   // ✅ dic 2026 — mes anterior sin cerrar: desde el día 13 del mes
   // siguiente (vencido el plazo de PreviRed), por empresa con liquidaciones.
   if(typeof esMesCerrado === 'function' && +hoyISO().slice(8, 10) >= 13){
