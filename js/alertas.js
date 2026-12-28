@@ -236,8 +236,19 @@ function calcularAlertas(){
   if(typeof getIndicadoresPorPeriodo === 'function' && !getIndicadoresPorPeriodo(periodoActual)){
     alertas.push(_alerta('critico','Indicadores del mes','indicadores_faltantes',
       'Indicadores previsionales no cargados',
-      `Faltan los indicadores de ${typeof getNombreMes==='function' ? getNombreMes(periodoActual) : periodoActual}`,
-      () => irA('indicadores')));
+      `Faltan los indicadores de ${typeof getNombreMes==='function' ? getNombreMes(periodoActual) : periodoActual}. Se pueden preparar solos: copia el mes anterior y trae UF, UTM y topes del Banco Central.`,
+      [{ texto:'Preparar automáticamente', icono:'ti-wand', fn: () => { irA('indicadores'); setTimeout(() => { if(typeof prepararIndicadoresMes === 'function') prepararIndicadoresMes(periodoActual); }, 250); } },
+       { texto:'Ir a Indicadores', icono:'ti-arrow-right', fn: () => irA('indicadores') }]));
+  }
+  // ✅ dic 2026 — indicadores guardados sin confirmar (mes actual o a liquidar)
+  if(typeof getIndicadoresPorPeriodo === 'function'){
+    [...new Set([typeof getPeriodoCerrado === 'function' ? getPeriodoCerrado() : '', periodoActual])].filter(Boolean).forEach(per => {
+      const ind = getIndicadoresPorPeriodo(per);
+      if(ind && ind.estado === 'borrador') alertas.push(_alerta('preventivo', 'Indicadores del mes', `ind_sin_confirmar_${per}`,
+        `Indicadores de ${getNombreMes(per)} sin confirmar`,
+        'Se están usando para calcular, pero falta revisarlos contra el PDF de PreviRed y confirmarlos.',
+        [{ texto:'Revisar', icono:'ti-eye-check', fn: () => { irA('indicadores'); setTimeout(() => { if(typeof editarIndicadorExistente === 'function') editarIndicadorExistente(per); }, 250); } }]));
+    });
   }
 
   // ✅ 20-12-2026 — fichas con apellidos sin confirmar (nombre en un solo

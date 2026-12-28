@@ -217,7 +217,8 @@ function renderListaIndicadores(){
     const actual = ind.periodo === getPeriodoCerrado();
     return `<tr style="cursor:pointer;" onclick="seleccionarPeriodoIndicador('${ind.periodo}')">
       <td style="font-size:14.5px;font-weight:600;text-transform:capitalize;">
-        ${nombre}${actual ? ' <span class="badge badge-verde" style="margin-left:6px;">Mes a liquidar</span>' : ''}
+        ${nombre}${actual ? ' <span class="badge badge-azul" style="margin-left:6px;">Mes a liquidar</span>' : ''}
+        ${ind.estado === 'borrador' ? ' <span class="badge badge-amarillo" style="margin-left:4px;">Sin confirmar</span>' : (ind.confirmado_por ? ` <span class="badge badge-verde" style="margin-left:4px;" title="Confirmado por ${ind.confirmado_por} el ${fmtFecha(ind.confirmado_el)}">✓ Confirmado</span>` : '')}
       </td>
       <td style="font-size:13.5px;">$${ind.uf?.toLocaleString('es-CL')||'—'}</td>
       <td style="font-size:13.5px;">$${ind.utm?.toLocaleString('es-CL')||'—'}</td>
@@ -268,7 +269,8 @@ function copiarIndicadorMesAnterior(){
     return;
   }
 
-  _llenarFormulario({ ...indAnterior, periodo: periodoDestino, uf: null, uf_mes_anterior: indAnterior.uf });
+  _llenarFormulario({ ...indAnterior, periodo: periodoDestino, uf: null, uf_mes_anterior: indAnterior.uf, origen: {}, estado: 'borrador', confirmado_por: null, confirmado_el: null });
+  _indMarcarCopiados(periodoDestino);
   toast(`✅ Copiado desde ${getNombreMes(periodoAnterior)} — la UF del mes anterior ya quedó puesta; ingresa la UF de este mes y revisa UTM, UTA y topes`, 'exito');
 }
 
@@ -361,6 +363,15 @@ function _llenarFormulario(ind){
   });
   _textoPeriodoIndicador();
   _rangosAsigFamiliar();
+  // ✅ dic 2026 — topes en UF, origen de cada valor y estado del mes
+  const tu = _indTopesUF(ind);
+  ['afp', 'afc'].forEach(k => { const el = document.getElementById(`ind-f-tope-${k}-uf`); if(el) el.value = String(tu[k]).replace('.', ','); });
+  _indOrigen = { ...(ind.origen || {}) };
+  _indEstadoForm = { estado: ind.estado, por: ind.confirmado_por, el: ind.confirmado_el, periodo: ind.periodo };
+  const elUFi = document.getElementById('ind-f-uf');
+  if(elUFi && !elUFi._topes){ elUFi._topes = true; elUFi.addEventListener('input', () => { delete _indOrigen['ind-f-uf']; _indRecalcularTopes(); }); }
+  _indEscucharEdicion();
+  _indRenderMarcas();
 }
 
 /* Encabezado como el PDF de Previred: "Remuneraciones Noviembre 2026 ·
@@ -401,7 +412,7 @@ function cancelarFormularioIndicador(){
 }
 
 /* ── GUARDAR ────────────────────────────────────────────── */
-function guardarIndicadorPeriodo(){
+function guardarIndicadorPeriodo(opts = {}){
   const getT = id => document.getElementById(id)?.value?.trim() || null;
   const getM = id => parsearMiles(document.getElementById(id)?.value);
   const getD = id => parsearDecimal(document.getElementById(id)?.value);
@@ -464,6 +475,11 @@ function guardarIndicadorPeriodo(){
       hasta: getM(`ind-f-af-${tramo}-hasta`) ?? null,
     })),
     fecha_registro: hoyISO(),
+    // ✅ dic 2026 — topes en UF, origen de cada valor y confirmación
+    topes_uf: _indLeerTopesUF(),
+    origen: { ..._indOrigen },
+    estado: opts.confirmar ? 'confirmado' : 'borrador',
+    ...(opts.confirmar ? { confirmado_por: sesionActiva?.usuario || 'admin', confirmado_el: hoyISO() } : {}),
   };
 
   // ✅ I2 — no se guarda con datos obligatorios vacíos o fuera de rango
@@ -480,7 +496,8 @@ function guardarIndicadorPeriodo(){
   else indicadores.push(nuevoIndicador);
 
   guardarIndicadores();
-  toast(`✅ Indicadores de ${getNombreMes(periodo)} guardados`, 'exito');
+  if(opts.silencioso){ _indEstadoForm = { estado: nuevoIndicador.estado, periodo }; _indRenderMarcas(); renderListaIndicadores(); if(typeof _migrarSueldoMinimo === 'function') _migrarSueldoMinimo(); renderCambioMinimo(); verificarAlertaIndicadores(); return true; }
+  toast(opts.confirmar ? `✅ Indicadores de ${getNombreMes(periodo)} confirmados` : `✅ Indicadores de ${getNombreMes(periodo)} guardados (sin confirmar)`, 'exito');
   document.getElementById('ind-form-wrap').style.display = 'none';
   renderListaIndicadores();
   renderDetalleIndicador(periodo);
@@ -1057,3 +1074,265 @@ function quitarFechaCalendarioLegal(id){
   if(!x || !confirm(`¿Quitar "${x.titulo}" del calendario?`)) return;
   _guardarCalendarioLegal(_calendarioLegal().filter(y => y.id !== id)); renderCalendarioLegal();
 }
+
+/* ════════════════════════════════════════════════════════════════════
+   ✅ dic 2026 — INDICADORES AUTOMÁTICOS, CONFIRMACIÓN Y VISOR DEL PDF
+   · UF y UTM desde mindicador.cl (datos del Banco Central, gratis, con
+     CORS); si no responde, se escriben a mano como siempre.
+   · Topes en UF → montos calculados con la UF del mes.
+   · "Preparar automáticamente": copia el mes anterior + UF/UTM/topes;
+     el mes queda "Sin confirmar" (ya sirve para calcular).
+   · Barra "Confirmar indicadores" (quién y cuándo).
+   · Visor flotante del PDF de PreviRed (solo imagen, no se guarda).
+   ════════════════════════════════════════════════════════════════════ */
+const _IND_TOPES_UF = { afp: 90, afc: 135.2 };
+const _IND_REF_UF = { 'ind-f-apv-mensual': 50, 'ind-f-apv-anual': 600, 'ind-f-dep-convenido': 900 };
+let _indOrigen = {};          // id de campo → 'auto' | 'provisoria' | 'calculado' | 'copiado' | 'pendiente'
+let _indEstadoForm = {};
+let _indEditandoProg = false; // evita que el llenado automático cuente como edición
+const _IND_MARCA = {
+  auto:       ['✓ automático', 'var(--t-ok)'],
+  provisoria: ['UF provisoria', 'var(--t-aviso)'],
+  calculado:  ['✓ calculado', 'var(--t-ok)'],
+  copiado:    ['(copiado)', 'var(--texto3)'],
+  pendiente:  ['⚠ pendiente del decreto', 'var(--t-aviso)'],
+};
+
+function _indTopesUF(ind){
+  if(ind?.topes_uf) return { ..._IND_TOPES_UF, ...ind.topes_uf };
+  const r = { ..._IND_TOPES_UF };
+  if(ind?.uf){
+    const d = (pesos, def) => pesos ? Math.round(pesos / ind.uf * 10) / 10 : def;
+    r.afp = d(ind.tope_imponible_afp, r.afp); r.afc = d(ind.tope_imponible_afc, r.afc);
+  }
+  return r;
+}
+function _indLeerTopesUF(){
+  const r = {};
+  ['afp', 'afc'].forEach(k => { const v = parsearDecimal(document.getElementById(`ind-f-tope-${k}-uf`)?.value); r[k] = v > 0 ? v : _IND_TOPES_UF[k]; });
+  return r;
+}
+function _indSetMiles(id, n){ const el = document.getElementById(id); if(el) el.value = n != null ? Math.round(n).toLocaleString('es-CL') : ''; }
+function _indSetUF(id, n){ const el = document.getElementById(id); if(el) el.value = n != null ? n.toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''; }
+
+/* Topes y referencias APV en pesos = UF del mes × cantidad de UF */
+function _indRecalcularTopes(){
+  const uf = _parsearUF(document.getElementById('ind-f-uf')?.value || '');
+  if(!uf) return;
+  _indEditandoProg = true;
+  const tu = _indLeerTopesUF();
+  [['afp', 'ind-f-tope-afp'], ['afc', 'ind-f-tope-afc']].forEach(([k, id]) => { _indSetMiles(id, uf * tu[k]); _indOrigen[id] = 'calculado'; });
+  Object.entries(_IND_REF_UF).forEach(([id, n]) => { _indSetMiles(id, uf * n); _indOrigen[id] = 'calculado'; });
+  _indEditandoProg = false;
+  _indRenderMarcas();
+}
+
+/* UF del último día del mes y del mes anterior, y UTM del mes */
+async function _indTraerUFUTM(periodo){
+  const [y, m] = periodo.split('-').map(Number);
+  const get = async url => { const r = await fetch(url); if(!r.ok) throw new Error('HTTP ' + r.status); return r.json(); };
+  const anios = m === 1 ? [y - 1, y] : [y];
+  const series = {};
+  for(const a of anios){ (await get(`https://mindicador.cl/api/uf/${a}`)).serie.forEach(x => { series[String(x.fecha).slice(0, 10)] = +x.valor; }); }
+  const ult = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+  const ultAnt = new Date(Date.UTC(y, m - 1, 0)).toISOString().slice(0, 10);
+  let uf = series[ult], fechaUF = ult, provisoria = false;
+  if(!uf){
+    const prev = Object.keys(series).filter(f => f <= ult).sort().pop();
+    if(prev){ uf = series[prev]; fechaUF = prev; provisoria = true; }
+  }
+  const ufAnt = series[ultAnt] || null;
+  const utmS = (await get(`https://mindicador.cl/api/utm/${y}`)).serie || [];
+  const utmX = utmS.find(x => String(x.fecha).slice(0, 7) === periodo);
+  return { uf: uf || null, fechaUF, provisoria, ufAnt, utm: utmX ? Math.round(+utmX.valor) : null };
+}
+
+async function actualizarUFyUTM(silencioso){
+  const periodo = document.getElementById('ind-f-periodo')?.value || '';
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(periodo)){ toast('⚠️ Define primero el período (AAAA-MM)', 'error'); return false; }
+  let r;
+  try{ r = await _indTraerUFUTM(periodo); }
+  catch(e){
+    toast('⚠️ No se pudo conectar con el Banco Central (mindicador.cl). Escribe la UF y la UTM a mano desde el PDF de PreviRed.', 'error');
+    return false;
+  }
+  if(!r.uf && !r.utm){ toast(`⚠️ Todavía no hay UF ni UTM publicadas para ${getNombreMes(periodo)}`, 'error'); return false; }
+  _indEditandoProg = true;
+  if(r.uf){ _indSetUF('ind-f-uf', r.uf); _indOrigen['ind-f-uf'] = r.provisoria ? 'provisoria' : 'auto'; }
+  if(r.ufAnt){ _indSetUF('ind-f-uf-ant', r.ufAnt); _indOrigen['ind-f-uf-ant'] = 'auto'; }
+  if(r.utm){ _indSetMiles('ind-f-utm', r.utm); _indSetMiles('ind-f-uta', r.utm * 12); _indOrigen['ind-f-utm'] = 'auto'; _indOrigen['ind-f-uta'] = 'calculado'; }
+  _indEditandoProg = false;
+  _indRecalcularTopes();
+  if(!silencioso) toast(r.provisoria
+    ? `✅ UTM actualizada. La UF del ${fmtFecha(new Date(Date.UTC(+periodo.slice(0, 4), +periodo.slice(5), 0)).toISOString().slice(0, 10))} aún no se publica: quedó la del ${fmtFecha(r.fechaUF)} como provisoria. Vuelve a actualizar después del día 9.`
+    : '✅ UF, UTM y topes actualizados desde el Banco Central', 'exito');
+  return true;
+}
+
+/* Marca como copiado todo lo que no es automático; el mínimo queda
+   "pendiente del decreto" si el calendario tiene un reajuste ese mes. */
+function _indMarcarCopiados(periodo){
+  document.querySelectorAll('#ind-form-wrap input.prv-in:not(.prv-uf)').forEach(el => {
+    if(!el.id || el.disabled || ['ind-f-uf', 'ind-f-uf-ant', 'ind-f-utm', 'ind-f-uta'].includes(el.id)) return;
+    if(el.value !== '') _indOrigen[el.id] = 'copiado';
+  });
+  const reajuste = (typeof _calendarioLegal === 'function' ? _calendarioLegal() : []).some(x => x.fecha && x.fecha.slice(0, 7) === periodo && /m[ií]nimo/i.test(x.titulo));
+  if(reajuste) ['ind-f-renta-min', 'ind-f-renta-menor18', 'ind-f-renta-casa', 'ind-f-renta-no-remun'].forEach(id => { _indOrigen[id] = 'pendiente'; });
+  _indRenderMarcas();
+}
+
+async function prepararIndicadoresMes(periodoArg){
+  const periodo = periodoArg || document.getElementById('ind-periodo-selector')?.value || getPeriodoActual();
+  if(getIndicadoresPorPeriodo(periodo)){
+    editarIndicadorExistente(periodo);
+    toast(`Los indicadores de ${getNombreMes(periodo)} ya existen: revísalos o usa "Actualizar UF y UTM"`, 'exito');
+    return;
+  }
+  const prev = [...(indicadores || [])].filter(i => i.periodo < periodo).sort((a, b) => b.periodo.localeCompare(a.periodo))[0];
+  const sel = document.getElementById('ind-periodo-selector'); if(sel) sel.value = periodo;
+  _llenarFormulario(prev ? { ...prev, periodo, uf: null, uf_mes_anterior: prev.uf, utm: null, uta: null, origen: {}, estado: 'borrador', confirmado_por: null, confirmado_el: null } : { periodo });
+  document.getElementById('ind-form-wrap').style.display = 'block';
+  document.getElementById('ind-form-wrap').scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  if(prev) _indMarcarCopiados(periodo);
+  const ok = await actualizarUFyUTM(true);
+  if(ok && prev){
+    if(guardarIndicadorPeriodo({ silencioso: true })) toast(`✅ Indicadores de ${getNombreMes(periodo)} preparados y guardados sin confirmar. Revisa lo copiado y lo amarillo, y confirma.`, 'exito');
+  } else if(prev) toast(`Copiado desde ${getNombreMes(prev.periodo)}. Completa la UF y la UTM a mano y guarda.`, 'exito');
+}
+
+function confirmarIndicadores(){ guardarIndicadorPeriodo({ confirmar: true }); }
+
+/* Editar a mano un campo quita su marca automática/copiada */
+function _indEscucharEdicion(){
+  document.querySelectorAll('#ind-form-wrap input.prv-in').forEach(el => {
+    if(el._marcaEscucha) return; el._marcaEscucha = true;
+    el.addEventListener('input', () => { if(_indEditandoProg) return; if(_indOrigen[el.id]){ delete _indOrigen[el.id]; _indRenderMarcas(); } else _indRenderBarra(); });
+  });
+}
+function _indRenderMarcas(){
+  document.querySelectorAll('#ind-form-wrap .ind-marca').forEach(x => x.remove());
+  Object.entries(_indOrigen).forEach(([id, tipo]) => {
+    const el = document.getElementById(id), m = _IND_MARCA[tipo];
+    if(!el || !m) return;
+    el.insertAdjacentHTML('afterend', `<span class="ind-marca" style="display:block;font-size:11.5px;font-weight:600;color:${m[1]};text-align:right;margin-top:1px;">${m[0]}</span>`);
+  });
+  _indRenderBarra();
+}
+function _indRenderBarra(){
+  const el = document.getElementById('ind-barra-resumen');
+  if(!el) return;
+  const p = document.getElementById('ind-f-periodo')?.value || '';
+  const c = { auto: 0, calculado: 0, copiado: 0, pendiente: 0, provisoria: 0 };
+  Object.values(_indOrigen).forEach(t => { if(c[t] !== undefined) c[t]++; });
+  const est = _indEstadoForm.periodo === p && _indEstadoForm.estado === 'confirmado' && _indEstadoForm.por
+    ? `<span class="badge badge-verde">✓ Confirmado por ${_indEstadoForm.por} el ${fmtFecha(_indEstadoForm.el)}</span>`
+    : (_indEstadoForm.periodo === p && _indEstadoForm.estado === 'borrador' ? '<span class="badge badge-amarillo">Sin confirmar</span>' : '');
+  const partes = [];
+  if(c.auto + c.calculado) partes.push(`<span style="color:var(--t-ok);">Automáticos: ${c.auto + c.calculado}</span>`);
+  if(c.copiado) partes.push(`Copiados: ${c.copiado}`);
+  if(c.pendiente + c.provisoria) partes.push(`<span style="color:var(--t-aviso);font-weight:700;">Revisar: ${c.pendiente + c.provisoria}</span>`);
+  el.innerHTML = `<b>Revisión ${p && /^\d{4}-\d{2}$/.test(p) ? getNombreMes(p) : ''}</b> ${est}<div class="tf-rut" style="margin-top:2px;">${partes.join(' · ') || 'Valores ingresados a mano'}</div>`;
+}
+
+/* ── Visor flotante del PDF de PreviRed ─────────────────────────────── */
+const _PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+const _PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+let _visor = { doc: null, pag: 1, zoom: 1, url: null };
+function _cargarPdfJs(){
+  if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  return new Promise((ok, mal) => {
+    const sc = document.createElement('script'); sc.src = _PDFJS_URL;
+    sc.onload = () => { try{ window.pdfjsLib.GlobalWorkerOptions.workerSrc = _PDFJS_WORKER; ok(window.pdfjsLib); }catch(e){ mal(e); } };
+    sc.onerror = () => mal(new Error('pdf.js'));
+    document.head.appendChild(sc);
+  });
+}
+function abrirVisorPDF(){
+  let inp = document.getElementById('visor-pdf-archivo');
+  if(!inp){
+    inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/pdf,.pdf'; inp.id = 'visor-pdf-archivo'; inp.style.display = 'none';
+    inp.onchange = () => { const f = inp.files?.[0]; if(f) _visorMostrarArchivo(f); inp.value = ''; };
+    document.body.appendChild(inp);
+  }
+  inp.click();
+}
+function _visorPosGuardada(){ try{ return JSON.parse(localStorage.getItem('agro_visor_pdf_pos') || 'null'); }catch(e){ return null; } }
+function _visorGuardarPos(w){ try{ localStorage.setItem('agro_visor_pdf_pos', JSON.stringify({ left: w.offsetLeft, top: w.offsetTop, width: w.offsetWidth, height: w.offsetHeight })); }catch(e){} }
+function _visorVentana(nombre){
+  let w = document.getElementById('visor-pdf');
+  if(!w){
+    const pos = _visorPosGuardada() || { left: Math.max(240, window.innerWidth - 580), top: 110, width: 540, height: Math.min(680, window.innerHeight - 140) };
+    w = document.createElement('div'); w.id = 'visor-pdf';
+    w.style.cssText = `position:fixed;left:${pos.left}px;top:${pos.top}px;width:${pos.width}px;height:${pos.height}px;min-width:300px;min-height:200px;background:#dfe4ea;border:1px solid #9aa4ae;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.35);z-index:900;display:flex;flex-direction:column;overflow:hidden;resize:both;`;
+    w.innerHTML = `<div id="visor-pdf-barra" style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--t-acento,#0F5E6E);color:#fff;cursor:move;user-select:none;">
+        <b id="visor-pdf-titulo" style="font-size:14px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">✥ PDF PreviRed</b>
+        <button class="btn btn-secondary btn-sm" onclick="abrirVisorPDF()" title="Cambiar PDF"><i class="ti ti-file-upload"></i></button>
+        <button class="btn btn-secondary btn-sm" onclick="_visorMinimizar()" title="Minimizar">−</button>
+        <button class="btn btn-secondary btn-sm" onclick="cerrarVisorPDF()" title="Cerrar">✕</button></div>
+      <div id="visor-pdf-herr" style="display:flex;gap:6px;align-items:center;padding:6px 10px;background:#eef1f4;border-bottom:1px solid #d5dae0;font-size:13px;">
+        <button class="btn btn-secondary btn-sm" onclick="_visorZoom(-0.15)">−</button><button class="btn btn-secondary btn-sm" onclick="_visorZoom(0.15)">+</button>
+        <span id="visor-pdf-zoom">100%</span>
+        <button class="btn btn-secondary btn-sm" onclick="_visorPag(-1)">‹</button><span id="visor-pdf-pag">—</span><button class="btn btn-secondary btn-sm" onclick="_visorPag(1)">›</button>
+        <span style="margin-left:auto;">Transparencia</span><input type="range" min="35" max="100" value="100" style="width:80px;" oninput="document.getElementById('visor-pdf').style.opacity=this.value/100"></div>
+      <div id="visor-pdf-cuerpo" style="flex:1;overflow:auto;padding:10px;text-align:center;"></div>`;
+    document.body.appendChild(w);
+    const barra = w.querySelector('#visor-pdf-barra');
+    barra.addEventListener('mousedown', ev => {
+      if(ev.target.closest('button')) return;
+      const dx = ev.clientX - w.offsetLeft, dy = ev.clientY - w.offsetTop;
+      const mover = e => { w.style.left = Math.max(0, Math.min(window.innerWidth - 120, e.clientX - dx)) + 'px'; w.style.top = Math.max(0, Math.min(window.innerHeight - 40, e.clientY - dy)) + 'px'; };
+      const soltar = () => { document.removeEventListener('mousemove', mover); document.removeEventListener('mouseup', soltar); _visorGuardarPos(w); };
+      document.addEventListener('mousemove', mover); document.addEventListener('mouseup', soltar);
+    });
+    w.addEventListener('mouseup', () => _visorGuardarPos(w));
+  }
+  w.style.display = 'flex';
+  const t = w.querySelector('#visor-pdf-titulo'); if(t) t.textContent = '✥ ' + (nombre || 'PDF PreviRed');
+  return w;
+}
+async function _visorMostrarArchivo(file){
+  const w = _visorVentana(file.name);
+  const cuerpo = w.querySelector('#visor-pdf-cuerpo');
+  cuerpo.innerHTML = '<div style="padding:20px;color:#555;">Cargando PDF…</div>';
+  if(_visor.url) URL.revokeObjectURL(_visor.url);
+  _visor.url = URL.createObjectURL(file);
+  try{
+    const pdfjs = await _cargarPdfJs();
+    _visor.doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    _visor.pag = 1;
+    await _visorDibujar();
+  }catch(e){
+    // Sin pdf.js (sin internet o bloqueado): visor del navegador
+    _visor.doc = null;
+    cuerpo.innerHTML = `<iframe src="${_visor.url}" style="width:100%;height:100%;border:0;background:#fff;"></iframe>`;
+    const pg = w.querySelector('#visor-pdf-pag'); if(pg) pg.textContent = '—';
+  }
+}
+async function _visorDibujar(){
+  const w = document.getElementById('visor-pdf');
+  if(!w || !_visor.doc) return;
+  const cuerpo = w.querySelector('#visor-pdf-cuerpo');
+  const page = await _visor.doc.getPage(_visor.pag);
+  const ancho = Math.max(280, cuerpo.clientWidth - 20);
+  const base = page.getViewport({ scale: 1 });
+  const escala = ancho / base.width * _visor.zoom;
+  const vp = page.getViewport({ scale: escala * (window.devicePixelRatio || 1) });
+  const cv = document.createElement('canvas');
+  cv.width = vp.width; cv.height = vp.height;
+  cv.style.width = (vp.width / (window.devicePixelRatio || 1)) + 'px';
+  cv.style.boxShadow = '0 1px 6px rgba(0,0,0,.25)'; cv.style.background = '#fff';
+  await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+  cuerpo.innerHTML = ''; cuerpo.appendChild(cv);
+  w.querySelector('#visor-pdf-pag').textContent = `Pág. ${_visor.pag} / ${_visor.doc.numPages}`;
+  w.querySelector('#visor-pdf-zoom').textContent = Math.round(_visor.zoom * 100) + '%';
+}
+function _visorZoom(d){ _visor.zoom = Math.min(3, Math.max(0.5, Math.round((_visor.zoom + d) * 100) / 100)); _visorDibujar(); }
+function _visorPag(d){ if(!_visor.doc) return; const n = _visor.pag + d; if(n < 1 || n > _visor.doc.numPages) return; _visor.pag = n; _visorDibujar(); }
+function _visorMinimizar(){
+  const w = document.getElementById('visor-pdf'); if(!w) return;
+  const min = w.dataset.min === '1';
+  ['visor-pdf-herr', 'visor-pdf-cuerpo'].forEach(id => { const e = document.getElementById(id); if(e) e.style.display = min ? '' : 'none'; });
+  if(min){ w.style.height = w.dataset.h || '600px'; w.style.resize = 'both'; w.dataset.min = '0'; }
+  else { w.dataset.h = w.style.height; w.style.height = 'auto'; w.style.resize = 'none'; w.dataset.min = '1'; }
+}
+function cerrarVisorPDF(){ const w = document.getElementById('visor-pdf'); if(w) w.style.display = 'none'; }

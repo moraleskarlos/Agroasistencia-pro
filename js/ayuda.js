@@ -553,13 +553,19 @@ const AYUDA_CONTENIDO = {
   "indicadores": {
     "titulo": "📈 Indicadores del mes",
     "secciones": [
-      { "icono": "🎯", "titulo": "Para qué sirve", "contenido": "Mantener los valores que cambian cada mes (UF, UTM, sueldo mínimo, topes, tasas de AFP, SIS, reforma de pensiones y asignación familiar). Sin ellos no se pueden generar las liquidaciones." },
-      { "icono": "📋", "titulo": "Paso a paso", "contenido": "<ul><li>Elige el período y usa <strong>Ingresar / editar valores</strong>.</li><li>Cópialos del PDF que Previred publica entre el 1 y el 5 de cada mes.</li><li><strong>Copiar mes anterior</strong> ahorra tiempo en lo que no cambió.</li></ul>" },
-      { "icono": "💡", "titulo": "Consejo", "contenido": "Ingrésalos apenas Previred los publique y revisa la UF, el SIS y la asignación familiar contra el PDF." },
-      { "icono": "🔗", "titulo": "Se conecta con", "contenido": "Remuneraciones · Libro · PreviRed · Finiquitos." }
+      { "icono": "🎯", "titulo": "Para qué sirve", "contenido": "Mantener los valores que cambian cada mes (UF, UTM, sueldo mínimo, topes, tasas de AFP, SIS, reforma de pensiones y asignación familiar). Sin ellos no se pueden generar liquidaciones ni finiquitos." },
+      { "icono": "📋", "titulo": "Paso a paso", "contenido": "<ol><li>Elige el período y usa <strong>Preparar automáticamente</strong> (o el botón de la alerta \"Indicadores no cargados\"). El sistema copia el mes anterior y trae la <strong>UF y la UTM del Banco Central</strong>; los topes se calculan solos. El mes queda <strong>Sin confirmar</strong>, pero ya sirve para calcular.</li><li>Abre <strong>Ver PDF de PreviRed</strong>: el PDF se muestra en una ventana flotante que puedes mover (desde la barra), agrandar (desde la esquina), minimizar, acercar o alejar y hacer transparente.</li><li>Revisa contra el PDF lo marcado <strong>(copiado)</strong> y sobre todo lo marcado en amarillo.</li><li>Usa <strong>Confirmar indicadores</strong>: queda registrado quién confirmó y cuándo.</li></ol><p><strong>Actualizar UF y UTM</strong> vuelve a traer los valores en cualquier momento. <strong>Ingresar / editar valores</strong> sigue sirviendo para escribir todo a mano.</p>" },
+      { "icono": "🔎", "titulo": "Qué significa cada marca", "contenido": "<ul><li><strong>✓ automático</strong>: traído del Banco Central (mindicador.cl).</li><li><strong>✓ calculado</strong>: sale de otro valor (topes de AFP y Cesantía = UF × cantidad de UF; UTA = UTM × 12).</li><li><strong>(copiado)</strong>: viene del mes anterior; compáralo con el PDF.</li><li><strong>⚠ pendiente del decreto</strong>: ese mes hay un reajuste del ingreso mínimo; corrígelo cuando se publique.</li><li><strong>UF provisoria</strong>: la UF del último día del mes aún no se publica (sale cerca del día 9); vuelve a usar Actualizar UF y UTM.</li></ul><p>Si cambias un valor a mano, su marca desaparece y el mes vuelve a quedar sin confirmar.</p>" },
+      { "icono": "📅", "titulo": "Calendario y cambio del ingreso mínimo", "contenido": "<ul><li>El <strong>Calendario de cambios legales</strong> muestra las fechas de reajustes y cambios (ingreso mínimo, jornada de 40 horas, etc.) y avisa en Alertas 15 días antes. Puedes agregar o quitar fechas.</li><li>Cuando cargas un mes con un <strong>ingreso mínimo distinto</strong>, aparece un aviso: los contratos con <strong>sueldo mínimo legal</strong> se actualizan solos y se listan los sueldos pactados que quedaron bajo el mínimo (se les paga el mínimo, Art. 44). Los meses anteriores no cambian.</li></ul>" },
+      { "icono": "💡", "titulo": "Consejo", "contenido": "Prepara el mes apenas empiece (así los finiquitos de los primeros días no quedan bloqueados) y confírmalo cuando PreviRed publique su PDF." },
+      { "icono": "🔗", "titulo": "Se conecta con", "contenido": "Remuneraciones · Libro · PreviRed · Finiquitos · Contratos (sueldo mínimo legal)." }
     ],
     "faq": [
-      { "p": "¿De dónde saco los valores?", "r": "Del PDF de indicadores previsionales que publica Previred cada mes." }
+      { "p": "¿De dónde salen la UF y la UTM?", "r": "De mindicador.cl, que publica los valores oficiales del Banco Central. Los topes se calculan con esa UF." },
+      { "p": "¿Qué hago si no se actualizan?", "r": "Si no hay internet o la página no responde, el sistema avisa: escribe la UF y la UTM a mano desde el PDF de PreviRed y guarda como siempre." },
+      { "p": "¿Se guarda el PDF?", "r": "No. Se ve mientras estás en la página; no entra al respaldo. Cárgalo de nuevo cuando lo necesites." },
+      { "p": "¿Puedo liquidar con el mes sin confirmar?", "r": "Sí, los valores se usan igual. La alerta recuerda que falta revisarlos y confirmarlos." },
+      { "p": "¿Cambian las cantidades de UF de los topes?", "r": "Se ajustan una vez al año. Si cambian, edítalas en \"Topes en UF\" y los montos se recalculan." }
     ]
   },
 
