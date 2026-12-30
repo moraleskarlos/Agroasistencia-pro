@@ -89,6 +89,31 @@ function _restaurarSidebarColapsado(){
   if(Datos.leerTexto(LOCAL_SB_COLAPSADO) === '1') sb.classList.add('colapsado');
 }
 
+/* ✅ dic 2026 — con el menú plegado, el nombre de cada opción aparece al
+   pasar el mouse (y el botón de expandir dice qué hace). */
+function _iniciarTooltipsMenu(){
+  const sb = document.getElementById('sidebar-main');
+  if(!sb || sb._tips) return; sb._tips = true;
+  let tip = null;
+  const ocultar = () => { if(tip){ tip.remove(); tip = null; } };
+  sb.addEventListener('mouseover', ev => {
+    const it = ev.target.closest('.sb-item');
+    if(!it || !sb.contains(it)) return;
+    const sp = it.querySelector('span');
+    if(!sp || getComputedStyle(sp).display !== 'none'){ ocultar(); return; }   // menú abierto: no hace falta
+    const r = it.getBoundingClientRect();
+    if(!tip){ tip = document.createElement('div'); tip.className = 'tip-menu'; document.body.appendChild(tip); }
+    const badge = it.querySelector('.sb-badge');
+    tip.textContent = sp.textContent.trim() + (badge && badge.style.display !== 'none' && badge.textContent.trim() !== '0' ? ` (${badge.textContent.trim()})` : '');
+    tip.style.left = (r.right + 10) + 'px';
+    tip.style.top = (r.top + r.height / 2 - 15) + 'px';
+  });
+  sb.addEventListener('mouseleave', ocultar);
+  sb.addEventListener('click', ocultar);
+  const tg = sb.querySelector('.sb-toggle');
+  if(tg && !tg.title) tg.title = 'Mostrar u ocultar los nombres del menú';
+}
+
 /* Resalta temporalmente un elemento y hace scroll hasta él — usado por
    las alertas para llevar al usuario exactamente al registro que
    generó la alerta (Hallazgo Grande #1). */

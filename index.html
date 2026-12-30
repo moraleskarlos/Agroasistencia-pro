@@ -7,7 +7,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="console.warn('Supabase CDN no disponible')"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" onerror="console.warn('XLSX CDN no disponible'); window.XLSX={utils:{json_to_sheet:()=>({}),book_new:()=>({}),book_append_sheet:()=>{},sheet_to_json:()=>[]},read:()=>({}),writeFile:()=>{}};"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css" onerror="console.warn('Tabler icons no disponible')">
-  <link rel="stylesheet" href="css/estilos.css?v=7e5a7fe6">
+  <link rel="stylesheet" href="css/estilos.css?v=23ec9243">
 </head>
 <body>
 <div class="app">
@@ -37,7 +37,7 @@
       <button class="sb-item" onclick="irA('ausencias',this)"><i class="ti ti-calendar-off"></i><span>Ausencias y Permisos</span></button>
       <button class="sb-item" onclick="irA('vacaciones',this)"><i class="ti ti-beach"></i><span>Vacaciones</span></button>
       <button class="sb-item" onclick="irA('bonos',this)"><i class="ti ti-cash"></i><span>Bonos y Horas Extras</span></button>
-      <button class="sb-item" onclick="irA('descuentos',this)"><i class="ti ti-minus"></i><span>Descuentos</span></button>
+      <button class="sb-item" onclick="irA('descuentos',this)"><i class="ti ti-cash-minus"></i><span>Descuentos</span></button>
       <div class="sb-section">Término</div>
       <button class="sb-item" onclick="irA('finiquitos',this)"><i class="ti ti-file-x"></i><span>Finiquitos</span></button>
       <div class="sb-section">Cierre del mes</div>
@@ -2681,7 +2681,7 @@
 
   <!-- ══ MÓDULOS JS ══ -->
   <script src="js/datos.js?v=d9bc851f"></script>
-  <script src="js/core.js?v=2f2c7255"></script>
+  <script src="js/core.js?v=77a0328e"></script>
   <script src="js/auth.js?v=3c93824c"></script>
   <script src="js/empresas.js?v=07cffda9"></script>
   <script src="js/registro-personal.js?v=e259d789"></script>
@@ -2711,7 +2711,7 @@
   <script src="js/alertas.js?v=73866723"></script>
   <script src="js/exportar.js?v=36eb3fcb"></script>
   <script src="js/ayuda.js?v=e5227fc4"></script>
-  <script src="js/init.js?v=2478eff5"></script>
+  <script src="js/init.js?v=ef1321fc"></script>
   <script>
     // Inicializar módulo de ayuda una vez el DOM está listo
     document.addEventListener('DOMContentLoaded', function() {

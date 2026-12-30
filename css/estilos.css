@@ -32,7 +32,7 @@
 
 /* 4. Tema 2.0 "Alto contraste" (propuesta 4, 18-12-2026) — va al final
       para mandar sobre todo lo anterior. Quitar esta línea = aspecto anterior. */
-@import url("../base/tema.css?v=5ea8d2de");
+@import url("../base/tema.css?v=a14fa7ad");
 
 /* ── Pendientes de migrar (siguen viviendo en legacy.css) ──
    Modales, Toasts, Badges de estado, Avatares, Barras de
