@@ -29,6 +29,15 @@ let indicadores = [];
 function cargarIndicadores(){
   try{ indicadores = Datos.leer(LOCAL_INDICADORES, null) || []; }
   catch{ indicadores = []; }
+  // ✅ dic 2026 — un mes confirmado con UF provisoria o valores pendientes
+  // vuelve a "Sin confirmar" (no se debió poder confirmar así).
+  let cambio = false;
+  indicadores.forEach(i => {
+    if(i.estado === 'confirmado' && Object.values(i.origen || {}).some(t => t === 'provisoria' || t === 'pendiente')){
+      i.estado = 'borrador'; delete i.confirmado_por; delete i.confirmado_el; cambio = true;
+    }
+  });
+  if(cambio){ try{ Datos.guardar(LOCAL_INDICADORES, indicadores); }catch(e){} }
 }
 
 function guardarIndicadores(){
@@ -424,6 +433,9 @@ function guardarIndicadorPeriodo(opts = {}){
   }
 
   // UF tiene formato especial con coma decimal
+  if(periodo > getPeriodoActual() && !getIndicadoresPorPeriodo(periodo)){
+    toast(`⚠️ ${getNombreMes(periodo)} todavía no empieza: sus indicadores se preparan solos el día 1`, 'error'); return false;
+  }
   const ufRaw = document.getElementById('ind-f-uf')?.value || '';
   const uf    = _parsearUF(ufRaw);
   const ufAnt = _parsearUF(document.getElementById('ind-f-uf-ant')?.value || '');
@@ -1183,6 +1195,9 @@ function _indMarcarCopiados(periodo){
 
 async function prepararIndicadoresMes(periodoArg){
   const periodo = periodoArg || document.getElementById('ind-periodo-selector')?.value || getPeriodoActual();
+  if(periodo > getPeriodoActual() && !getIndicadoresPorPeriodo(periodo)){
+    toast(`⚠️ ${getNombreMes(periodo)} todavía no empieza: sus indicadores se preparan solos el día 1`, 'error'); return;
+  }
   if(getIndicadoresPorPeriodo(periodo)){
     editarIndicadorExistente(periodo);
     toast(`Los indicadores de ${getNombreMes(periodo)} ya existen: revísalos o usa "Actualizar UF y UTM"`, 'exito');
@@ -1200,7 +1215,23 @@ async function prepararIndicadoresMes(periodoArg){
   } else if(prev) toast(`Copiado desde ${getNombreMes(prev.periodo)}. Completa la UF y la UTM a mano y guarda.`, 'exito');
 }
 
-function confirmarIndicadores(){ guardarIndicadorPeriodo({ confirmar: true }); }
+function _indFaltantesConfirmar(periodo, origen){
+  const f = [];
+  if(periodo > getPeriodoActual()) f.push(`${getNombreMes(periodo)} todavía no empieza`);
+  if(Object.values(origen || {}).includes('provisoria')){
+    const ult = new Date(Date.UTC(+periodo.slice(0, 4), +periodo.slice(5), 0)).toISOString().slice(0, 10);
+    f.push(`la UF del ${fmtFecha(ult)} todavía no se publica (sale cerca del día 9; se actualiza sola)`);
+  }
+  if(Object.values(origen || {}).includes('pendiente')) f.push('hay valores pendientes del decreto (ingreso mínimo): corrígelos o marca "✓ Revisado" si no cambiaron');
+  return f;
+}
+function confirmarIndicadores(){
+  const periodo = document.getElementById('ind-f-periodo')?.value || '';
+  const falta = _indFaltantesConfirmar(periodo, _indOrigen);
+  if(falta.length){ toast(`⚠️ No se puede confirmar ${/^\d{4}-\d{2}$/.test(periodo) ? getNombreMes(periodo) : 'el mes'} todavía: ${falta.join('; ')}. Puedes usar "Guardar sin confirmar".`, 'error'); return; }
+  guardarIndicadorPeriodo({ confirmar: true });
+}
+function marcarRevisadoIndicador(id){ delete _indOrigen[id]; _indRenderMarcas(); }
 
 /* Editar a mano un campo quita su marca automática/copiada */
 function _indEscucharEdicion(){
@@ -1214,7 +1245,7 @@ function _indRenderMarcas(){
   Object.entries(_indOrigen).forEach(([id, tipo]) => {
     const el = document.getElementById(id), m = _IND_MARCA[tipo];
     if(!el || !m) return;
-    el.insertAdjacentHTML('afterend', `<span class="ind-marca" style="display:block;font-size:11.5px;font-weight:600;color:${m[1]};text-align:right;margin-top:1px;">${m[0]}</span>`);
+    el.insertAdjacentHTML('afterend', `<span class="ind-marca" style="display:block;font-size:11.5px;font-weight:600;color:${m[1]};text-align:right;margin-top:1px;">${m[0]}${tipo === 'pendiente' ? ` <button type="button" class="ce-limpiar" style="font-size:11.5px;padding:0 4px;" onclick="marcarRevisadoIndicador('${id}')" title="El decreto no cambió este valor">✓ Revisado</button>` : ''}</span>`);
   });
   _indRenderBarra();
 }
@@ -1336,3 +1367,85 @@ function _visorMinimizar(){
   else { w.dataset.h = w.style.height; w.style.height = 'auto'; w.style.resize = 'none'; w.dataset.min = '1'; }
 }
 function cerrarVisorPDF(){ const w = document.getElementById('visor-pdf'); if(w) w.style.display = 'none'; }
+
+
+/* ════════════════════════════════════════════════════════════════════
+   ✅ dic 2026 — AL ABRIR EL SISTEMA
+   · Si el mes actual no tiene indicadores, se crean solos (copia del mes
+     anterior + UF/UTM del Banco Central); sin internet, la UF queda
+     copiada como provisoria.
+   · Si algún mes tiene la UF provisoria, se vuelve a buscar y, si ya se
+     publicó la del último día, se reemplaza y se recalculan los topes.
+   ════════════════════════════════════════════════════════════════════ */
+function _indRecalcularTopesObjeto(ind){
+  const tu = _indTopesUF(ind);
+  ind.tope_imponible_afp = Math.round(ind.uf * tu.afp);
+  ind.tope_imponible_afc = Math.round(ind.uf * tu.afc);
+  ind.topes_uf = { afp: tu.afp, afc: tu.afc };
+  if(ind.apv){ ind.apv.tope_mensual = Math.round(ind.uf * 50); ind.apv.tope_anual = Math.round(ind.uf * 600); }
+  if(ind.deposito_convenido_tope) ind.deposito_convenido_tope = Math.round(ind.uf * 900);
+  ind.origen = { ...(ind.origen || {}), 'ind-f-tope-afp': 'calculado', 'ind-f-tope-afc': 'calculado' };
+}
+async function _indRefrescarUFProvisorias(){
+  let n = 0;
+  for(const ind of (indicadores || [])){
+    if((ind.origen || {})['ind-f-uf'] !== 'provisoria') continue;
+    try{
+      const r = await _indTraerUFUTM(ind.periodo);
+      if(r.uf && !r.provisoria){
+        ind.uf = r.uf; ind.origen['ind-f-uf'] = 'auto';
+        if(r.ufAnt){ ind.uf_mes_anterior = r.ufAnt; ind.origen['ind-f-uf-ant'] = 'auto'; }
+        if(r.utm && (ind.origen['ind-f-utm'] !== 'auto' || !ind.utm)){ ind.utm = r.utm; ind.uta = r.utm * 12; ind.origen['ind-f-utm'] = 'auto'; ind.origen['ind-f-uta'] = 'calculado'; }
+        _indRecalcularTopesObjeto(ind); n++;
+      }
+    }catch(e){ return n; }
+  }
+  if(n){ guardarIndicadores(); }
+  return n;
+}
+async function _indCrearMesActual(){
+  const periodo = getPeriodoActual();
+  if(getIndicadoresPorPeriodo(periodo)) return null;
+  const prev = [...(indicadores || [])].filter(i => i.periodo < periodo).sort((a, b) => b.periodo.localeCompare(a.periodo))[0];
+  if(!prev) return null;
+  const nuevo = JSON.parse(JSON.stringify(prev));
+  Object.assign(nuevo, { periodo, estado: 'borrador', fecha_registro: hoyISO() });
+  delete nuevo.confirmado_por; delete nuevo.confirmado_el;
+  const origen = {};
+  Object.keys(prev.origen || {}).forEach(k => { origen[k] = 'copiado'; });
+  // Campos copiados aunque el mes anterior no tuviera marcas
+  ['ind-f-tope-inp','ind-f-renta-min','ind-f-renta-menor18','ind-f-renta-casa','ind-f-renta-no-remun','ind-f-sis','ind-f-exp-vida','ind-f-rentabilidad-protegida','ind-f-af-A-monto','ind-f-af-B-monto','ind-f-af-C-monto','ind-f-af-A-hasta','ind-f-af-B-hasta','ind-f-af-C-hasta']
+    .forEach(k => { origen[k] = 'copiado'; });
+  ['capital','cuprum','habitat','planvital','provida','modelo','uno'].forEach(a => ['trab','emp','tot'].forEach(c => { origen[`ind-f-afp-${a}-${c}`] = 'copiado'; }));
+  const reajuste = (typeof _calendarioLegal === 'function' ? _calendarioLegal() : []).some(x => x.fecha && x.fecha.slice(0, 7) === periodo && /m[ií]nimo/i.test(x.titulo));
+  if(reajuste) ['ind-f-renta-min','ind-f-renta-menor18','ind-f-renta-casa','ind-f-renta-no-remun'].forEach(k => { origen[k] = 'pendiente'; });
+  nuevo.uf_mes_anterior = prev.uf; origen['ind-f-uf-ant'] = 'copiado';
+  nuevo.origen = origen;
+  let r = null;
+  try{ r = await _indTraerUFUTM(periodo); }catch(e){ r = null; }
+  if(r && r.uf){ nuevo.uf = r.uf; origen['ind-f-uf'] = r.provisoria ? 'provisoria' : 'auto'; } else { nuevo.uf = prev.uf; origen['ind-f-uf'] = 'provisoria'; }
+  if(r && r.ufAnt){ nuevo.uf_mes_anterior = r.ufAnt; origen['ind-f-uf-ant'] = 'auto'; }
+  if(r && r.utm){ nuevo.utm = r.utm; nuevo.uta = r.utm * 12; origen['ind-f-utm'] = 'auto'; origen['ind-f-uta'] = 'calculado'; }
+  else { origen['ind-f-utm'] = 'copiado'; origen['ind-f-uta'] = 'copiado'; }
+  _indRecalcularTopesObjeto(nuevo);
+  nuevo.origen = { ...origen, ...nuevo.origen };
+  if(getIndicadoresPorPeriodo(periodo)) return null;
+  indicadores.push(nuevo);
+  guardarIndicadores();
+  return { nuevo, enLinea: !!(r && (r.uf || r.utm)) };
+}
+async function indicadoresAlAbrir(){
+  try{
+    const c = await _indCrearMesActual();
+    const n = await _indRefrescarUFProvisorias();
+    if(c){
+      toast(`📈 Se prepararon los indicadores de ${getNombreMes(c.nuevo.periodo)}${c.enLinea ? ' (UF y UTM del Banco Central)' : ' (sin conexión: UF y UTM copiadas, se actualizarán solas)'}. Revísalos y confírmalos.`, 'exito');
+      if(typeof _migrarSueldoMinimo === 'function') _migrarSueldoMinimo();
+    } else if(n) toast(`📈 UF actualizada en ${n === 1 ? 'un mes' : n + ' meses'}: ya se publicó la del último día`, 'exito');
+    if(c || n){
+      if(document.getElementById('p-indicadores')?.classList.contains('activa')) initIndicadores();
+      if(typeof verificarAlertaIndicadores === 'function') verificarAlertaIndicadores();
+      if(typeof actualizarBadgeAlertas === 'function') actualizarBadgeAlertas();
+    }
+  }catch(e){}
+}

@@ -17,6 +17,7 @@ try {
   actualizarUI();
   renderDashboard();
   _restaurarSidebarColapsado();
+  setTimeout(() => { if(typeof indicadoresAlAbrir === 'function' && !window.__SIN_AUTO_INDICADORES) indicadoresAlAbrir(); }, 1200); // ✅ dic 2026
 } catch(e) {
   console.error('Error en init:', e);
 }

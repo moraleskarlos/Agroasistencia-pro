@@ -245,8 +245,9 @@ function calcularAlertas(){
     [...new Set([typeof getPeriodoCerrado === 'function' ? getPeriodoCerrado() : '', periodoActual])].filter(Boolean).forEach(per => {
       const ind = getIndicadoresPorPeriodo(per);
       if(ind && ind.estado === 'borrador') alertas.push(_alerta('preventivo', 'Indicadores del mes', `ind_sin_confirmar_${per}`,
-        `Indicadores de ${getNombreMes(per)} sin confirmar`,
-        'Se están usando para calcular, pero falta revisarlos contra el PDF de PreviRed y confirmarlos.',
+        (per === periodoActual && +hoyISO().slice(8, 10) <= 5) ? `Revisa los indicadores de ${getNombreMes(per)} contra el PDF de PreviRed` : `Indicadores de ${getNombreMes(per)} sin confirmar`,
+        (() => { const f = typeof _indFaltantesConfirmar === 'function' ? _indFaltantesConfirmar(per, ind.origen) : [];
+          return 'Revisa las tasas de AFP, el SIS y la asignación familiar contra el PDF de PreviRed y confirma. Se están usando para calcular.' + (f.length ? ' Todavía no se puede confirmar: ' + f.join('; ') + '.' : ''); })(),
         [{ texto:'Revisar', icono:'ti-eye-check', fn: () => { irA('indicadores'); setTimeout(() => { if(typeof editarIndicadorExistente === 'function') editarIndicadorExistente(per); }, 250); } }]));
     });
   }
