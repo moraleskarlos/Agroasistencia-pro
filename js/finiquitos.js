@@ -690,8 +690,26 @@ function generarFiniquito(){
     avisos.push(`Ya existe el finiquito folio ${previo.folio} con término ${fmtFecha(previo.fecha_termino)} para este contrato: se reemplazará por este.`);
   }
   if(avisos.length && !confirm('⚠️ Revisa antes de generar:\n\n• ' + avisos.join('\n\n• ') + '\n\n¿Generar el finiquito igual?')) return;
+  if(editado && editado.rut !== rut){ toast('⚠️ Al editar no se puede cambiar el trabajador', 'error'); return; }
+  _persistirFiniquito(fin, f, previo, editado);
+
+  toast(`✅ Finiquito generado — Folio ${fin.folio}`, 'exito');
+  if(!fin.liquidacion_ultimo_mes){
+    toast(`⚠️ Falta generar la liquidación de ${getNombreMes(fecha.slice(0,7))} de ${fin.nombre} (paga ${fin.dias_ultimo_mes} día${fin.dias_ultimo_mes!==1?'s':''} hasta el término)`, 'error');
+  } else if(!fin.liquidacion_ultimo_mes.prorrateada){
+    toast(`⚠️ La liquidación de ${getNombreMes(fecha.slice(0,7))} de ${fin.nombre} se generó antes del finiquito — aparece en "Datos cambiaron" en Generar Liquidaciones: usa "Recalcular las que cambiaron" para que pague solo hasta el término${fin.gratificacion_proporcional > 0 ? ' e incluya la gratificación proporcional' : ''}`, 'error');
+  }
+  cerrarModalFiniquito();
+  renderListaFiniquitos();
+  _mostrarModalFiniquito(fin, true);
+}
+
+/* ✅ dic 2026 — guarda un finiquito ya calculado y validado (lo usan el
+   individual y "Finiquitar varios"): reemplaza el previo, ajusta el término
+   del contrato, folio, lugar de firma recordado, lista y carpeta. */
+function _persistirFiniquito(fin, f, previo, editado){
+  const { rut, fecha, causal } = f;
   if(previo) finiquitos_guardados = finiquitos_guardados.filter(x => x !== previo);
-  if(editado && editado.rut !== rut){ toast('⚠️ Al editar no se puede cambiar el trabajador', 'error'); finiquitos_guardados.push(editado); return; }
 
   // ✅ F7 — la liquidación del mes de término debe pagar solo hasta esa
   // fecha: se registra en el contrato (antes quedaba sin fecha de
@@ -713,7 +731,11 @@ function generarFiniquito(){
 
   // Regenerar el finiquito del mismo contrato conserva el folio.
   const anterior = previo || finiquitos_guardados.find(x => x.rut === rut && x.fecha_termino === fecha);
-  fin.folio = anterior?.folio || ('FIN-' + Date.now().toString().slice(-8));
+  fin.folio = anterior?.folio || (() => {   // único aunque se generen varios en el mismo instante
+    let n = Date.now(), fo;
+    do{ fo = 'FIN-' + String(n).slice(-8); n++; } while(finiquitos_guardados.some(x => x.folio === fo));
+    return fo;
+  })();
   fin.fecha_emision = editado?.fecha_emision || hoyISO();
   if(editado) fin.editado_el = hoyISO();
   fin.estado = 'generado'; // generado → ratificado
@@ -741,37 +763,10 @@ function generarFiniquito(){
     descripcion: `Finiquito — ${fin.causal_label} — Total $${fin.total_a_pagar.toLocaleString('es-CL')}`,
   });
 
-  toast(`✅ Finiquito generado — Folio ${fin.folio}`, 'exito');
-  if(!fin.liquidacion_ultimo_mes){
-    toast(`⚠️ Falta generar la liquidación de ${getNombreMes(fecha.slice(0,7))} de ${fin.nombre} (paga ${fin.dias_ultimo_mes} día${fin.dias_ultimo_mes!==1?'s':''} hasta el término)`, 'error');
-  } else if(!fin.liquidacion_ultimo_mes.prorrateada){
-    toast(`⚠️ La liquidación de ${getNombreMes(fecha.slice(0,7))} de ${fin.nombre} se generó antes del finiquito — aparece en "Datos cambiaron" en Generar Liquidaciones: usa "Recalcular las que cambiaron" para que pague solo hasta el término${fin.gratificacion_proporcional > 0 ? ' e incluya la gratificación proporcional' : ''}`, 'error');
-  }
-  cerrarModalFiniquito();
-  renderListaFiniquitos();
-  _mostrarModalFiniquito(fin, true);
+  return fin;
 }
 
-/* ── MARCAR COMO RATIFICADO (ante Notaría / Inspección del Trabajo) ── */
-function marcarFiniquitoRatificado(folio){
-  const f = finiquitos_guardados.find(x => x.folio === folio);
-  if(!f) return;
-  const ratifica = f.requiere_ratificacion !== false;
-  if(!confirm(ratifica ? `¿Confirmas que el finiquito de ${f.nombre} fue ratificado ante ministro de fe?`
-    : `¿Confirmas que el finiquito de ${f.nombre} fue firmado por ambas partes? (contrato de ${f.duracion_dias} días: no requiere ratificación, Art. 177)`)) return;
-  f.estado = 'ratificado'; // ratificado = cerrado (firmado, si no requiere ratificación)
-  f.fecha_ratificacion = hoyISO();
-  guardarFiniquitos();
-
-  // ✅ NUEVO — hasta ahora nada marcaba al trabajador como inactivo al
-  // ratificar su finiquito, quedaba 'activo' para siempre en el
-  // sistema. Esto es lo que permite detectar un reingreso más adelante.
-  const t = trabajadores.find(x => x.rut === f.rut);
-  if(t){ t.estado = 'inactivo'; guardarLocal(); }
-
-  renderListaFiniquitos();
-  toast(ratifica ? '✅ Finiquito marcado como ratificado' : '✅ Finiquito marcado como firmado', 'exito');
-}
+/* Marcar firmado/ratificado: ver abrirMarcarFirmados (al final del archivo). */
 
 /* ════════════════════════════════════════════════════════
    PANTALLA (opción B, dic 2026) — tarjetas que filtran, lista
@@ -889,9 +884,12 @@ function renderListaFiniquitos(){
   if(_finFiltro === 'ratif') gen = gen.filter(f => f.estado !== 'ratificado' && _finRequiereRatif(f));
   gen.sort((a,b) => (b.fecha_termino || '').localeCompare(a.fecha_termino || ''));
   if(!gen.length){
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:28px;color:var(--texto3);">${finiquitos_guardados.length ? 'Ningún finiquito coincide con los filtros.' : 'Sin finiquitos generados'}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:28px;color:var(--texto3);">${finiquitos_guardados.length ? 'Ningún finiquito coincide con los filtros.' : 'Sin finiquitos generados'}</td></tr>`;
     return;
   }
+  _finSelFirmar = new Set([..._finSelFirmar].filter(fo => finiquitos_guardados.some(f => f.folio === fo && f.estado !== 'ratificado')));
+  setTimeout(_finActualizarBotonFirmar, 0);
+  const sT = document.getElementById('fin-sel-todos'); if(sT) sT.checked = _finSelFirmar.size > 0 && _finSelFirmar.size === finiquitos_guardados.filter(f => f.estado !== 'ratificado').length;
   tbody.innerHTML = gen.map(f => {
     const req = _finRequiereRatif(f);
     const estado = f.estado === 'ratificado'
@@ -899,6 +897,7 @@ function renderListaFiniquitos(){
       : req ? `<span class="badge badge-amarillo">⏳ Por ratificar</span>`
             : `<span class="badge badge-amarillo">⏳ Por firmar</span><div class="tf-rut">No requiere ratificación (contrato de ${f.duracion_dias ?? (_diasEntreISO(f.fecha_ingreso.slice(0,10), f.fecha_termino) + 1)} días)</div>`;
     return `<tr id="fila-finiquito-${f.folio}">
+      <td>${f.estado !== 'ratificado' ? `<input type="checkbox" ${_finSelFirmar.has(f.folio) ? 'checked' : ''} onchange="_finToggleSel('${f.folio}', this.checked)" style="width:16px;height:16px;" title="Seleccionar para marcar firmados">` : ''}</td>
       ${_bonCeldaTrab(f.rut)}
       <td style="font-size:13.5px;">${fmtFecha(f.fecha_termino)}<div class="tf-rut">Folio ${_finEsc(f.folio)}</div></td>
       <td style="font-size:13.5px;" class="wrap-ok">${_finEsc(f.causal_label)}<div class="tf-rut">${_finEsc(f.causal_articulo || '')}</div>${f.plazo_carta && f.estado !== 'ratificado' ? `<div class="tf-rut" style="color:var(--t-aviso);">Carta: entregar hasta el ${fmtFecha(f.plazo_carta).slice(0,5)}</div>` : ''}</td>
@@ -1141,20 +1140,22 @@ function _finTextoFirma(fi){
 }
 
 const _ESTILO_DOC_FIN = `<style>
-  .fq-doc{max-width:760px;margin:0 auto;font-family:'Segoe UI',system-ui,sans-serif;color:#1e293b;font-size:12.5px;line-height:1.5;}
+  @page{margin:12mm 13mm;}
+  .fq-doc{max-width:760px;margin:0 auto;font-family:'Segoe UI',system-ui,sans-serif;color:#1e293b;font-size:11px;line-height:1.33;}
   .fq-bloque{break-inside:avoid;page-break-inside:avoid;}
-  .fq-doc h1{font-size:18px;text-align:center;margin:0 0 4px;letter-spacing:.5px;}
-  .fq-doc .fq-folio{text-align:center;font-size:11px;color:#64748b;margin-bottom:18px;}
-  .fq-doc p{text-align:justify;margin:0 0 10px;}
+  @media print{.fq-espacio{display:none;}}
+  .fq-doc h1{font-size:16px;text-align:center;margin:0 0 3px;letter-spacing:.5px;}
+  .fq-doc .fq-folio{text-align:center;font-size:10.5px;color:#64748b;margin-bottom:10px;}
+  .fq-doc p{text-align:justify;margin:0 0 6px;}
   .fq-doc .fq-cl{font-weight:700;}
-  .fq-tabla{width:100%;border-collapse:collapse;margin:8px 0 14px;}
-  .fq-tabla td{padding:6px 8px;border:1px solid #cbd5e1;}
+  .fq-tabla{width:100%;border-collapse:collapse;margin:4px 0 8px;}
+  .fq-tabla td{padding:3px 8px;border:1px solid #cbd5e1;}
   .fq-tabla td:last-child{text-align:right;white-space:nowrap;width:130px;}
   .fq-tabla .fq-total td{font-weight:700;background:#f1f5f9;}
-  .fq-firmas{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:56px;}
-  .fq-firma{text-align:center;border-top:1px solid #334155;padding-top:6px;font-size:12px;}
-  .fq-huella{width:70px;height:85px;border:1px dashed #94a3b8;margin:0 auto 8px;font-size:9px;color:#94a3b8;display:flex;align-items:flex-end;justify-content:center;}
-  .fq-nota{font-size:11px;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;padding:8px 10px;margin-top:18px;}
+  .fq-firmas{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:24px;}
+  .fq-firma{text-align:center;border-top:1px solid #334155;padding-top:5px;font-size:11.5px;}
+  .fq-huella{width:58px;height:70px;border:1px dashed #94a3b8;margin:0 auto 8px;font-size:9px;color:#94a3b8;display:flex;align-items:flex-end;justify-content:center;}
+  .fq-nota{font-size:10.5px;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;padding:6px 10px;margin-top:10px;}
   .fq-derecha{text-align:right;}
   @media print{.fq-no-print{display:none;} body{margin:0;}}
 </style>`;
@@ -1222,7 +1223,7 @@ function _generarHTMLFiniquito(fin){
 
     <div class="fq-firmas">
       <div><div class="fq-huella">Huella</div><div class="fq-firma">${_escFin(d.nombre)}<br>RUT ${_escFin(d.rut)}<br><strong>TRABAJADOR(A)</strong></div></div>
-      <div><div style="height:93px;"></div><div class="fq-firma">${_escFin(d.empresa)}<br>RUT ${_escFin(d.rutEmp)}<br>p.p. ${_escFin(d.repr)}<br><strong>EMPLEADOR</strong></div></div>
+      <div><div style="height:78px;"></div><div class="fq-firma">${_escFin(d.empresa)}<br>RUT ${_escFin(d.rutEmp)}<br>p.p. ${_escFin(d.repr)}<br><strong>EMPLEADOR</strong></div></div>
     </div>
 
     <!-- ✅ Espacio en blanco, sin recuadro (pedido del usuario): lo usan el
@@ -1230,9 +1231,11 @@ function _generarHTMLFiniquito(fin){
          trabajador si quiere escribir una reserva de derechos. Con 30
          días o menos no se ratifica (Art. 177): queda un espacio menor
          para la reserva de derechos. -->
-    ${_finRequiereRatif(fin) ? '<div style="height:200px;"></div>'
-      : `<p style="font-size:11px;color:#475569;margin-top:22px;">Contrato de ${fin.duracion_dias} días: este finiquito no requiere ratificación ante ministro de fe (artículo 177 del Código del Trabajo).</p><div style="height:70px;"></div>`}
+    ${_finRequiereRatif(fin) ? '' : `<p style="font-size:10.5px;color:#475569;margin-top:16px;">Contrato de ${fin.duracion_dias} días: este finiquito no requiere ratificación ante ministro de fe (artículo 177 del Código del Trabajo).</p>`}
     </div>
+    <!-- Espacio para el timbre del ministro de fe / reserva de derechos:
+         fuera del bloque de firmas, para que las firmas no salten de página -->
+    <div class="fq-espacio" style="height:${_finRequiereRatif(fin) ? 170 : 60}px;"></div>
   </div>`;
 }
 
@@ -1375,7 +1378,7 @@ function _generarHTMLActaMutuoAcuerdo(fin){
     <p>${C()} Para constancia, las partes firman la presente en dos ejemplares, quedando uno en poder de cada parte.</p>
     <div class="fq-firmas">
       <div><div class="fq-huella">Huella</div><div class="fq-firma">${_escFin(d.nombre)}<br>RUT ${_escFin(d.rut)}<br><strong>TRABAJADOR(A)</strong></div></div>
-      <div><div style="height:93px;"></div><div class="fq-firma">${_escFin(d.empresa)}<br>RUT ${_escFin(d.rutEmp)}<br>p.p. ${_escFin(d.repr)}<br><strong>EMPLEADOR</strong></div></div>
+      <div><div style="height:78px;"></div><div class="fq-firma">${_escFin(d.empresa)}<br>RUT ${_escFin(d.rutEmp)}<br>p.p. ${_escFin(d.repr)}<br><strong>EMPLEADOR</strong></div></div>
     </div>
     ${ratifica ? '<div style="height:160px;"></div>' : `<p style="font-size:11px;color:#475569;margin-top:22px;">Contrato de ${fin.duracion_dias} días: no requiere ratificación ante ministro de fe (artículo 177 del Código del Trabajo).</p>`}
     </div>
@@ -1459,4 +1462,203 @@ function imprimirCartaRenuncia(folio){
   const fin = finiquitos_guardados.find(f => f.folio === folio);
   if(!fin){ toast('⚠️ Finiquito no encontrado', 'error'); return; }
   _abrirDocumentoFin(`Carta de renuncia ${fin.nombre}`, _generarHTMLCartaRenuncia(fin), true);
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   ✅ dic 2026 — FINIQUITAR VARIOS (fin de temporada)
+   Para la causal vencimiento del plazo (Art. 159 N°4): los contratos que
+   terminan el mismo día se finiquitan de una vez, con los mismos datos de
+   firma. Cada finiquito se calcula y guarda igual que el individual.
+   ════════════════════════════════════════════════════════════════════ */
+let _fvFecha = '', _fvFilas = [];
+function _fvFechas(){
+  const { por, pronto } = _finPendientes();
+  const m = {};
+  [...por.filter(x => x.motivo === 'vencido'), ...pronto].filter(x => x.causal === 'vencimiento_plazo' && x.fecha).forEach(x => { (m[x.fecha] = m[x.fecha] || []).push(x); });
+  return Object.entries(m).sort((a, b) => a[0].localeCompare(b[0])).map(([fecha, lista]) => ({ fecha, lista }));
+}
+function abrirFiniquitarVarios(fecha){
+  const fechas = _fvFechas();
+  if(!fechas.length){ toast('No hay contratos a plazo que venzan en los próximos 30 días o vencidos sin finiquito', 'exito'); return; }
+  _fvFecha = fechas.some(x => x.fecha === fecha) ? fecha : fechas[0].fecha;
+  const primero = fechas.find(x => x.fecha === _fvFecha).lista[0];
+  const lug = (Datos.leer(LOCAL_FIN_LUGARES, {}) || {})[primero?.t?.empresa_propia_id || ''] || {};
+  const formas = document.getElementById('fin-forma-pago')?.innerHTML || '<option value="transferencia">Transferencia electrónica</option>';
+  document.getElementById('fv-cuerpo').innerHTML = `
+    <div class="form-grid" style="align-items:end;">
+      <div class="form-group" style="margin:0;"><label>Fecha de término</label>
+        <select id="fv-fecha" onchange="_fvFecha=this.value; _fvRenderFilas()">${fechas.map(x => `<option value="${x.fecha}" ${x.fecha === _fvFecha ? 'selected' : ''}>${fmtFecha(x.fecha)} (${x.lista.length})</option>`).join('')}</select></div>
+      <div class="form-group" style="margin:0;"><label>Forma de pago</label><select id="fv-forma-pago">${formas}</select></div>
+    </div>
+    <div id="fv-filas" style="margin-top:12px;"></div>
+    <div style="margin-top:12px;font-weight:700;">Firma del finiquito (la misma para todos)</div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:4px;">
+      <div><div style="font-size:13px;color:var(--texto3);">Modalidad</div><select id="fv-firma-modalidad" onchange="_fvModalidad()"><option value="presencial">Presencial</option><option value="electronica">Electrónica (portal de la DT)</option></select></div>
+      <div><div style="font-size:13px;color:var(--texto3);">Fecha</div><input type="date" id="fv-firma-fecha" onchange="_fvAvisoFecha()"><div id="fv-firma-aviso" style="font-size:13px;color:var(--t-aviso);margin-top:3px;"></div></div>
+      <div class="fv-pres"><div style="font-size:13px;color:var(--texto3);">Hora</div><input type="time" id="fv-firma-hora"></div>
+      <div class="fv-pres"><div style="font-size:13px;color:var(--texto3);">Lugar</div><input type="text" id="fv-firma-lugar" value="${_finEsc(lug.lugar || '')}" placeholder="Ej.: Notaría de Linares"></div>
+      <div class="fv-pres"><div style="font-size:13px;color:var(--texto3);">Dirección</div><input type="text" id="fv-firma-direccion" value="${_finEsc(lug.direccion || '')}"></div>
+      <div class="fv-pres"><div style="font-size:13px;color:var(--texto3);">Comuna</div><input type="text" id="fv-firma-comuna" value="${_finEsc(lug.comuna || '')}"></div>
+    </div>
+    <label style="display:flex;align-items:center;gap:6px;font-weight:600;margin-top:10px;"><input type="checkbox" id="fv-grat" style="width:auto;" onchange="_fvRenderFilas()"> Pagar gratificación proporcional (Art. 52)</label>
+    <label style="display:flex;align-items:center;gap:6px;font-weight:600;margin-top:6px;"><input type="checkbox" id="fv-alimentos-consultado" style="width:auto;"> Consulté el Registro Nacional de Deudores de Pensiones de Alimentos para todos (Ley 21.389)</label>
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
+      <button class="btn btn-secondary" onclick="cerrarFiniquitarVarios()">Cancelar</button>
+      <button class="btn btn-primary" id="fv-generar" onclick="generarFiniquitosVarios()"><i class="ti ti-file-check"></i> Generar finiquitos</button></div>`;
+  if(lug.modalidad){ const m = document.getElementById('fv-firma-modalidad'); if(m) m.value = lug.modalidad; }
+  _fvModalidad();
+  _fvRenderFilas();
+  document.getElementById('modal-fin-varios').style.display = 'flex';
+}
+function cerrarFiniquitarVarios(){ const m = document.getElementById('modal-fin-varios'); if(m) m.style.display = 'none'; }
+function _fvModalidad(){ const pres = (document.getElementById('fv-firma-modalidad')?.value || 'presencial') === 'presencial'; document.querySelectorAll('.fv-pres').forEach(el => el.style.display = pres ? '' : 'none'); }
+function _fvAvisoFecha(){
+  const el = document.getElementById('fv-firma-aviso'); if(!el) return;
+  const f = document.getElementById('fv-firma-fecha')?.value || '';
+  const d = _finFirmaDiaInhabil(f);
+  const plazoMin = _fvFilas.filter(x => x.marcado && x.fin && !x.fin.error).map(x => x.fin.plazo_pago).sort()[0];
+  el.textContent = d ? `⚠️ El ${fmtFecha(f)} es ${d}: elige un día hábil.` : (f && plazoMin && f > plazoMin ? `⚠️ Queda fuera del plazo de pago (${fmtFecha(plazoMin)}, Art. 177).` : '');
+}
+function _fvRenderFilas(){
+  const g = _fvFechas().find(x => x.fecha === _fvFecha);
+  const grat = !!document.getElementById('fv-grat')?.checked;
+  const previos = {}; _fvFilas.forEach(x => { previos[x.rut] = { marcado: x.marcado, alimentos: x.alimentos }; });
+  _fvFilas = (g ? g.lista : []).map(x => {
+    const rut = x.t.rut;
+    let fin;
+    try{ fin = calcularFiniquito(rut, _fvFecha, 'vencimiento_plazo', '', { pagar_gratificacion: grat, alimentos: previos[rut]?.alimentos || '' }); }catch(e){ fin = { error: e.message }; }
+    const avisos = [];
+    if(!fin.error){
+      const vc = _finValidarCorte(rut, 'vencimiento_plazo', _fvFecha);
+      if(vc.error) fin = { error: vc.error };
+      else if(vc.aviso) avisos.push(vc.aviso);
+      if(!fin.error && _finRequiereRatif({ fecha_ingreso: fin.fecha_ingreso, fecha_termino: _fvFecha })) avisos.push('Requiere ratificación (más de 30 días)');
+      if(!fin.error && fin.saldo_descuentos_no_cubierto > 0) avisos.push(`Descuentos sin cubrir: ${_fmtMFin(fin.saldo_descuentos_no_cubierto)}`);
+    }
+    return { rut, t: x.t, fin, avisos, marcado: fin.error ? false : (previos[rut]?.marcado ?? true), alimentos: previos[rut]?.alimentos || '' };
+  });
+  const el = document.getElementById('fv-filas'); if(!el) return;
+  const desc = f => +f.descuentos_aplicados || 0;
+  el.innerHTML = `<div class="tabla-wrap"><table class="tabla tabla-trab"><thead><tr><th style="width:34px;"></th><th>Trabajador</th><th style="text-align:right;">Días</th><th style="text-align:right;">Feriado prop.</th><th style="text-align:right;">Descuentos</th><th style="text-align:right;">Retención alimentos</th><th style="text-align:right;">Total</th><th>Avisos</th></tr></thead><tbody>
+    ${_fvFilas.map((x, i) => x.fin.error
+      ? `<tr><td></td>${_bonCeldaTrab(x.rut)}<td colspan="6" style="color:var(--t-peligro);font-size:13.5px;">No se puede finiquitar aquí: ${_finEsc(x.fin.error)}</td></tr>`
+      : `<tr><td><input type="checkbox" ${x.marcado ? 'checked' : ''} onchange="_fvFilas[${i}].marcado=this.checked; _fvResumen(); _fvAvisoFecha()" style="width:16px;height:16px;"></td>${_bonCeldaTrab(x.rut)}
+        <td style="text-align:right;font-size:13.5px;">${x.fin.duracion_dias ?? '—'}</td>
+        <td style="text-align:right;font-size:13.5px;">${x.fin.feriado_incluido ? '<span class="tf-rut">Incluido (≤ 30 días)</span>' : _fmtMFin(x.fin.monto_vacaciones || 0)}</td>
+        <td style="text-align:right;font-size:13.5px;">${desc(x.fin) ? '−' + _fmtMFin(desc(x.fin)) : '—'}</td>
+        <td style="text-align:right;"><input type="text" inputmode="numeric" value="${x.alimentos}" placeholder="0" style="width:90px;text-align:right;" onchange="_fvFilas[${i}].alimentos=this.value.replace(/\\D/g,''); _fvRenderFilas()"></td>
+        <td style="text-align:right;font-weight:700;">${_fmtMFin(x.fin.total_a_pagar || 0)}</td>
+        <td class="wrap-ok" style="font-size:12.5px;color:var(--t-aviso);">${x.avisos.map(_finEsc).join('<br>') || '<span style="color:var(--t-ok);">OK</span>'}</td></tr>`).join('')}
+    </tbody></table></div><div id="fv-resumen" style="text-align:right;font-size:14px;margin-top:6px;"></div>`;
+  // fecha de firma propuesta: el plazo más cercano (si está vacía)
+  const ff = document.getElementById('fv-firma-fecha');
+  if(ff && !ff.value){ const p = _fvFilas.filter(x => !x.fin.error).map(x => x.fin.plazo_pago).sort()[0]; if(p) ff.value = p; }
+  _fvResumen(); _fvAvisoFecha();
+}
+function _fvResumen(){
+  const sel = _fvFilas.filter(x => x.marcado && !x.fin.error);
+  const el = document.getElementById('fv-resumen');
+  if(el) el.innerHTML = `${sel.length} de ${_fvFilas.length} seleccionados · Total a pagar <b>${_fmtMFin(sel.reduce((s, x) => s + (x.fin.total_a_pagar || 0), 0))}</b>`;
+  const b = document.getElementById('fv-generar');
+  if(b) b.innerHTML = `<i class="ti ti-file-check"></i> Generar ${sel.length === 1 ? '1 finiquito' : sel.length + ' finiquitos'}`;
+}
+function generarFiniquitosVarios(){
+  const sel = _fvFilas.filter(x => x.marcado && !x.fin.error);
+  if(!sel.length){ toast('⚠️ Marca al menos un trabajador', 'error'); return; }
+  const v = id => (document.getElementById(id)?.value || '').trim();
+  const firma = { modalidad: v('fv-firma-modalidad') || 'presencial', fecha: v('fv-firma-fecha'), hora: v('fv-firma-hora'), lugar: v('fv-firma-lugar'), direccion: v('fv-firma-direccion'), comuna: v('fv-firma-comuna') };
+  if(!firma.fecha){ toast('⚠️ Indica la fecha de firma', 'error'); return; }
+  if(firma.fecha < _fvFecha){ toast('⚠️ La fecha de firma no puede ser anterior al término', 'error'); return; }
+  const inh = _finFirmaDiaInhabil(firma.fecha);
+  if(inh){ toast(`⚠️ La fecha de firma (${fmtFecha(firma.fecha)}) es ${inh}: elige un día hábil`, 'error'); return; }
+  if(firma.modalidad === 'presencial' && (!firma.lugar || !firma.direccion || !firma.comuna || !firma.hora)){ toast('⚠️ Completa el lugar, la dirección, la comuna y la hora de firma', 'error'); return; }
+  const forma_pago = v('fv-forma-pago');
+  const pagar_gratificacion = !!document.getElementById('fv-grat')?.checked;
+  const alimentos_consultado = !!document.getElementById('fv-alimentos-consultado')?.checked;
+  const listos = [], omitidos = [], avisos = [];
+  sel.forEach(x => {
+    const nom = (x.t.nombre || x.rut).split(' ').slice(0, 2).join(' ');
+    const f = { rut: x.rut, fecha: _fvFecha, causal: 'vencimiento_plazo', fechaAviso: '', hechos: '', letra: '', afc_cuenta: '', alimentos: x.alimentos || '', alimentos_consultado, forma_pago, pagar_gratificacion, firma: { ...firma } };
+    const fin = calcularFiniquito(x.rut, _fvFecha, 'vencimiento_plazo', '', f);
+    if(fin.error){ omitidos.push(`${nom} (${fin.error})`); return; }
+    const inicioCto = (fin.fecha_ingreso || '').slice(0, 10);
+    const previo = finiquitos_guardados.find(y => y.rut === x.rut && (y.fecha_termino || '') >= inicioCto);
+    if(previo && previo.estado === 'ratificado'){ omitidos.push(`${nom} (ya tiene un finiquito firmado)`); return; }
+    if(firma.fecha > fin.plazo_pago) avisos.push(`${nom}: la firma (${fmtFecha(firma.fecha)}) queda fuera del plazo de pago (${fmtFecha(fin.plazo_pago)}, Art. 177).`);
+    if(fin.alimentos_no_cubierto > 0) avisos.push(`${nom}: la retención de alimentos supera lo que hay para pagar.`);
+    listos.push({ f, fin, previo });
+  });
+  if(!alimentos_consultado) avisos.unshift('No marcaste que consultaste el Registro Nacional de Deudores de Pensiones de Alimentos (Ley 21.389).');
+  if(!listos.length){ toast('⚠️ No se generó ningún finiquito: ' + omitidos.join(' · '), 'error'); return; }
+  if(typeof _bloqueaPorMesCerrado === 'function' && listos.some(x => _bloqueaPorMesCerrado(x.f.rut, x.f.fecha))) return;
+  if(avisos.length && !confirm('⚠️ Revisa antes de generar:\n\n• ' + avisos.join('\n• ') + `\n\n¿Generar ${listos.length} finiquito${listos.length === 1 ? '' : 's'} igual?`)) return;
+  const hechos = listos.map(x => _persistirFiniquito(x.fin, x.f, x.previo, null));
+  cerrarFiniquitarVarios();
+  renderListaFiniquitos();
+  toast(`✅ ${hechos.length} finiquito${hechos.length === 1 ? ' generado' : 's generados'} (término ${fmtFecha(_fvFecha)})` + (omitidos.length ? ` · No se generó a: ${omitidos.join(' · ')}` : ''), omitidos.length ? 'error' : 'exito');
+  const sinLiq = hechos.filter(f => !f.liquidacion_ultimo_mes).length;
+  if(sinLiq) toast(`⚠️ Falta generar la liquidación de ${getNombreMes(_fvFecha.slice(0, 7))} de ${sinLiq} trabajador${sinLiq === 1 ? '' : 'es'} (paga hasta el término)`, 'error');
+  const salto = '<div style="page-break-after:always;"></div>';
+  _abrirDocumentoFin(`Finiquitos ${fmtFecha(_fvFecha)}`, hechos.map(f => _generarHTMLFiniquito(f) + (CAUSALES_FINIQUITO[f.causal]?.carta ? salto + _generarHTMLCartaAviso(f) : '')).join(salto), true);
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   ✅ dic 2026 — MARCAR FIRMADO / RATIFICADO con la fecha real
+   ════════════════════════════════════════════════════════════════════ */
+let _finSelFirmar = new Set();
+let _ffFolios = [];
+function _finToggleSel(folio, on){ if(on) _finSelFirmar.add(folio); else _finSelFirmar.delete(folio); _finActualizarBotonFirmar(); }
+function _finSelTodos(on){
+  _finSelFirmar = new Set(on ? finiquitos_guardados.filter(f => f.estado !== 'ratificado').map(f => f.folio) : []);
+  renderListaFiniquitos();
+}
+function _finActualizarBotonFirmar(){
+  const b = document.getElementById('fin-btn-firmar-varios');
+  if(b){ b.style.display = _finSelFirmar.size ? '' : 'none'; b.innerHTML = `<i class="ti ti-checks"></i> Marcar firmados (${_finSelFirmar.size})`; }
+}
+function marcarFiniquitoRatificado(folio){ abrirMarcarFirmados([folio]); }
+function abrirMarcarFirmados(folios){
+  const lista = folios.map(fo => finiquitos_guardados.find(x => x.folio === fo)).filter(f => f && f.estado !== 'ratificado');
+  if(!lista.length){ toast('⚠️ Selecciona finiquitos por firmar', 'error'); return; }
+  _ffFolios = lista.map(f => f.folio);
+  const algunoRatif = lista.some(f => _finRequiereRatif(f));
+  const todosRatif = lista.every(f => _finRequiereRatif(f));
+  const minF = lista.map(f => f.fecha_termino).sort().pop();
+  document.getElementById('ff-titulo').textContent = lista.length === 1
+    ? (todosRatif ? `Marcar ratificado — ${lista[0].nombre}` : `Marcar firmado — ${lista[0].nombre}`)
+    : `Marcar firmados (${lista.length})`;
+  document.getElementById('ff-cuerpo').innerHTML = `
+    ${lista.length > 1 ? `<div style="font-size:13.5px;max-height:130px;overflow:auto;margin-bottom:8px;">${lista.map(f => `${_finEsc(f.nombre)} · ${fmtFecha(f.fecha_termino)}${_finRequiereRatif(f) ? ' · <i>ratificación</i>' : ''}`).join('<br>')}</div>` : ''}
+    <div class="form-group"><label>Fecha en que se ${todosRatif ? 'ratificó' : algunoRatif ? 'firmó / ratificó' : 'firmó'} *</label>
+      <input type="date" id="ff-fecha" value="${hoyISO()}" max="${hoyISO()}" min="${minF}"></div>
+    ${algunoRatif ? `<div class="form-group"><label>Ante quién se ratificó (opcional)</label>
+      <select id="ff-ante"><option value="">—</option><option value="notaria">Notaría</option><option value="inspeccion">Inspección del Trabajo</option><option value="otro">Otro ministro de fe</option></select></div>` : ''}
+    <div class="tf-rut">Esta fecha queda en el finiquito y en su documento. El trabajador pasa a inactivo.</div>
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px;">
+      <button class="btn btn-secondary" onclick="document.getElementById('modal-fin-firmado').style.display='none'">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarMarcarFirmados()"><i class="ti ti-check"></i> Confirmar</button></div>`;
+  document.getElementById('modal-fin-firmado').style.display = 'flex';
+}
+function guardarMarcarFirmados(){
+  const fecha = document.getElementById('ff-fecha')?.value || '';
+  const ante = document.getElementById('ff-ante')?.value || '';
+  if(!fecha){ toast('⚠️ Indica la fecha', 'error'); return; }
+  if(fecha > hoyISO()){ toast('⚠️ La fecha no puede ser futura', 'error'); return; }
+  const lista = _ffFolios.map(fo => finiquitos_guardados.find(x => x.folio === fo)).filter(Boolean);
+  const antes = lista.find(f => fecha < (f.fecha_termino || ''));
+  if(antes){ toast(`⚠️ La fecha no puede ser anterior al término de ${antes.nombre} (${fmtFecha(antes.fecha_termino)})`, 'error'); return; }
+  lista.forEach(f => {
+    f.estado = 'ratificado'; // ratificado = cerrado (firmado, si no requiere ratificación)
+    f.fecha_ratificacion = fecha;
+    if(ante && _finRequiereRatif(f)) f.ratificado_ante = ante;
+    if(f.firma){ if(!f.firma.fecha_programada) f.firma.fecha_programada = f.firma.fecha; f.firma.fecha = fecha; }
+    // Al cerrar el finiquito el trabajador queda inactivo (permite detectar reingresos)
+    const t = trabajadores.find(x => x.rut === f.rut);
+    if(t) t.estado = 'inactivo';
+    _finSelFirmar.delete(f.folio);
+  });
+  guardarFiniquitos(); guardarLocal();
+  document.getElementById('modal-fin-firmado').style.display = 'none';
+  renderListaFiniquitos();
+  toast(lista.length === 1 ? `✅ Finiquito de ${lista[0].nombre} marcado ${_finRequiereRatif(lista[0]) ? 'ratificado' : 'firmado'} el ${fmtFecha(fecha)}` : `✅ ${lista.length} finiquitos marcados firmados el ${fmtFecha(fecha)}`, 'exito');
 }

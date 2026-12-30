@@ -579,7 +579,7 @@ function calcularAlertas(){
     const botones = n === 1
       ? [{ texto:'Prorrogar (anexo)', icono:'ti-paperclip', fn: () => irAProrrogaDesdeAlerta(g.lista[0].rut) },
          { texto:'Finiquitar', icono:'ti-file-check', fn: () => irAFiniquitarDesdeAlerta(g.lista[0].rut) }]
-      : [{ texto:'Ver en Finiquitos', icono:'ti-list', fn: () => { irA('finiquitos'); setTimeout(() => { if(typeof _finFiltro !== 'undefined'){ _finFiltro = 'pronto'; renderListaFiniquitos(); } }, 150); } },
+      : [{ texto:`Finiquitar los ${n}`, icono:'ti-files', fn: () => { irA('finiquitos'); setTimeout(() => { if(typeof abrirFiniquitarVarios === 'function') abrirFiniquitarVarios(fecha); }, 250); } },
          { texto:'Prorrogar (anexo)', icono:'ti-paperclip', fn: () => irAProrrogaDesdeAlerta(null) }];
     alertas.push(_alerta(rojo ? 'critico' : 'preventivo', 'Contratos', `contrato_vence_${fecha}_${rojo ? 'rojo' : 'amarillo'}`, titulo, detalle, botones));
   });

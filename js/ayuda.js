@@ -676,6 +676,16 @@ const AYUDA_CONTENIDO = {
     "titulo": "🤝 Finiquitos",
     "secciones": [
       {
+        "icono": "📦",
+        "titulo": "Finiquitar varios (fin de temporada)",
+        "contenido": "<ul><li>Usa <strong>Finiquitar varios</strong> (en \"Por finiquitar\") o el botón <strong>Finiquitar los N</strong> de la alerta de contratos que vencen.</li><li>Elige la <strong>fecha de término</strong>: aparecen los contratos a plazo que terminan ese día, todos marcados. Desmarca a quien vayas a prorrogar.</li><li>Cada fila muestra días, feriado proporcional, descuentos pendientes (por ejemplo, la cuota de un préstamo), la retención de alimentos (escríbela si corresponde) y el total.</li><li>Completa una sola vez la forma de pago y los datos de firma, marca la consulta al Registro de Deudores de Pensiones de Alimentos y genera. Cada finiquito queda igual que uno individual (folio, carpeta, liquidación del mes) y se imprimen juntos con su carta de término.</li><li>Solo para la causal <strong>vencimiento del plazo</strong> (Art. 159 N°4); las demás se hacen de a uno.</li></ul>"
+      },
+      {
+        "icono": "✍️",
+        "titulo": "Marcar firmado o ratificado",
+        "contenido": "Al usar <strong>Firmado</strong> / <strong>Ratificado</strong> se pide la <strong>fecha real</strong> (no puede ser futura ni anterior al término) y, si requiere ratificación, ante quién. Esa fecha queda en el finiquito y en su documento. Para varios a la vez, márcalos en la lista y usa <strong>Marcar firmados</strong>."
+      },
+      {
         "icono": "🎯",
         "titulo": "Para qué sirve",
         "contenido": "Calcular y generar el finiquito al terminar una relación laboral, con la carta de aviso, la carta de renuncia, el acta de mutuo acuerdo o la citación a firma que correspondan."

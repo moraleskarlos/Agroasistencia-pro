@@ -1970,7 +1970,8 @@
             </div>
             <div class="tf-seleccion" id="fin-aviso-tarjeta" style="display:none;"></div>
             <div id="fin-card-pendientes">
-              <div class="card-title card-title-oscuro"><i class="ti ti-alert-triangle"></i> <span id="fin-tit-pendientes">Por finiquitar</span></div>
+              <div class="card-title card-title-oscuro" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><i class="ti ti-alert-triangle"></i> <span id="fin-tit-pendientes">Por finiquitar</span>
+                <button type="button" class="btn btn-secondary btn-sm" style="margin-left:auto;" onclick="abrirFiniquitarVarios()" title="Finiquitar de una vez los contratos que vencen el mismo día"><i class="ti ti-files"></i> Finiquitar varios</button></div>
               <div class="tabla-wrap">
                 <table class="tabla tabla-trab">
                   <thead><tr><th>Trabajador</th><th>Contrato</th><th>Término</th><th>Causal propuesta</th><th></th></tr></thead>
@@ -1981,11 +1982,12 @@
           </div>
 
           <div class="card">
-            <div class="card-title card-title-oscuro"><i class="ti ti-list"></i> Finiquitos generados</div>
+            <div class="card-title card-title-oscuro" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><i class="ti ti-list"></i> Finiquitos generados
+              <button type="button" id="fin-btn-firmar-varios" class="btn btn-primary btn-sm" style="margin-left:auto;display:none;" onclick="abrirMarcarFirmados([..._finSelFirmar])"><i class="ti ti-checks"></i> Marcar firmados</button></div>
             <div class="tabla-wrap">
               <table class="tabla tabla-trab">
                 <thead><tr>
-                  <th>Trabajador</th><th>Término</th><th>Causal</th><th style="text-align:right;">Total</th><th>Estado</th><th></th>
+                  <th style="width:34px;"><input type="checkbox" id="fin-sel-todos" title="Seleccionar los que faltan por firmar" onchange="_finSelTodos(this.checked)" style="width:16px;height:16px;"></th><th>Trabajador</th><th>Término</th><th>Causal</th><th style="text-align:right;">Total</th><th>Estado</th><th></th>
                 </tr></thead>
                 <tbody id="tbody-finiquitos"></tbody>
               </table>
@@ -2421,6 +2423,23 @@
   </div>
 </div>
 
+<div id="modal-fin-varios" class="modal-overlay">
+  <div style="background:#fff;border-radius:var(--radius-lg);padding:22px 24px;width:100%;max-width:1000px;max-height:92vh;overflow-y:auto;box-shadow:var(--shadow-md);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <div style="font-size:17px;font-weight:700;">Finiquitar varios — vencimiento del plazo convenido (Art. 159 N°4)</div>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="cerrarFiniquitarVarios()" aria-label="Cerrar">✕</button>
+    </div>
+    <div id="fv-cuerpo"></div>
+  </div>
+</div>
+
+<div id="modal-fin-firmado" class="modal-overlay">
+  <div style="background:#fff;border-radius:var(--radius-lg);padding:22px 24px;width:100%;max-width:520px;box-shadow:var(--shadow-md);">
+    <div style="font-size:17px;font-weight:700;margin-bottom:10px;" id="ff-titulo">Marcar firmado</div>
+    <div id="ff-cuerpo"></div>
+  </div>
+</div>
+
 <div id="modal-finiquito" class="modal-overlay">
   <div style="background:#fff;border-radius:var(--radius-lg);padding:22px 24px;width:100%;max-width:860px;max-height:92vh;overflow-y:auto;box-shadow:var(--shadow-md);">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
@@ -2707,10 +2726,10 @@
   <script src="js/previred.js?v=000ed9ff"></script>
   <script src="js/centralizacion.js?v=fcf7cafc"></script>
   <script src="js/vacaciones.js?v=c30c7aae"></script>
-  <script src="js/finiquitos.js?v=3d9ee3d0"></script>
-  <script src="js/alertas.js?v=73866723"></script>
+  <script src="js/finiquitos.js?v=21727ca5"></script>
+  <script src="js/alertas.js?v=6cbdf511"></script>
   <script src="js/exportar.js?v=36eb3fcb"></script>
-  <script src="js/ayuda.js?v=e5227fc4"></script>
+  <script src="js/ayuda.js?v=06a614cc"></script>
   <script src="js/init.js?v=ef1321fc"></script>
   <script>
     // Inicializar módulo de ayuda una vez el DOM está listo
