@@ -1058,10 +1058,23 @@ function renderCalendarioLegal(){
     if(d <= 15) return `<span class="badge badge-amarillo">En ${d} día${d === 1 ? '' : 's'}</span>`;
     return '<span class="badge badge-gris">Próximo</span>';
   };
+  // ✅ dic 2026 — la primera vez se ve completo; después queda plegado en una línea
+  let estado = null; try{ estado = localStorage.getItem('agro_calendario_plegado'); }catch(e){}
+  if(estado === null){ try{ localStorage.setItem('agro_calendario_plegado', 'plegado'); }catch(e){} }
+  else if(estado === 'plegado' && !_calForm){
+    const prox = items.filter(x => x.fecha && _calDias(x.fecha) >= 0)[0];
+    el.innerHTML = `<div class="card" style="margin-bottom:14px;padding:10px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <span style="font-weight:700;font-size:15px;">📅 Calendario de cambios legales</span>
+      ${prox ? `<span style="font-size:14px;color:var(--texto2);">· Próximo: <b style="color:var(--texto);">${prox.etiqueta || fmt(prox.fecha)}</b> ${prox.titulo}</span> ${badge(prox)}` : '<span style="font-size:14px;color:var(--texto2);">· Sin cambios próximos</span>'}
+      <button class="ce-limpiar" style="margin-left:auto;" onclick="_calPlegar(false)">Ver calendario ▾</button></div>`;
+    return;
+  }
   el.innerHTML = `<div class="card" style="margin-bottom:14px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:10px;flex-wrap:wrap;">
       <div style="font-weight:700;font-size:16px;">📅 Calendario de cambios legales</div>
-      <button class="btn btn-secondary btn-sm" onclick="_calForm=!_calForm; renderCalendarioLegal()"><i class="ti ti-plus"></i> Agregar fecha</button></div>
+      <span style="display:flex;gap:8px;align-items:center;">
+      <button class="btn btn-secondary btn-sm" onclick="_calForm=!_calForm; renderCalendarioLegal()"><i class="ti ti-plus"></i> Agregar fecha</button>
+      <button class="ce-limpiar" onclick="_calPlegar(true)">Ocultar ▴</button></span></div>
     ${_calForm ? `<div class="form-grid" style="margin-bottom:10px;align-items:end;">
       <div class="f-group"><label class="form-label">Fecha *</label><input class="f-input" type="date" id="cal-f"></div>
       <div class="f-group"><label class="form-label">Cambio *</label><input class="f-input" id="cal-t" maxlength="120" placeholder="Ej: nuevo tope imponible"></div>
@@ -1075,11 +1088,12 @@ function renderCalendarioLegal(){
     </tbody></table></div>
     <div class="tf-rut" style="margin-top:6px;">Se avisa en Alertas 15 días antes de cada fecha.</div></div>`;
 }
+function _calPlegar(plegar){ try{ localStorage.setItem('agro_calendario_plegado', plegar ? 'plegado' : 'abierto'); }catch(e){} _calForm = false; renderCalendarioLegal(); }
 function agregarFechaCalendarioLegal(){
   const f = document.getElementById('cal-f')?.value || '', t = (document.getElementById('cal-t')?.value || '').trim(), d = (document.getElementById('cal-d')?.value || '').trim();
   if(!f || !t){ toast('⚠️ Indica la fecha y el cambio', 'error'); return; }
   const l = _calendarioLegal(); l.push({ id: 'cal-' + Date.now(), fecha: f, titulo: t, detalle: d });
-  _guardarCalendarioLegal(l); _calForm = false; renderCalendarioLegal(); toast('✅ Fecha agregada al calendario', 'exito');
+  _guardarCalendarioLegal(l); _calForm = false; try{ localStorage.setItem('agro_calendario_plegado', 'abierto'); }catch(e){} renderCalendarioLegal(); toast('✅ Fecha agregada al calendario', 'exito');
 }
 function quitarFechaCalendarioLegal(id){
   const x = _calendarioLegal().find(y => y.id === id);
