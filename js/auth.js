@@ -374,6 +374,15 @@ function _aplicarFiltroOperadorAsistencia(){
   }
 }
 
+/* ✅ dic 2026 — un encabezado de sección sin opciones visibles se oculta */
+function _ocultarSeccionesVacias(){
+  document.querySelectorAll('.sb-nav .sb-section').forEach(sec => {
+    let el = sec.nextElementSibling, hay = false;
+    while(el && !el.classList.contains('sb-section')){ if(el.classList.contains('sb-item') && el.style.display !== 'none') hay = true; el = el.nextElementSibling; }
+    sec.style.display = hay ? '' : 'none';
+  });
+}
+
 function aplicarPermisosPorRol(){
   if(!sesionActiva) return;
   const { rol } = sesionActiva;
@@ -383,6 +392,7 @@ function aplicarPermisosPorRol(){
       const m = (btn.getAttribute('onclick') || '').match(/irA\('([^']+)'/);
       btn.style.display = (m && PAGINAS_OPERADOR.includes(m[1])) ? '' : 'none';
     });
+    _ocultarSeccionesVacias();
     setTimeout(() => {
       irA('asistencia', [...document.querySelectorAll('.sb-item')]
         .find(b => b.getAttribute('onclick')?.includes("'asistencia'")));
@@ -393,5 +403,6 @@ function aplicarPermisosPorRol(){
 
   // Admin: todo visible
   document.querySelectorAll('.sb-item').forEach(btn => btn.style.display = '');
+  _ocultarSeccionesVacias();
   _aplicarFiltroOperadorAsistencia();
 }

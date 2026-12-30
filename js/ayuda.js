@@ -16,6 +16,11 @@ const AYUDA_CONTENIDO = {
         "contenido": "Ver de un vistazo cómo va el día: cuántos trabajadores marcaron hoy, cuántos hay en total, cuántas empresas mandantes tienes y el porcentaje de asistencia del mes."
       },
       {
+        "icono": "🧭",
+        "titulo": "Cómo está ordenado el menú",
+        "contenido": "El menú sigue la vida laboral del trabajador: <strong>Ingreso</strong> (registro, contratos, trabajadores y QR) → <strong>Día a día</strong> (asistencia, ausencias, vacaciones, bonos y descuentos) → <strong>Término</strong> (finiquitos) → <strong>Cierre del mes</strong> (remuneraciones, libro, PreviRed y centralización). Al final, <strong>Configuración</strong> reúne lo que se ajusta pocas veces: empresas, indicadores del mes, feriados y seguridad."
+      },
+      {
         "icono": "📋",
         "titulo": "Qué muestra",
         "contenido": "<ul><li><strong>Aviso de indicadores:</strong> te recuerda si falta ingresar los indicadores previsionales (UF, UTM, tasas) del mes a liquidar.</li><li><strong>Presentes hoy:</strong> se cuenta sobre quienes tienen contrato hoy (un trabajador con contrato terminado no baja el porcentaje mientras espera el finiquito).</li><li><strong>Asistencia por empresa mandante:</strong> una barra por mandante, con su color, que se llena según los presentes de hoy sobre los que tienen contrato.</li><li><strong>Últimas marcaciones:</strong> quién marcó entrada hoy y a qué hora.</li><li><strong>Asistencia semanal:</strong> presentes de cada día con su fecha y el número de semana; hoy aparece destacado. Usa ‹ › para ver semanas anteriores.</li><li><strong>Por empresa contratista:</strong> una tarjeta por empresa con el % de hoy y su semana en miniatura.</li></ul>"
